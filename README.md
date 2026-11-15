@@ -119,6 +119,32 @@ Run repo scripts from the repo root using module syntax, such as
 `uv run python -m experiments.smoke.modal_smoke_train`. This keeps Python's
 import path pointed at the whole repo.
 
+### VS Code
+
+Open the repo root in VS Code and install the workspace's recommended extensions
+from the Extensions panel (`@recommended`). After `uv sync`, the workspace uses
+`.venv` for Python and discovers tests in `tests/`. If you previously selected a
+different interpreter, run **Python: Select Interpreter** and choose `.venv`.
+
+Python files are formatted, imports sorted, and safe lint fixes applied on save
+using [Ruff](https://docs.astral.sh/ruff/editors/setup/). Shared rules live in
+`pyproject.toml`; Pylance also provides basic type checking.
+
+Use **Tasks: Run Task** for linting, fixing lint, formatting, checking formatting,
+or running tests. The Ruff tasks use `uvx`, which downloads Ruff on first use;
+the editor extension includes its own Ruff executable. Command-line equivalents:
+
+```bash
+uvx ruff check .
+uvx ruff check --fix .
+uvx ruff format .
+uvx ruff format --check .
+uv run pytest tests
+```
+
+Lint and formatting checks may report existing issues; the setup does not
+reformat the repository. The fix and format tasks apply changes across the repo.
+
 ## 6. Configure Modal
 
 Run Modal setup once:

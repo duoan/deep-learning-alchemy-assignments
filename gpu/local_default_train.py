@@ -2,9 +2,9 @@ import torch
 
 from train import TrainConfig, train
 
-
 CONFIG = TrainConfig(
     num_train_sequences=600_000,
+    batch_size=32,
     run_name_suffix="local-gpu",
     wandb_online=False,
 )
