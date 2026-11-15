@@ -5,6 +5,7 @@ import json
 import math
 import os
 from pathlib import Path
+
 from model_config import LMConfig
 
 DEPTHS = tuple(range(4, 11))
@@ -72,6 +73,7 @@ def load_history(run=None, root=SHARED_ROOT):
 def load_model(run=None, root=SHARED_ROOT, device='cuda', verify=True):
     """Load a retained raw state dictionary using its manifest architecture."""
     import torch
+
     from modeling import AutoregressiveLM, LlamaRotaryEmbedding
     run = best(root=root) if run is None else run
     if isinstance(run, str):
@@ -153,7 +155,8 @@ if __name__ == '__main__':
     else:
         # Fetch just the manifest on a Modal CPU; draw and save the PNG locally.
         import modal
-        from modal_utils import app, build_image, VOLUME_MOUNTS, MODAL_ENVIRONMENT
+
+        from modal_utils import MODAL_ENVIRONMENT, VOLUME_MOUNTS, app, build_image
         remote = app.function(image=build_image(), volumes=VOLUME_MOUNTS,
                               cpu=1, memory=1024, timeout=300)(manifest)
         with modal.enable_output(), app.run(environment_name=MODAL_ENVIRONMENT):

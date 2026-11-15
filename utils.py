@@ -5,12 +5,12 @@ from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import overload
 
 import numpy as np
 import torch
 
 from model_config import validate_precision
-
 
 REPO_ROOT = Path(__file__).resolve().parent
 
@@ -46,7 +46,17 @@ def config_value(name, *env_names, default=None):
     return default
 
 
-def config_str(name, *env_names, default=None):
+@overload
+def config_str(name: str, *env_names: str, default: str) -> str: ...
+
+
+@overload
+def config_str(
+    name: str, *env_names: str, default: str | None = None
+) -> str | None: ...
+
+
+def config_str(name: str, *env_names: str, default: str | None = None) -> str | None:
     value = config_value(name, *env_names, default=default)
     return None if value is None else str(value)
 
@@ -70,7 +80,7 @@ class UserConfig:
     slurm_exclude: str = ""
 
 
-def get_user():
+def get_user() -> str:
     return os.environ.get("USER") or os.environ.get("USERNAME") or "unknown"
 
 
@@ -115,7 +125,7 @@ def modal_user_config():
     )
 
 
-def default_local_user_config(user):
+def default_local_user_config(user: str) -> UserConfig:
     repo_dir = str(REPO_ROOT)
     scratch_root = config_str(
         "CONFIG_SCRATCH_ROOT",

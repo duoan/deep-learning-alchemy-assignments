@@ -2,7 +2,6 @@ from modal_train import launch_training_jobs
 from model_config import depth_model_config
 from train import TrainConfig
 
-
 RUNS = []
 seen_configs = set()
 for depth in range(4, 10):

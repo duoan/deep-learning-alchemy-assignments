@@ -164,7 +164,10 @@ class HessianToolsTests(unittest.TestCase):
         import inspect
 
         from experiments.a3_optimization import p4_inside_the_hessian as p4
-        from experiments.a3_optimization.hessian_measure import continue_projected, measure
+        from experiments.a3_optimization.hessian_measure import (
+            continue_projected,
+            measure,
+        )
 
         jobs = [j for stage in p4.STAGES.values() for j in stage]
         self.assertEqual(len({j["name"] for j in jobs}), len(jobs))

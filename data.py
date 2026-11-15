@@ -1,5 +1,4 @@
 import json
-import os
 import tempfile
 import time
 from dataclasses import dataclass
@@ -8,7 +7,6 @@ from pathlib import Path
 import numpy as np
 
 from utils import config_str
-
 
 TOKEN_FILE = "tokens.bin"
 METADATA_FILE = "metadata.json"
@@ -295,7 +293,7 @@ def load_token_dataset(config, role, data_seed=None):
             path,
             sequence_limit=config.sequence_limit,
         )
-    except FileNotFoundError as exc:
+    except FileNotFoundError:
         if config.path is None and data_seed is not None:
             base_path = dataset_path(config, data_seed=None)
             try:

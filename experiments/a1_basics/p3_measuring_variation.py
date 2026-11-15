@@ -1,7 +1,6 @@
 from modal_train import launch_training_jobs
 from train import TrainConfig
 
-
 RUNS = [
     TrainConfig(
         deterministic=True,

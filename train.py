@@ -1,9 +1,9 @@
 import hashlib
 import re
 import time
-from uuid import uuid4
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
+from uuid import uuid4
 
 import torch
 from torch.nn import DataParallel
@@ -38,8 +38,8 @@ from model_config import (
 )
 from model_io import load_model, load_model_config, resolve_model_builder
 from modeling import AutoregressiveLM, initialize_model
-from optimizers import build_optimizer
 from module_rms_logging import log_module_rms
+from optimizers import build_optimizer
 from utils import (
     MODEL_DIR,
     WANDB_ENTITY,

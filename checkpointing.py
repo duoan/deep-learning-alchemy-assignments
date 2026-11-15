@@ -15,7 +15,6 @@ import torch
 from lr_schedules import set_scheduler_to_completed_steps
 from model_io import TRAINING_CHECKPOINT_VERSION, load_model, save_model
 
-
 CHECKPOINT_VERSION = TRAINING_CHECKPOINT_VERSION
 
 

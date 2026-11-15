@@ -7,20 +7,18 @@ import os
 import pickle
 import unittest
 from types import SimpleNamespace
-
-import torch
-
 from unittest.mock import patch
 
+import torch
 from torch.func import functional_call
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
 from lr_schedules import build_scheduler
 from metric_logging import AFTER_BACKWARD, MetricLogger, importable_metric_loggers
-from optimizers import build_optimizer
-from sharpness_logging import ProbeHessian, SharpnessLogger, adam_scales, top_eigenpair
 from model_config import LMConfig
 from modeling import AutoregressiveLM, initialize_model
+from optimizers import build_optimizer
+from sharpness_logging import ProbeHessian, SharpnessLogger, adam_scales, top_eigenpair
 from train import TrainConfig, build_model, causal_lm_loss, training_run_name
 
 INPUTS = torch.tensor([[1, 2, 3, 4, 5, 6], [6, 5, 4, 3, 2, 1], [0, 0, 1, 1, 2, 2],
@@ -119,6 +117,7 @@ class SharpnessTests(unittest.TestCase):
         # The probe behind the reference answers: positions 600,256 + [0, 64) of
         # the seed-42 permutation of the 9.6M-row source.
         import numpy as np
+
         from utils import DATA_DIR
         path = os.path.join(DATA_DIR, "dclm_9p6m_ctx1024", "train", "tokens.bin")
         if not os.path.exists(path):
@@ -188,7 +187,11 @@ class StarterTests(unittest.TestCase):
         self.assertEqual([s // 4 for s in measurement_steps(16)[:3]], base[:3])
 
     def test_starter_runs_are_valid(self):
-        from experiments.a3_optimization.p3_edge_of_stability import RUNS, full_batch, minibatch
+        from experiments.a3_optimization.p3_edge_of_stability import (
+            RUNS,
+            full_batch,
+            minibatch,
+        )
         from train import checked_train_config
         for config in RUNS + [full_batch(64, 500, every=40, optimizer_name="adamw",
                                          embedding_init_scale=1.0, learning_rate=1e-5),

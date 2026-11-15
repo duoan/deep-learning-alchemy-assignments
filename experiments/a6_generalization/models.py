@@ -1,8 +1,10 @@
 """DNA vocabulary, attention-only dropout, and the A5 architecture carryovers."""
 
 import torch
-from modeling import AutoregressiveLM, initialize_model
+
 from experiments.a5_capacity.p1_depth_width import architecture
+from modeling import AutoregressiveLM, initialize_model
+
 from .common import VOCAB, reference
 
 

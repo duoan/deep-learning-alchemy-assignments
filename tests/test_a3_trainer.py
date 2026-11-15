@@ -14,7 +14,13 @@ import torch
 from data import TokenDatasetConfig
 from lr_schedules import build_scheduler
 from model_config import LMConfig
-from train import TrainConfig, build_model, checked_train_config, train, training_run_name
+from train import (
+    TrainConfig,
+    build_model,
+    checked_train_config,
+    train,
+    training_run_name,
+)
 
 
 def mock_wandb():

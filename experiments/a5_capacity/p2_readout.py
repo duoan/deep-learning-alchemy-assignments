@@ -1,8 +1,10 @@
 """Problem 2: readout interventions and the SpamLang toy task."""
 import math
+
 import torch
 from torch import nn
 from torch.nn import functional as F
+
 from modeling import AutoregressiveLM
 
 
@@ -91,8 +93,11 @@ def training_config(vocab=4096, width=64, lr=.001, root='cache/a5_capacity/spam'
     import json
     from dataclasses import replace
     from pathlib import Path
+
     import numpy as np
+
     from data import TokenDatasetConfig
+
     from .p1_depth_width import architecture
     from .sweeps import config
     root = Path(root)/f'v{vocab}-w{width}'

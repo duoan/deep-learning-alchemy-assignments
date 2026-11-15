@@ -2,7 +2,6 @@ from dataclasses import asdict, dataclass
 
 import torch
 
-
 VALID_PRECISIONS = {"fp32", "bf16", "mp"}
 DEFAULT_VOCAB_SIZE = 4096
 DEFAULT_CONTEXT_LENGTH = 1024

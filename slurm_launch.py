@@ -8,7 +8,6 @@ from pprint import pformat
 
 from utils import USER_CONFIG, extract_import_statement, get_user
 
-
 # ---------------------------------------------------------------------------
 # Slurm customization block
 #

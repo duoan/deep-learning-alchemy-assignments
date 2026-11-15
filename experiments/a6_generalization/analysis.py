@@ -1,6 +1,7 @@
 """Small NumPy helpers for parameter, ensemble, and transfer scaling laws."""
 
 import itertools
+
 import numpy as np
 
 

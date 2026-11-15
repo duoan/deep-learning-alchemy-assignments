@@ -1,9 +1,10 @@
 """Editable recipe and read-only course files; no downloads on import."""
 
-from dataclasses import dataclass
 import json
 import os
+from dataclasses import dataclass
 from pathlib import Path
+
 import numpy as np
 
 REFERENCE_ROOT = Path(os.environ.get('A6_REFERENCE_ROOT', '/root/shared_data/a6_generalization/v1'))

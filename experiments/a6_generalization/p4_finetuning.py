@@ -1,6 +1,6 @@
 """P4(a): 30k at 1/4/16 passes. P4(b): four target pools at 16 passes."""
 
-from .common import Config, SAMPLE_COUNTS, PASSES
+from .common import PASSES, SAMPLE_COUNTS, Config
 
 INITIALIZATIONS = ('random', 'related', 'dclm', 'noise')
 ADAPTATIONS = ('full', 'toward_initialization', 'frozen_head', 'frozen_body')

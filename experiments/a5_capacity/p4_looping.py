@@ -1,7 +1,9 @@
 """Problem 4: one prelude, a shared core, and one coda."""
+from copy import deepcopy
+
 import torch
 from torch import nn
-from copy import deepcopy
+
 from modeling import AutoregressiveLM
 
 

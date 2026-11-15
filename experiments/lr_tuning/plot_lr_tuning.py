@@ -10,15 +10,14 @@ import matplotlib as mpl
 
 mpl.use("Agg")
 
-import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
+import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 import numpy as np
 import wandb
 
 from experiments.lr_tuning.launch_lr_tuning import EXPERIMENT_KEY, LEARNING_RATES
 from utils import WANDB_ENTITY, WANDB_PROJECT
-
 
 PLOT_DIR = Path(__file__).resolve().parent / "plots"
 OUT_PATH = PLOT_DIR / f"{EXPERIMENT_KEY}_loss_summary.png"

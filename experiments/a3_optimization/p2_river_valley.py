@@ -6,7 +6,6 @@
 from modal_train import launch_training_jobs
 from train import TrainConfig
 
-
 EXPERIMENT_KEY = "a3-river-valley"
 # Each run logs val_ema{decay}_loss next to val_loss at every evaluation.
 EMA_DECAYS = (0.99, 0.999)

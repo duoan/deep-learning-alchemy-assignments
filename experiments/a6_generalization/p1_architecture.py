@@ -1,7 +1,7 @@
 """P1: analyze the supplied parameter suite; compare the A5 architectures."""
 
-from .common import Config, runs
 from .analysis import power_law, predict
+from .common import Config, runs
 
 
 def comparisons(architecture):
@@ -15,9 +15,10 @@ def plot_parameters(output='plots/a6_generalization/parameters.png'):
     import matplotlib
 
     matplotlib.use('Agg')
+    from pathlib import Path
+
     import matplotlib.pyplot as plt
     import numpy as np
-    from pathlib import Path
 
     plt.rcParams.update(
         {
@@ -64,6 +65,7 @@ def plot_parameters(output='plots/a6_generalization/parameters.png'):
 
 def load_model(row, root=None):
     import torch
+
     from .common import reference
     from .models import build
 

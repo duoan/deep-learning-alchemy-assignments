@@ -1,14 +1,14 @@
 """Synthetic CPU checks: equations, gradients, probes, and native checkpoints."""
 import copy
-from dataclasses import replace
 import io
 import json
-from contextlib import redirect_stdout
-from pathlib import Path
 import sys
 import tempfile
-from types import SimpleNamespace
 import unittest
+from contextlib import redirect_stdout
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import numpy as np
@@ -16,18 +16,21 @@ import torch
 from torch.nn import functional as F
 
 from data import TokenDatasetConfig
-from model_config import LMConfig
-from model_io import load_model, save_model
-from train import build_model, train, training_run_name
-from experiments.a4_stability import _runtime, diagnostics
+from experiments.a4_stability import _runtime, diagnostics, sweeps
 from experiments.a4_stability import p1_transformer_depth as p1
 from experiments.a4_stability import p2_rnn_depth as p2
 from experiments.a4_stability import p3_attention_residuals as p3
 from experiments.a4_stability import p4_recurrent_updates as p4
 from experiments.a4_stability.common import training_config
-from experiments.a4_stability import sweeps
-from train import TrainConfig, checked_train_config
-
+from model_config import LMConfig
+from model_io import load_model, save_model
+from train import (
+    TrainConfig,
+    build_model,
+    checked_train_config,
+    train,
+    training_run_name,
+)
 
 TINY = LMConfig('tiny', 32, 8, 16, 32, 2, 2, 2, head_dim=8)
 

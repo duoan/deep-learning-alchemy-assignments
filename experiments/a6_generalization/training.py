@@ -1,13 +1,16 @@
 """Small single-GPU A6 loop. Local and Modal runs call exactly this function."""
 
-from dataclasses import asdict
-from pathlib import Path
 import json
 import math
+from dataclasses import asdict
+from pathlib import Path
+
 import numpy as np
 import torch
 from torch.nn import functional as F
+
 from optimizers import build_masked_weight_decay_parameter_groups
+
 from . import models, optimizers
 from .common import data
 
@@ -163,7 +166,8 @@ def run(config):
 
 def launch(config, gpu='H100'):
     import modal
-    from modal_utils import app, build_image, VOLUME_MOUNTS, MODAL_ENVIRONMENT
+
+    from modal_utils import MODAL_ENVIRONMENT, VOLUME_MOUNTS, app, build_image
 
     remote = app.function(
         image=build_image(), volumes=VOLUME_MOUNTS, gpu=gpu, cpu=4, memory=32768, timeout=24 * 3600

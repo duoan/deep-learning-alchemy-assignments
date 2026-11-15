@@ -42,6 +42,7 @@ def _ensemble_loss(model_a, model_b, batches, device, precision):
     """NLL of the 0.5/0.5 mixture of the two models' next-token probabilities."""
     import torch
     import torch.nn.functional as F
+
     from utils import autocast_context
 
     total_nll, total_tokens = 0.0, 0
@@ -67,6 +68,7 @@ def measure_pair(
 ):
     """Return validation losses of (1 - alpha) * theta_a + alpha * theta_b and the ensemble."""
     import torch
+
     from model_io import load_model
     from train import evaluate
 

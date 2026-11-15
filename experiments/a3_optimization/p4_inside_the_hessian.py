@@ -21,9 +21,8 @@ Add --local to run measurement stages on this machine's GPU instead. Read result
 import argparse
 
 from experiments.a3_optimization.hessian_checkpoints import FINAL_STEP, STEPS
-from experiments.a3_optimization.hessian_jobs import EXPERIMENT_KEY, fetch, launch
-from train import TrainConfig, training_run_name
-
+from experiments.a3_optimization.hessian_jobs import fetch, launch
+from train import training_run_name
 
 # Part (a): the shipped AdamW checkpoints (no training). Each checkpoint costs about 13
 # H100-minutes with these options; a density adds about 13 more.

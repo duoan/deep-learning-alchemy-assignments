@@ -51,8 +51,8 @@ FP32 with the math attention kernel. On 64 sequences of a d8 model one
 measurement takes about a minute on an RTX A6000.
 """
 
-from contextlib import contextmanager
 import math
+from contextlib import contextmanager
 
 import torch
 from torch.nn.attention import SDPBackend, sdpa_kernel

@@ -20,9 +20,9 @@ double-backward graphs, which the block and spectrum measurements need. Its six
 families split the QK-norm gains from the other RMSNorm gains.
 """
 
-from contextlib import ExitStack, contextmanager
 import math
 import re
+from contextlib import ExitStack, contextmanager
 
 import numpy as np
 import torch

@@ -1,7 +1,9 @@
 """Measure a supplied dense checkpoint on held-out tokens, without training."""
 import json
 from pathlib import Path
+
 import torch
+
 from . import p1_depth_width as references
 from .diagnostics import measure_model, signal_profile
 
@@ -10,7 +12,7 @@ OUTPUT = Path('results/a5_capacity/reference_d8.json')
 
 
 def measure(depth=DEPTH, width=WIDTH, root=references.SHARED_ROOT, device='cuda'):
-    from data import load_token_dataset, dclm_val_dataset
+    from data import dclm_val_dataset, load_token_dataset
     run = references.best(depth, width, root=root)
     model = references.load_model(run, root=root, device=device)
     validation = load_token_dataset(dclm_val_dataset(), role='val', data_seed=42)
@@ -23,7 +25,8 @@ def measure(depth=DEPTH, width=WIDTH, root=references.SHARED_ROOT, device='cuda'
 
 if __name__ == '__main__':
     import modal
-    from modal_utils import app, build_image, VOLUME_MOUNTS, MODAL_ENVIRONMENT
+
+    from modal_utils import MODAL_ENVIRONMENT, VOLUME_MOUNTS, app, build_image
     remote = app.function(image=build_image(), volumes=VOLUME_MOUNTS, gpu='H100',
                           cpu=8, memory=32768, timeout=3600)(measure)
     with modal.enable_output(), app.run(environment_name=MODAL_ENVIRONMENT):

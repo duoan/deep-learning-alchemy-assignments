@@ -1,6 +1,5 @@
 import torch
 
-
 NORM_CLASS_NAME_FRAGMENTS = ("LayerNorm", "RMSNorm", "RmsNorm")
 ADAMW_EPSILON = 1e-8
 

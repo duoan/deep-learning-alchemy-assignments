@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import modal
 
-from data import DEFAULT_DATA_SEED, TRAIN_SPLIT_NAME, dclm_train_dataset, load_token_dataset
+from data import (
+    DEFAULT_DATA_SEED,
+    TRAIN_SPLIT_NAME,
+    dclm_train_dataset,
+    load_token_dataset,
+)
 from modal_utils import (
     MODAL_ENVIRONMENT,
     VOLUME_MOUNTS,
     build_image,
     timestamped_modal_app_name,
 )
-
 
 ROW_INDEX = 0
 MAX_TOKENS = 160
@@ -25,8 +29,8 @@ app = modal.App("dl-alchemy-data-row-inspector")
 
 @app.function(image=build_image(), volumes=VOLUME_MOUNTS, timeout=10 * 60)
 def inspect_data_row():
-    from huggingface_hub import hf_hub_download
     import sentencepiece as spm
+    from huggingface_hub import hf_hub_download
 
     dataset = load_token_dataset(
         dclm_train_dataset(),

@@ -1,6 +1,7 @@
 """P3: linear/constant horizons, sqrt batch scaling, and SAM."""
 
 import math
+
 from .common import Config
 
 
@@ -27,7 +28,8 @@ def directional_sharpness(model, ids, radius=0.05):
     parameterization-invariant generalization measure.
     """
     import torch
-    from .training import nll, autocast
+
+    from .training import autocast, nll
 
     was_training = model.training
     model.eval()

@@ -1,14 +1,13 @@
+import importlib
 import json
 import os
 import uuid
-import importlib
 from pathlib import Path
 
 import torch
 
 from model_config import LMConfig, model_dtype_for_precision
 from modeling import AutoregressiveLM
-
 
 MODEL_FORMAT_VERSION = 1
 TRAINING_CHECKPOINT_VERSION = 1

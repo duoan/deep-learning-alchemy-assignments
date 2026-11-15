@@ -11,7 +11,6 @@ from modal_train import launch_training_jobs
 from sharpness_logging import SharpnessLogger
 from train import TrainConfig
 
-
 EXPERIMENT_KEY = "a3-edge-of-stability"
 FRACTION = 0.32  # of an epoch: 3,000 updates, 197M tokens at batch size 64
 

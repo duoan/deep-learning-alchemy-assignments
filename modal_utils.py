@@ -6,9 +6,10 @@ from modal.config import config as modal_config
 from utils import (
     REPO_ROOT,
     config_str,
+)
+from utils import (
     timestamped_modal_app_name as _timestamped_modal_app_name,
 )
-
 
 DEFAULT_SHARED_DATA_ENVIRONMENT = "cs312-shared-data"
 DEFAULT_SHARED_DATA_VOLUME_NAME = "hard-dl-dclm-v1"
@@ -16,14 +17,11 @@ DEFAULT_WANDB_SECRET_NAME = "dl-alchemy-wandb"
 
 
 def _configured_modal_environment():
-    environment_name = (
-        config_str(
-            "CONFIG_MODAL_ENVIRONMENT",
-            "DL_ALCHEMY_MODAL_ENVIRONMENT",
-            "MODAL_ENVIRONMENT",
-        )
-        or modal_config.get("environment")
-    )
+    environment_name = config_str(
+        "CONFIG_MODAL_ENVIRONMENT",
+        "DL_ALCHEMY_MODAL_ENVIRONMENT",
+        "MODAL_ENVIRONMENT",
+    ) or modal_config.get("environment")
     if environment_name:
         return environment_name
     raise RuntimeError(
@@ -70,7 +68,9 @@ EXTRA_SECRET_NAMES = config_str(
     default="",
 )
 WANDB_ENTITY = config_str("CONFIG_WANDB_ENTITY", "WANDB_ENTITY", default="")
-WANDB_PROJECT = config_str("CONFIG_WANDB_PROJECT", "WANDB_PROJECT", default="assignments")
+WANDB_PROJECT = config_str(
+    "CONFIG_WANDB_PROJECT", "WANDB_PROJECT", default="assignments"
+)
 MODAL_REPO_DIR = PurePosixPath("/root/assignments")
 MODAL_DATA_DIR = PurePosixPath("/root/data")
 MODAL_USER_DATASETS_DIR = MODAL_DATA_DIR / "datasets"
@@ -166,10 +166,10 @@ def build_image(*, include_tests: bool = False) -> modal.Image:
     return image
 
 
-USER_VOLUME_MOUNTS: dict[str | PurePosixPath, object] = {
+USER_VOLUME_MOUNTS: dict[str | PurePosixPath, modal.Volume | modal.CloudBucketMount] = {
     MODAL_DATA_DIR: user_volume,
 }
-VOLUME_MOUNTS: dict[str | PurePosixPath, object] = {
+VOLUME_MOUNTS: dict[str | PurePosixPath, modal.Volume | modal.CloudBucketMount] = {
     MODAL_DATA_DIR: user_volume,
     MODAL_SHARED_DATA_DIR: shared_data_volume.read_only(),
 }
@@ -180,9 +180,7 @@ def _secret_names(*, include_wandb: bool) -> tuple[str, ...]:
     if include_wandb and WANDB_SECRET_NAME.strip():
         secret_names.append(WANDB_SECRET_NAME.strip())
     secret_names.extend(
-        name.strip()
-        for name in EXTRA_SECRET_NAMES.split(",")
-        if name.strip()
+        name.strip() for name in EXTRA_SECRET_NAMES.split(",") if name.strip()
     )
     return tuple(dict.fromkeys(secret_names))
 

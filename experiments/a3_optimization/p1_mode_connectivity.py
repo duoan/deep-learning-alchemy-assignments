@@ -14,7 +14,6 @@ from pathlib import Path
 
 from train import TrainConfig, training_run_name
 
-
 EXPERIMENT_KEY = "a3-mode-connectivity"
 PREFIX_STEPS = (0, 50, 100, 250, 500, 1000)  # x
 BRANCH_STEPS = (25, 50, 100, 250, 500)  # y

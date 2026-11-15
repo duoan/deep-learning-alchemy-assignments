@@ -1,7 +1,9 @@
 """Short editable experiment definitions. Use the native recipe for local GPU or Modal runs."""
-from dataclasses import replace
 from copy import deepcopy
+from dataclasses import replace
+
 from train import TrainConfig
+
 from .p1_depth_width import architecture
 
 VARIANTS = {
@@ -122,7 +124,8 @@ def run(config):
 
 def launch(config, gpu='H100'):
     import modal
-    from modal_utils import app, build_image, VOLUME_MOUNTS, MODAL_ENVIRONMENT, secrets
+
+    from modal_utils import MODAL_ENVIRONMENT, VOLUME_MOUNTS, app, build_image, secrets
     remote = app.function(image=build_image(), volumes=VOLUME_MOUNTS,
                           secrets=secrets(include_wandb=config.wandb_online),
                           gpu=gpu, cpu=8, memory=32768, timeout=24*3600)(run)

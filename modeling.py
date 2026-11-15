@@ -6,7 +6,6 @@ from torch.nn import functional as F
 
 from model_config import LMConfig
 
-
 RMS_NORM_EPS = 1e-5
 QK_NORM_EPS = 1e-5
 ROPE_THETA = 500_000.0

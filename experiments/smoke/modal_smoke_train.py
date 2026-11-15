@@ -1,7 +1,6 @@
 from modal_train import launch_training_jobs
 from train import TrainConfig
 
-
 TRAIN_CONFIG = TrainConfig(
     run_name_suffix="modal",
     force_run=True,
