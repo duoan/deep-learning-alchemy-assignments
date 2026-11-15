@@ -1,6 +1,5 @@
 {
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv",
-  "python.analysis.typeCheckingMode": "basic",
   "python.analysis.diagnosticMode": "workspace",
   "python.testing.pytestEnabled": true,
   "python.testing.unittestEnabled": false,
@@ -21,5 +20,11 @@
     "ckpts": true,
     "data": true,
     "wandb": true
-  }
+  },
+  "terminal.integrated.profiles.linux": {
+    "zsh": {
+      "path": "/usr/bin/zsh"
+    }
+  },
+  "terminal.integrated.defaultProfile.linux": "zsh"
 }
