@@ -3,9 +3,10 @@
     uv run python -m experiments.a4_stability.p2_rnn_depth
 """
 import math
+from typing import Callable, cast
 
 import torch
-from torch import nn
+from torch import Tensor, nn
 
 from modeling import LlamaRMSNorm, rotate_half
 
@@ -29,7 +30,7 @@ class TanhCell(nn.Module):
         self.input = nn.Linear(config.hidden_size, config.hidden_size)
         self.hidden = nn.Linear(config.hidden_size, config.hidden_size)
 
-    def project(self, x):
+    def project(self, x) -> tuple[Tensor, ...]:
         return (self.input(x),)
 
     def step(self, projected, h):
@@ -52,7 +53,7 @@ class Recurrent(nn.Module):
     def forward(self, x, position_ids=None, **context):
         x = self.inputs(x, position_ids)
         if type(self.cell) is TanhCell and not self.record_states:
-            return _runtime.fused_tanh(self, x)
+            return cast(Callable[..., Tensor], _runtime.fused_tanh)(self, x)
         return _runtime.recurrence(self, x)
 
 
@@ -73,8 +74,8 @@ class GatedRecurrent(Recurrent):
         super().__init__(config, cell_type)
         self.gate = nn.Linear(config.hidden_size, 8)
 
-    def forward(self, x, **context):
-        h = super().forward(x, **context)
+    def forward(self, x, position_ids=None, **context):
+        h = super().forward(x, position_ids=position_ids, **context)
         groups = h.unflatten(-1, (8, -1))
         return (groups * self.gate(x).sigmoid().unsqueeze(-1)).flatten(-2)
 
@@ -120,8 +121,9 @@ class PlainRNN(nn.Module):
                     nn.init.zeros_(module.bias)
             elif isinstance(module, (nn.LayerNorm, LlamaRMSNorm)):
                 nn.init.ones_(module.weight)
-                if getattr(module, 'bias', None) is not None:
-                    nn.init.zeros_(module.bias)
+                bias = getattr(module, 'bias', None)
+                if isinstance(bias, Tensor):
+                    nn.init.zeros_(bias)
         for name, module in self.named_modules():
             if isinstance(module, nn.Linear) and name.endswith('.hidden'):
                 nn.init.orthogonal_(module.weight)
@@ -134,7 +136,7 @@ class PlainRNN(nn.Module):
     def get_output_embeddings(self):
         return self.lm_head
 
-    def branches(self):
+    def branches(self) -> list[nn.Module]:
         return list(self.stack)
 
     def run_depth(self, x, **context):
@@ -161,11 +163,13 @@ class ModernRNN(PlainRNN):
         self.to(dtype=next(self.embedding.parameters()).dtype)
 
     def branches(self):
-        return [branch for block in self.stack for branch in (block.recurrent, block.mlp)]
+        return [branch for layer in self.stack
+                for block in [cast(RNNBlock, layer)]
+                for branch in (block.recurrent, block.mlp)]
 
     def run_depth(self, x, **context):
         if self.cell_type is not TanhCell and context.get('position_ids') is None:
-            return _runtime.run_stack(self.stack, x)
+            return cast(Callable[..., Tensor], _runtime.run_stack)(self.stack, x)
         return self.stack(x, **context)
 
 

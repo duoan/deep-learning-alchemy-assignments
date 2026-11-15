@@ -52,6 +52,7 @@ measurement takes about a minute on an RTX A6000.
 """
 
 import math
+from collections.abc import Callable
 from contextlib import contextmanager
 
 import torch
@@ -112,7 +113,9 @@ class SharpnessLogger:
         stats = {}
         with ProbeHessian(ctx.model, tokens, chunk=self.chunk) as op:
             stats["probe_loss"] = op.loss
-            kinds = {"": op.hvp} if "raw" in self.kinds else {}
+            kinds: dict[str, Callable[[torch.Tensor], torch.Tensor]] = (
+                {"": op.hvp} if "raw" in self.kinds else {}
+            )
             scales = adam_scales(ctx.optimizer, op.params) if "pre" in self.kinds else None
             if scales is not None:
                 kinds["_pre"] = lambda v: scales * op.hvp(scales * v)

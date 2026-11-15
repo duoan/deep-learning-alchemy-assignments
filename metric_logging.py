@@ -6,7 +6,7 @@ import importlib
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import torch
 
@@ -100,7 +100,8 @@ class LoggerManager:
         for logger in self.loggers:
             if logger.event != event:
                 continue
-            logger_stats = logger.fn(context)
+            # Logger functions are resolved and validated during initialization.
+            logger_stats = cast(MetricFn, logger.fn)(context)
             if not isinstance(logger_stats, Mapping):
                 raise TypeError(
                     f"Metric logger {callable_name(logger.fn)} must return a dict, "
@@ -123,9 +124,9 @@ class LoggerManager:
         return stats
 
 
-def callable_name(fn: Callable[..., Any]) -> str:
+def callable_name(fn: object) -> str:
     if hasattr(fn, "__name__"):
-        return str(fn.__name__)
+        return str(getattr(fn, "__name__"))
     return type(fn).__name__
 
 
@@ -150,7 +151,7 @@ def resolve_metric_fn(fn: MetricFnSpec) -> MetricFn:
         resolved = getattr(resolved, part)
     if not callable(resolved):
         raise TypeError(f"Metric logger import path {fn!r} did not resolve to a callable.")
-    return resolved
+    return cast(MetricFn, resolved)
 
 
 def importable_metric_loggers(loggers: Sequence[MetricLogger]) -> tuple[MetricLogger, ...]:

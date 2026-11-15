@@ -22,7 +22,9 @@ families split the QK-norm gains from the other RMSNorm gains.
 
 import math
 import re
+from collections.abc import Callable, Sequence
 from contextlib import ExitStack, contextmanager
+from typing import TypedDict
 
 import numpy as np
 import torch
@@ -61,8 +63,20 @@ def _evaluation(model, device):
                 module.training = training
 
 
+class LanczosResult(TypedDict):
+    iterations: int
+    ritz: list[float]
+    weights: list[float]
+    lambda_max: float
+    lambda_min: float
+    top: list[float]
+    residuals: list[float]
+
+
 class _ChunkHessian:
     """Double-backward graph of the mean loss on one chunk of probe sequences."""
+
+    gradient: torch.Tensor | None = None
 
     def __init__(self, model, input_ids):
         self.model, self.input_ids = model, input_ids
@@ -81,6 +95,7 @@ class _ChunkHessian:
         return self
 
     def hvp(self, vector):
+        assert self.gradient is not None
         with torch.enable_grad(), sdpa_kernel(SDPBackend.MATH):
             products = torch.autograd.grad(self.gradient, self.params, grad_outputs=vector,
                                            retain_graph=True, allow_unused=True)
@@ -114,8 +129,9 @@ class ProbeHessian:
         self.sizes = [p.numel() for p in self.params]
         self.size = sum(self.sizes)
         self.device = self.params[0].device
-        self.loss = self.gradient = None
-        self._live = None
+        self.loss: float = 0.0
+        self.gradient: torch.Tensor
+        self._live: list[_ChunkHessian] | None = None
 
     def __enter__(self):
         self._stack = ExitStack()
@@ -124,11 +140,13 @@ class ProbeHessian:
             self._live = [self._stack.enter_context(_ChunkHessian(self.model, c)) for c in self.chunks]
             for w, op in zip(self.weights, self._live):
                 self.loss += w * op.loss
+                assert op.gradient is not None
                 self.gradient.add_(op.gradient.detach(), alpha=w)
         else:
             for w, c in zip(self.weights, self.chunks):
                 with _ChunkHessian(self.model, c) as op:
                     self.loss += w * op.loss
+                    assert op.gradient is not None
                     self.gradient.add_(op.gradient.detach(), alpha=w)
         return self
 
@@ -137,6 +155,7 @@ class ProbeHessian:
             raise ValueError("hvp expects a flat FP32 vector of length H.size.")
         out = torch.zeros_like(vector)
         if self.retain:
+            assert self._live is not None
             for w, op in zip(self.weights, self._live):
                 out.add_(op.hvp(vector), alpha=w)
         else:
@@ -157,7 +176,8 @@ def random_signs(size, generator, device):
     return torch.randint(0, 2, (size,), generator=generator, device=device).float().mul_(2).sub_(1)
 
 
-def lanczos(matvec, size, device, steps=48, seed=0, k=1):
+def lanczos(matvec: Callable[[torch.Tensor], torch.Tensor], size: int, device: str | torch.device,
+            steps: int = 48, seed: int = 0, k: int = 1) -> tuple[LanczosResult, list[torch.Tensor]]:
     """Lanczos with full reorthogonalization from a random-sign start.
 
     Returns (result, vectors). result["ritz"] and result["weights"] are the Ritz values
@@ -274,13 +294,14 @@ def layer_of(name):
     return "embedding" if "embed_tokens" in name else "head" if "lm_head" in name else "final_norm"
 
 
-def partition(names, sizes, label):
+def partition(names: Sequence[str], sizes: Sequence[int], label: Callable[[str], str]) -> dict[str, list[tuple[int, int]]]:
     """{block: [(start, stop), ...]} grouping parameter tensors by label(name).
 
     label may be family_of, layer_of, or any function of the tensor name (use
     `lambda name: name` for one block per tensor). Blocks keep first-appearance order.
     """
-    blocks, offset = {}, 0
+    blocks: dict[str, list[tuple[int, int]]] = {}
+    offset = 0
     for name, n in zip(names, sizes):
         blocks.setdefault(label(name), []).append((offset, offset + n))
         offset += n

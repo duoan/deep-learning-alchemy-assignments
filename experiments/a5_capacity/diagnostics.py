@@ -2,9 +2,53 @@
 
 import math
 from contextlib import contextmanager
+from typing import TypedDict
 
 import torch
+from torch import Tensor, nn
 from torch.nn import functional as F
+
+
+class RouterSummary(TypedDict):
+    load_cv: float
+    entropy: float | None
+    mean_max_probability: float | None
+
+
+class RouterStats(RouterSummary):
+    loads: list[float]
+
+
+class Signal(TypedDict):
+    application: int
+    activation_rms: float
+    gradient_rms: float
+    relative_update: float
+
+
+class GradientEnergy(TypedDict):
+    suppressed_fraction: float | None
+    rank: int
+    gradient_energy: float
+    random_subspace_reference: float
+
+
+class MeasurementRequired(TypedDict):
+    nll: float
+    sequences: int
+    context: int
+    parameters: int
+
+
+class Measurement(MeasurementRequired, total=False):
+    routers: RouterSummary
+    router_layers: list[RouterStats]
+    executed_depth: int
+    signals: list[Signal]
+    gradient_energy: GradientEnergy
+    gradient_energy_note: str
+    reference: str
+    cell_id: str
 
 
 @contextmanager
@@ -19,13 +63,13 @@ def fp32_math(device):
 
 
 @torch.no_grad()
-def router_metrics(probabilities, selected):
+def router_metrics(probabilities, selected) -> RouterStats:
     p = probabilities.float()
     loads = (
         torch.bincount(selected.flatten(), minlength=p.shape[-1]).float()
         / selected.numel()
     )
-    return dict(
+    return RouterStats(
         load_cv=float(loads.std(unbiased=False) / loads.mean()),
         entropy=float(
             -(p * p.clamp_min(1e-30).log()).sum(-1).mean() / math.log(p.shape[-1])
@@ -35,17 +79,21 @@ def router_metrics(probabilities, selected):
     )
 
 
-def summarize_routers(layers):
-    return dict(
+def summarize_routers(layers: list[RouterStats]) -> RouterSummary:
+    entropy = [s["entropy"] for s in layers]
+    maxima = [s["mean_max_probability"] for s in layers]
+    if any(v is None for v in entropy + maxima):
+        raise ValueError("Summarize router probabilities before clearing random-router statistics.")
+    return RouterSummary(
         load_cv=max(s["load_cv"] for s in layers),
-        entropy=sum(s["entropy"] for s in layers) / len(layers),
-        mean_max_probability=sum(s["mean_max_probability"] for s in layers)
+        entropy=sum(v for v in entropy if v is not None) / len(layers),
+        mean_max_probability=sum(v for v in maxima if v is not None)
         / len(layers),
     )
 
 
 @torch.no_grad()
-def gradient_energy(logits, targets, weight):
+def gradient_energy(logits, targets, weight) -> GradientEnergy:
     """FP32 energy outside col(weight); no V×V projector is materialized."""
     with fp32_math(logits.device.type):
         g = logits.float().softmax(-1).flatten(0, -2)
@@ -59,7 +107,7 @@ def gradient_energy(logits, targets, weight):
             if total == 0
             else float((1 - (g @ basis).square().sum() / total).clamp(0, 1))
         )
-        return dict(
+        return GradientEnergy(
             suppressed_fraction=energy,
             rank=basis.shape[1],
             gradient_energy=float(total),
@@ -67,12 +115,12 @@ def gradient_energy(logits, targets, weight):
         )
 
 
-def signal_profile(model, tokens):
+def signal_profile(model, tokens) -> list[Signal]:
     """FP32 signals per core pass (or dense block), preserving parameter grads."""
     states, updates, hooks = [], [], []
     layers = model.model.layers
     core_size = getattr(model, "core_size", 1)
-    pass_start = [None]
+    pass_start: list[Tensor | None] = [None]
 
     def remember_start(module, args):
         pass_start[0] = args[0]
@@ -82,6 +130,7 @@ def signal_profile(model, tokens):
         before = (
             pass_start[0] if core_size > 1 and module is layers[core_size] else args[0]
         )
+        assert before is not None
         updates.append(
             float(
                 (output.detach() - before.detach()).float().square().mean().sqrt()
@@ -106,7 +155,7 @@ def signal_profile(model, tokens):
             )
             gradients = torch.autograd.grad(loss, states)
         return [
-            dict(
+            Signal(
                 application=i + 1,
                 activation_rms=float(h.detach().float().square().mean().sqrt()),
                 gradient_rms=float(g.float().square().mean().sqrt()),
@@ -130,12 +179,14 @@ def head_weight(model):
         raise ValueError(
             "MoS has no single linear output matrix; inspect its components separately."
         )
-    with fp32_math(head.up[0].weight.device.type):
-        return head.up[0].weight.float() @ head.down[0].weight.float()
+    up, down = head.up[0], head.down[0]
+    assert isinstance(up, nn.Linear) and isinstance(down, nn.Linear)
+    with fp32_math(up.weight.device.type):
+        return up.weight.float() @ down.weight.float()
 
 
 @torch.no_grad()
-def measure_model(model, tokens):
+def measure_model(model, tokens) -> Measurement:
     from .p2_readout import CPLM
     from .p3_moe import RouterMLP
     from .p4_looping import LoopLM
@@ -150,7 +201,7 @@ def measure_model(model, tokens):
         logits = model(tokens)
         from train import causal_lm_loss
 
-        result = dict(
+        result = Measurement(
             nll=float(causal_lm_loss(logits, tokens)),
             sequences=tokens.shape[0],
             context=tokens.shape[1],

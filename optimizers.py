@@ -54,7 +54,7 @@ def build_optimizer(
     weight_decay,
     beta1,
     beta2,
-):
+) -> torch.optim.Optimizer:
     if optimizer_name not in {"adamw", "sgd"}:
         raise ValueError(f"Unsupported optimizer {optimizer_name!r}; expected 'adamw' or 'sgd'.")
 
@@ -84,3 +84,5 @@ def build_optimizer(
             momentum=beta1,
             weight_decay=0.0,
         )
+
+    raise ValueError(f"Unsupported optimizer {optimizer_name!r}.")

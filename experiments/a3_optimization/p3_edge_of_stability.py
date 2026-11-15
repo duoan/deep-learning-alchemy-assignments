@@ -6,6 +6,8 @@ Both helpers attach sharpness_logging.SharpnessLogger, which logs to W&B under
 logging/sharpness/*. Read the results back with experiments.a3_optimization.sharpness.
 """
 
+from dataclasses import replace
+
 from metric_logging import AFTER_BACKWARD, MetricLogger
 from modal_train import launch_training_jobs
 from sharpness_logging import SharpnessLogger
@@ -23,7 +25,7 @@ def full_batch(num_sequences, updates, every=25, **changes):
     override any setting, e.g. learning_rate=0.02 or optimizer_name="adamw".
     """
     optimizer_name = changes.get("optimizer_name", "sgd")
-    settings = dict(
+    settings = TrainConfig(
         num_train_sequences=num_sequences,
         batch_size=num_sequences,
         num_epochs=float(updates),
@@ -39,8 +41,7 @@ def full_batch(num_sequences, updates, every=25, **changes):
         + (MetricLogger(AFTER_BACKWARD, SharpnessLogger(every=every)),),
         wandb_tags=(EXPERIMENT_KEY,),
     )
-    settings.update(changes)
-    return TrainConfig(**settings)
+    return replace(settings, **changes)
 
 
 def measurement_steps(batch_size):
@@ -58,7 +59,7 @@ def minibatch(batch_size=64, **changes):
     Warmup is 3.125% of the run: 93 updates at batch size 64, and the same
     6M tokens at every batch size.
     """
-    settings = dict(
+    settings = TrainConfig(
         num_epochs=FRACTION,
         warmup_percent=0.03125,
         lr_schedule="wsd0.0",
@@ -69,8 +70,7 @@ def minibatch(batch_size=64, **changes):
             steps=measurement_steps(batch_size), probe="heldout", kinds=("pre",))),),
         wandb_tags=(EXPERIMENT_KEY,),
     )
-    settings.update(changes)
-    return TrainConfig(**settings)
+    return replace(settings, **changes)
 
 
 # Part (a): full-batch training.

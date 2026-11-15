@@ -2,8 +2,10 @@
 
 import json
 import math
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 import torch
@@ -103,8 +105,9 @@ def train(config, *, root=None, output=None, device='cuda'):
                 with autocast(device):
                     logits = model(ids)
                     loss = nll(logits, ids)
-                    if hasattr(model, 'auxiliary_loss'):
-                        loss = loss + model.auxiliary_loss()
+                    auxiliary_loss = getattr(model, 'auxiliary_loss', None)
+                    if callable(auxiliary_loss):
+                        loss = loss + cast(Callable[[], torch.Tensor], auxiliary_loss)()
                     loss = loss * len(ids) / len(rows)
                 if not torch.isfinite(loss):
                     raise FloatingPointError('Nonfinite training loss')
@@ -117,11 +120,14 @@ def train(config, *, root=None, output=None, device='cuda'):
         backward()
         if c.optimizer == 'sam':
             ps = [p for p in model.parameters() if p.grad is not None]
-            norm = torch.stack([p.grad.float().norm() for p in ps]).norm()
+            gradients = [p.grad for p in ps]
+            assert all(g is not None for g in gradients)
+            norm = torch.stack([g.float().norm() for g in gradients if g is not None]).norm()
             saved = [p.detach().clone() for p in ps]
             with torch.no_grad():
-                for p in ps:
-                    p.add_(p.grad, alpha=float(c.rho / (norm + 1e-12)))
+                for p, gradient in zip(ps, gradients):
+                    assert gradient is not None
+                    p.add_(gradient, alpha=float(c.rho / (norm + 1e-12)))
             optimizer.zero_grad(set_to_none=True)
             if str(device).startswith('cuda'):
                 torch.cuda.set_rng_state(rng)
@@ -139,8 +145,9 @@ def train(config, *, root=None, output=None, device='cuda'):
                 for p in decay:
                     p.add_(p - initial[id(p)], alpha=-optimizer.param_groups[0]['lr'] * c.wd)
         optimizer.step()
-        if hasattr(model, 'finish_step'):
-            model.finish_step()
+        finish_step = getattr(model, 'finish_step', None)
+        if callable(finish_step):
+            finish_step()
         if (step + 1) % max(1, total // 16) == 0 or step + 1 == total:
             point = dict(
                 step=step + 1,

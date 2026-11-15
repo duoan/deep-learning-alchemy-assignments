@@ -2,6 +2,8 @@
 
     uv run python -m experiments.a4_stability.p1_transformer_depth
 """
+from typing import cast
+
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -78,7 +80,8 @@ class Attention(LlamaAttention):
     def gate_heads(self, heads, x):
         return heads
 
-    def forward(self, x, *, position_embeddings, attention_mask=None, **context):
+    def forward(self, hidden_states, position_embeddings, attention_mask=None, **context):
+        x = hidden_states
         batch, length, _ = x.shape
         q = self.q_proj(x).view(batch, length, self.num_heads, self.head_dim).transpose(1, 2)
         k = self.k_proj(x).view(batch, length, self.num_key_value_heads, self.head_dim).transpose(1, 2)
@@ -111,8 +114,8 @@ class MLP(LlamaMLP):
         super().__init__(config)
         self.config = config
 
-    def forward(self, x, **context):
-        return super().forward(x)
+    def forward(self, hidden_states, **context):
+        return super().forward(hidden_states)
 
 
 class TransformerBlock(nn.Module):
@@ -141,7 +144,9 @@ class Transformer(AutoregressiveLM):
         self.to(dtype=dtype)
 
     def branches(self):
-        return [branch for block in self.model.layers for branch in (block.attention, block.mlp)]
+        return [branch for layer in self.model.layers
+                for block in [cast(TransformerBlock, layer)]
+                for branch in (block.attention, block.mlp)]
 
     def initialize_parameters(self):
         initialize_model(self)
@@ -155,7 +160,7 @@ class Transformer(AutoregressiveLM):
             x = block(x, **context)
         return x
 
-    def forward(self, input_ids, attention_mask=None, position_ids=None):
+    def forward(self, input_ids=None, attention_mask=None, position_ids=None):
         x = self.model.embed_tokens(input_ids)
         if position_ids is None:
             position_ids = torch.arange(x.shape[1], device=x.device)[None]

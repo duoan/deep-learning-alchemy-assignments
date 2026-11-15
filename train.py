@@ -1,8 +1,10 @@
 import hashlib
 import re
 import time
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
+from typing import cast
 from uuid import uuid4
 
 import torch
@@ -51,6 +53,16 @@ from utils import (
     parameter_count,
     precision_config,
     seed_everything,
+)
+
+# PyTorch exposes these C functions at runtime but omits their re-exports in its types.
+_foreach_copy_ = cast(
+    Callable[[Sequence[torch.Tensor], Sequence[torch.Tensor]], None],
+    getattr(torch, "_foreach_copy_"),
+)
+_foreach_lerp_ = cast(
+    Callable[[Sequence[torch.Tensor], Sequence[torch.Tensor], float], None],
+    getattr(torch, "_foreach_lerp_"),
 )
 
 
@@ -112,7 +124,7 @@ class TrainConfig:
     resume_from_checkpoint: bool = True
     latest_checkpoint_frequency: int | None = 1000
     keep_checkpoint_steps: tuple[int, ...] = field(default_factory=tuple)
-    torch_compile_mode: str = "reduce-overhead"
+    torch_compile_mode: str | None = "reduce-overhead"
     model_dir: str | Path = MODEL_DIR
     wandb_entity: str = WANDB_ENTITY
     wandb_project: str = WANDB_PROJECT
@@ -446,7 +458,7 @@ class ParameterEMA:
     def update(self):
         current = [p.detach().float() for p in self.params]
         for decay, values in self.averages.items():
-            torch._foreach_lerp_(values, current, 1.0 - decay)
+            _foreach_lerp_(values, current, 1.0 - decay)
 
     def state_dict(self):
         return {f"{decay:g}": values for decay, values in self.averages.items()}
@@ -457,10 +469,10 @@ class ParameterEMA:
         losses = {}
         try:
             for decay, values in self.averages.items():
-                torch._foreach_copy_(self.params, values)
+                _foreach_copy_(self.params, values)
                 losses[decay] = evaluate(model, batches, config, device).item()
         finally:
-            torch._foreach_copy_(self.params, original)
+            _foreach_copy_(self.params, original)
         return losses
 
 
@@ -676,8 +688,8 @@ def train(config):
         lr_schedule=config.lr_schedule,
         warmup_steps=warmup_steps,
         total_steps=total_steps,
-        **({"min_lr_ratio": config.min_lr_ratio} if config.min_lr_ratio else {}),
-        **({"lr_dip": config.lr_dip} if config.lr_dip is not None else {}),
+        min_lr_ratio=config.min_lr_ratio,
+        lr_dip=config.lr_dip,
     )
     config_metadata = asdict(replace(config, metric_loggers=()))
     config_metadata["metric_loggers"] = metric_loggers.describe()
@@ -741,9 +753,9 @@ def train(config):
 
     wandb_run_id = checkpointer.wandb_run_id()
 
-    if config.wandb_online:
-        import wandb
+    import wandb
 
+    if config.wandb_online:
         if checkpointer.enabled and wandb_run_id is None:
             wandb_run_id = uuid4().hex[:8]
             checkpointer.write_wandb_run_state(
@@ -796,6 +808,7 @@ def train(config):
             for step in range(start_step, end_step):
                 step_start_time = time.perf_counter()
                 current_loss_tensor = None
+                input_ids = None
                 for micro_batch in range(config.num_micro_batches):
                     batch_idx = (step * config.num_micro_batches + micro_batch) % len(
                         train_batches
@@ -816,6 +829,7 @@ def train(config):
                         current_loss_tensor = current_loss_tensor + detached_loss
                     loss.backward()
 
+                assert input_ids is not None and current_loss_tensor is not None
                 train_logger_stats = metric_loggers.collect(
                     AFTER_BACKWARD,
                     LoggerContext(
@@ -984,6 +998,7 @@ def train(config):
         f"total={timing_stats['timing/total_seconds']:.2f}s"
     )
     if config.wandb_online:
+        assert wandb.run is not None
         wandb.run.summary.update(timing_stats)
 
     if config.wandb_online:

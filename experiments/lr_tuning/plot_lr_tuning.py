@@ -15,6 +15,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 import numpy as np
 import wandb
+from matplotlib.cm import ScalarMappable
 
 from experiments.lr_tuning.launch_lr_tuning import EXPERIMENT_KEY, LEARNING_RATES
 from utils import WANDB_ENTITY, WANDB_PROJECT
@@ -329,7 +330,7 @@ def plot_runs(runs: list[LRTuningRun]) -> Path:
             clip_on=False,
         )
 
-    sm = mpl.cm.ScalarMappable(norm=LR_NORM, cmap=LR_CMAP)
+    sm = ScalarMappable(norm=LR_NORM, cmap=LR_CMAP)
     sm.set_array([])
     colorbar = fig.colorbar(sm, ax=[ax_left, ax_right], fraction=0.03, pad=0.02)
     colorbar.set_label("Learning rate")

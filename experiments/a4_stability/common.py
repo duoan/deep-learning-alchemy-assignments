@@ -9,7 +9,10 @@ from train import TrainConfig
 def training_config(model, lr=.003, *, problem, **overrides):
     module = model.__module__
     if module == '__main__':
-        module = sys.modules[module].__spec__.name
+        spec = sys.modules[module].__spec__
+        if spec is None:
+            raise ValueError('A model run as __main__ must have an importable module spec.')
+        module = spec.name
     architecture = replace(MODEL_CONFIGS['d8'], name=model.model_name,
                            num_hidden_layers=model.num_layers)
     config = TrainConfig(

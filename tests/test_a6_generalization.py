@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 import torch
@@ -11,6 +12,7 @@ import torch
 from experiments.a6_generalization import models, optimizers, training
 from experiments.a6_generalization.analysis import ensemble_losses
 from experiments.a6_generalization.common import Config
+from modeling import LlamaDecoderLayer
 
 
 class GeneralizationTests(unittest.TestCase):
@@ -29,12 +31,14 @@ class GeneralizationTests(unittest.TestCase):
             self.assertTrue(torch.isfinite(loss))
             self.assertTrue(
                 all(
-                    b.self_attn.dropout == 0.15 and b.dropout == 0
+                    cast(LlamaDecoderLayer, b).self_attn.dropout == 0.15
+                    and cast(LlamaDecoderLayer, b).dropout == 0
                     for b in m.model.layers
                 )
             )
-            if hasattr(m, "finish_step"):
-                m.finish_step()
+            finish_step = getattr(m, "finish_step", None)
+            if callable(finish_step):
+                finish_step()
 
     def test_fine_tuning_freezes_and_transfer(self):
         c = Config(width=64, depth=2, context=16)
@@ -72,6 +76,24 @@ class GeneralizationTests(unittest.TestCase):
         optimizers.Hyperball(m, 0.03).step()
         np.testing.assert_allclose([p.norm().item() for p in weights], radii, rtol=2e-6)
         self.assertFalse(torch.equal(embedding, m.model.embed_tokens.weight))
+
+    def test_hyperball_closure_runs_with_gradients_and_returns_loss(self):
+        model = torch.nn.Linear(2, 1, bias=False)
+        optimizer = optimizers.Hyperball(model, 0.03)
+        original = model.weight.detach().clone()
+        calls = []
+
+        def closure() -> float:
+            optimizer.zero_grad()
+            loss = model(torch.ones(1, 2)).square().sum()
+            loss.backward()
+            calls.append(float(loss.detach()))
+            return calls[-1]
+
+        result = optimizer.step(closure)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(result, calls[0])
+        self.assertFalse(torch.equal(model.weight, original))
 
     def test_sam_zero_radius_matches_adamw_with_microbatches(self):
         with tempfile.TemporaryDirectory() as tmp:

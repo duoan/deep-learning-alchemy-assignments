@@ -119,7 +119,7 @@ class TrainerTests(unittest.TestCase):
         config = replace(self.config, ema_decays=(0.5, 0.9), keep_checkpoint_steps=(5,),
                          wandb_online=True)
         with patch.dict(sys.modules, {"wandb": mock_wandb()}):
-            import wandb
+            wandb = sys.modules["wandb"]
             self.run_cpu(config)
             full = [c.args[0] for c in wandb.log.call_args_list if "val_ema0.9_loss" in c.args[0]]
             self.assertIn("ema_state", self.step_state(config, 5))
@@ -141,14 +141,15 @@ class TrainerTests(unittest.TestCase):
         self.run_cpu(b)
         root = Path(a.model_dir)
         path_a, path_b = root / training_run_name(a), root / training_run_name(b)
+        assert a.val_dataset.path is not None
         tokens = np.fromfile(Path(a.val_dataset.path) / "tokens.bin", dtype=np.uint16)
         batches = list(torch.as_tensor(tokens.astype(np.int64)).reshape(40, 8).split(8))
-        kwargs = dict(device="cpu", precision="fp32", batches=batches)
-        row = measure_pair(path_a, path_b, **kwargs)
+        row = measure_pair(path_a, path_b, device="cpu", precision="fp32", batches=batches)
         config = SimpleNamespace(precision="fp32")
         for path, loss in ((path_a, row["interpolation"][0]), (path_b, row["interpolation"][-1])):
             self.assertAlmostEqual(loss, evaluate(load_model(path), batches, config, "cpu").item(), places=5)
-        same = measure_pair(path_a, path_a, **kwargs)
+        same = measure_pair(path_a, path_a, device="cpu", precision="fp32", batches=batches)
+        assert "ensemble" in same and "ensemble" in row
         self.assertAlmostEqual(same["ensemble"], same["interpolation"][0], places=5)
         self.assertLess(row["ensemble"], max(row["interpolation"][0], row["interpolation"][-1]))
 
@@ -182,7 +183,7 @@ class TrainerTests(unittest.TestCase):
         # Built before training: patch.dict drops modules first imported inside it.
         initial = build_model(replace(config, embedding_init_scale=1.0), device="cpu")
         with patch.dict(sys.modules, {"wandb": mock_wandb()}):
-            import wandb
+            wandb = sys.modules["wandb"]
             model = self.run_cpu(config)
             rows = [c.args[0] for c in wandb.log.call_args_list
                     if "logging/sharpness/lambda_max" in c.args[0]]

@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from copy import deepcopy
 from pathlib import Path
+from typing import cast
 
 import torch
 from torch.nn import functional as F
@@ -28,7 +29,7 @@ from experiments.a5_capacity.p2_readout import CPLM, HeadLM
 from experiments.a5_capacity.p3_moe import RouterMLP
 from experiments.a5_capacity.p4_looping import LoopLM
 from model_config import LMConfig
-from modeling import AutoregressiveLM, initialize_model
+from modeling import AutoregressiveLM, LlamaMLP, initialize_model
 
 torch.set_num_threads(2)
 
@@ -53,7 +54,7 @@ class Algorithms(unittest.TestCase):
                 checkpoint=path.name,
                 sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
             )
-            restored = load_model(row, root=folder, device="cpu")
+            restored = load_model(row, root=Path(folder), device="cpu")
             torch.testing.assert_close(model(x), restored(x), rtol=0, atol=0)
             del restored  # Release mmap storage before deleting files on NFS.
 
@@ -130,7 +131,9 @@ class Algorithms(unittest.TestCase):
     def test_router_metrics(self):
         s = router_metrics(torch.full((4, 4), 0.25), torch.arange(4)[:, None])
         self.assertEqual(s["load_cv"], 0)
-        self.assertAlmostEqual(s["entropy"], 1)
+        entropy = s["entropy"]
+        assert entropy is not None
+        self.assertAlmostEqual(entropy, 1)
         self.assertEqual(s["mean_max_probability"], 0.25)
         s = router_metrics(
             torch.tensor([[1.0, 0, 0, 0]]).repeat(4, 1),
@@ -286,7 +289,10 @@ class Algorithms(unittest.TestCase):
             initial = deepcopy(core.state_dict())
             count = n
             model(x).square().mean().backward()
-            before = [p.grad.clone() for p in model.parameters()]
+            before = []
+            for p in model.parameters():
+                assert p.grad is not None
+                before.append(p.grad.clone())
             with torch.no_grad():
                 rows = signal_profile(model, x)
             self.assertEqual(len(rows), passes + 2)
@@ -329,8 +335,9 @@ class Algorithms(unittest.TestCase):
             self.assertEqual(len({id(b) for b in model.model.layers[1:-1]}), 6)
             self.assertGreater(sum(p.numel() for p in model.parameters()), n)
             model(x).square().mean().backward()
-            grads = [b.mlp.up_proj.weight.grad for b in model.model.layers[1:-1]]
+            grads = [cast(LlamaMLP, b.mlp).up_proj.weight.grad for b in model.model.layers[1:-1]]
             self.assertTrue(all(g is not None for g in grads))
+            assert grads[0] is not None and grads[-1] is not None
             self.assertFalse(torch.equal(grads[0], grads[-1]))
             model.set_sharing(True)
             self.assertEqual(sum(p.numel() for p in model.parameters()), n)
@@ -344,14 +351,14 @@ class Algorithms(unittest.TestCase):
             expected = []
             for j in range(2):
                 group = list(m.model.layers)[1 + j : -1 : 2]
-                values = [b.mlp.up_proj.weight.detach().clone() for b in group]
+                values = [cast(LlamaMLP, b.mlp).up_proj.weight.detach().clone() for b in group]
                 expected.append(
                     torch.stack(values).mean(0) if merge == "mean" else values[0]
                 )
             m.set_sharing(True, merge)
             for j in range(2):
                 torch.testing.assert_close(
-                    m.model.layers[1 + j].mlp.up_proj.weight, expected[j]
+                    cast(LlamaMLP, m.model.layers[1 + j].mlp).up_proj.weight, expected[j]
                 )
                 self.assertIs(m.model.layers[1 + j], m.model.layers[3 + j])
 
@@ -447,7 +454,9 @@ class Algorithms(unittest.TestCase):
         g[0, 0] -= 1
         g[1, 1] -= 1
         expected = g[:, 3:].square().sum() / g.square().sum()
-        self.assertAlmostEqual(out["suppressed_fraction"], float(expected), places=6)
+        fraction = out["suppressed_fraction"]
+        assert fraction is not None
+        self.assertAlmostEqual(fraction, float(expected), places=6)
         logits = torch.randn(5, 8)
         weight = torch.randn(8, 3)
         targets = torch.arange(5)

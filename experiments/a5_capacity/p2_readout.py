@@ -26,6 +26,7 @@ class Readout(nn.Module):
     def forward(self, h):
         z = [up(down(h)).float() for down, up in zip(self.down, self.up)]
         if self.method == 'mos':
+            assert self.gate is not None
             return torch.logsumexp(torch.stack([x.log_softmax(-1) for x in z], -2)
                                    + self.gate(h).float().log_softmax(-1)[..., None], -2)
         return z[0] + F.logsigmoid(z[0]) if self.method == 'sigsoftmax' else z[0]
@@ -40,14 +41,18 @@ class HeadLM(AutoregressiveLM):
                                    rank or config.hidden_size, method)
 
     def get_output_embeddings(self):
-        return self.lm_head.up[0] if isinstance(self.lm_head, Readout) else self.lm_head
+        if isinstance(self.lm_head, Readout):
+            head = self.lm_head.up[0]
+            assert isinstance(head, nn.Linear)
+            return head
+        return self.lm_head
 
     def post_initialize(self):
         if isinstance(self.lm_head, Readout):
             self.lm_head.reset_parameters()
 
-    def forward(self, input_ids=None, **kwargs):
-        z = super().forward(input_ids, **kwargs)
+    def forward(self, input_ids=None, attention_mask=None, position_ids=None):
+        z = super().forward(input_ids, attention_mask=attention_mask, position_ids=position_ids)
         if self.method == 'sigsoftmax' and not isinstance(self.lm_head, Readout):
             z = z.float() + F.logsigmoid(z.float())
         return z
@@ -69,6 +74,7 @@ class CPLM(HeadLM):
         logits = self.lm_head(h).float()
         q, k = self.copy_q(h), self.copy_k(h)
         scores = (q @ k.transpose(-1, -2)).float()/math.sqrt(q.shape[-1])
+        assert input_ids is not None
         t = input_ids.shape[1]
         mask = torch.ones(t, t, device=h.device, dtype=torch.bool).tril()
         if attention_mask is not None:

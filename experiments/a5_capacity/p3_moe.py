@@ -10,6 +10,8 @@ from torch.nn import functional as F
 
 from modeling import AutoregressiveLM, LlamaRMSNorm
 
+from .diagnostics import RouterStats
+
 
 def swiglu(x, gate, up, down):
     return (F.silu(x @ gate) * (x @ up)) @ down
@@ -47,6 +49,7 @@ class Experts(nn.Module):
 
 
 class RouterMLP(nn.Module):
+    bias: torch.Tensor
     def __init__(
         self,
         config,
@@ -75,8 +78,9 @@ class RouterMLP(nn.Module):
             self.router.requires_grad_(False)
         self.register_buffer("bias", torch.zeros(4))
         self.pending = []
-        self.aux_loss = None
-        self.record, self.stats = False, {}
+        self.aux_loss: torch.Tensor | None = None
+        self.record = False
+        self.stats = RouterStats(load_cv=0., entropy=0., mean_max_probability=0., loads=[])
 
     def forward(self, hidden):
         x = hidden.flatten(0, 1)
@@ -155,18 +159,24 @@ class MoELM(AutoregressiveLM):
 
     def post_initialize(self):
         for block in self.model.layers:
-            block.mlp.experts.reset_parameters(block.mlp.clone)
+            mlp = block.mlp
+            assert isinstance(mlp, RouterMLP)
+            mlp.experts.reset_parameters(mlp.clone)
 
     def auxiliary_loss(self):
-        return sum(
-            block.mlp.aux_loss
-            for block in self.model.layers
-            if block.mlp.aux_loss is not None
-        )
+        losses = []
+        for block in self.model.layers:
+            mlp = block.mlp
+            assert isinstance(mlp, RouterMLP)
+            if mlp.aux_loss is not None:
+                losses.append(mlp.aux_loss)
+        return sum(losses)
 
     def finish_step(self):
         for block in self.model.layers:
-            block.mlp.finish_step()
+            mlp = block.mlp
+            assert isinstance(mlp, RouterMLP)
+            mlp.finish_step()
 
 
 if __name__ == "__main__":

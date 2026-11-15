@@ -4,6 +4,7 @@ Run with: python -B -m unittest discover -s tests -p 'test_a3_hessian.py'
 """
 
 import unittest
+from typing import cast
 
 import numpy as np
 import torch
@@ -43,7 +44,7 @@ def dense_hessian(model, input_ids):
         with sdpa_kernel(SDPBackend.MATH):
             return causal_lm_loss(functional_call(model, tensors, (input_ids,)), input_ids)
 
-    return torch.autograd.functional.hessian(loss, flat)
+    return cast(torch.Tensor, torch.autograd.functional.hessian(loss, flat))
 
 
 class HessianToolsTests(unittest.TestCase):
@@ -158,7 +159,7 @@ class HessianToolsTests(unittest.TestCase):
         scheduler = _scheduler(config, optimizer, 9375, lr_scale=2.0)
         set_scheduler_to_completed_steps(scheduler, 1526)
         # linear decay after 93 warmup steps, peak 2 x 1.0
-        self.assertAlmostEqual(scheduler.get_last_lr()[0], 2 * (1 - (1526 - 93) / (9375 - 93)))
+        self.assertAlmostEqual(float(scheduler.get_last_lr()[0]), 2 * (1 - (1526 - 93) / (9375 - 93)))
 
     def test_launcher_jobs_are_well_formed(self):
         import inspect

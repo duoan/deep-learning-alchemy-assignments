@@ -1,9 +1,11 @@
 """DNA vocabulary, attention-only dropout, and the A5 architecture carryovers."""
 
+from typing import cast
+
 import torch
 
 from experiments.a5_capacity.p1_depth_width import architecture
-from modeling import AutoregressiveLM, initialize_model
+from modeling import AutoregressiveLM, LlamaDecoderLayer, initialize_model
 
 from .common import VOCAB, reference
 
@@ -26,8 +28,9 @@ def build(config, root=None):
         raise ValueError('Use dense/moe/loop, or add your own architecture here.')
     torch.manual_seed(c.seed)
     initialize_model(model)
-    if hasattr(model, 'post_initialize'):
-        model.post_initialize()
+    post_initialize = getattr(model, 'post_initialize', None)
+    if callable(post_initialize):
+        post_initialize()
     # Match the DNA experiments' Llama3 frequency scaling, locally to A6.
     inv = model.model.rotary_emb.inv_freq
     wavelength = 2 * torch.pi / inv
@@ -37,7 +40,8 @@ def build(config, root=None):
         inv / 32,
         torch.where(wavelength >= 2048, (1 - smooth) * inv / 32 + smooth * inv, inv),
     )
-    for block in model.model.layers:
+    for layer in model.model.layers:
+        block = cast(LlamaDecoderLayer, layer)
         block.self_attn.dropout = c.attention_dropout  # Residual dropout stays zero.
     if c.initialization != 'random':
         state = torch.load(

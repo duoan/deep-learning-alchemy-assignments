@@ -2,6 +2,8 @@
 
     uv run python -m experiments.a4_stability.p3_attention_residuals
 """
+from typing import Callable, Iterator, Protocol, cast
+
 import torch
 from torch import nn
 
@@ -11,12 +13,26 @@ from .p1_transformer_depth import NoResidual, Transformer
 from .p2_rnn_depth import ModernRNN
 
 
+class DepthModel(Protocol):
+    def branches(self) -> list[nn.Module]: ...
+    def parameters(self) -> Iterator[nn.Parameter]: ...
+
+
+class EMAModel(DepthModel, Protocol):
+    beta: float
+
+
+class AttentionDepthModel(DepthModel, Protocol):
+    block_size: int
+    routers: nn.ModuleList
+
+
 class DepthEMA:
     """x' = beta*x + F(N(x)), once per recurrent/attention or MLP branch."""
     residual_type = NoResidual  # branch(x) now returns the raw F(N(x)).
     beta = .5
 
-    def run_depth(self, x, **context):
+    def run_depth(self: EMAModel, x, **context):
         for branch in self.branches():
             x = self.beta*x + branch(x, **context)
         return x
@@ -29,7 +45,7 @@ class DepthHalf:
     """
     residual_type = NoResidual
 
-    def run_depth(self, x, **context):
+    def run_depth(self: DepthModel, x, **context):
         previous = None
         for branch in self.branches():
             residual = x if previous is None else .5*(x+previous)
@@ -70,19 +86,19 @@ class AttentionDepth:
     mix_type, block_size = AttentionMix, 1
 
     def __init__(self, config, **kwargs):
-        super().__init__(config, **kwargs)
+        cast(Callable[..., None], super().__init__)(config, **kwargs)
         self.routers = nn.ModuleList(self.mix_type(config.hidden_size)
-                                     for _ in range(len(self.branches())+1))
-        self.routers.to(dtype=next(self.parameters()).dtype)
+                                     for _ in range(len(cast(DepthModel, self).branches())+1))
+        self.routers.to(dtype=next(cast(DepthModel, self).parameters()).dtype)
 
     def initialize_parameters(self):
-        super().initialize_parameters()
+        cast(Callable[[], None], getattr(super(), "initialize_parameters"))()
         for router in self.routers:
             if isinstance(router, AttentionMix):
                 nn.init.zeros_(router.query)
                 nn.init.ones_(router.key_norm.weight)
 
-    def run_depth(self, x, **context):
+    def run_depth(self: AttentionDepthModel, x, **context):
         sources, partial = [x], None
         for j, branch in enumerate(self.branches()):
             available = sources + ([] if partial is None else [partial])

@@ -1,13 +1,20 @@
+from __future__ import annotations
+
 import importlib
 import json
 import os
 import uuid
+from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
 
 import torch
 
 from model_config import LMConfig, model_dtype_for_precision
 from modeling import AutoregressiveLM
+
+if TYPE_CHECKING:
+    from experiments.a4_stability.p2_rnn_depth import PlainRNN
 
 MODEL_FORMAT_VERSION = 1
 TRAINING_CHECKPOINT_VERSION = 1
@@ -81,7 +88,7 @@ def dropout_from_metadata(metadata, *, default=0.0):
     return float(metadata.get("dropout", default))
 
 
-def resolve_model_builder(builder_path):
+def resolve_model_builder(builder_path: str | None) -> Callable[..., AutoregressiveLM | PlainRNN] | None:
     if builder_path is None:
         return None
     if not isinstance(builder_path, str):
@@ -92,12 +99,12 @@ def resolve_model_builder(builder_path):
             "model_builder must look like 'module:function_or_class', "
             f"got {builder_path!r}."
         )
-    resolved = importlib.import_module(module_name)
+    resolved: Any = importlib.import_module(module_name)
     for part in qualname.split("."):
         resolved = getattr(resolved, part)
     if not callable(resolved):
         raise TypeError(f"model_builder {builder_path!r} did not resolve to a callable.")
-    return resolved
+    return cast("Callable[..., AutoregressiveLM | PlainRNN]", resolved)
 
 
 def resolve_qk_norm(metadata, requested_qk_norm, model_path):

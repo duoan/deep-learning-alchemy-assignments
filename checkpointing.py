@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
@@ -18,7 +19,7 @@ from model_io import TRAINING_CHECKPOINT_VERSION, load_model, save_model
 CHECKPOINT_VERSION = TRAINING_CHECKPOINT_VERSION
 
 
-def _to_cpu_snapshot(obj):
+def _to_cpu_snapshot(obj: Any) -> Any:
     if torch.is_tensor(obj):
         return obj.detach().cpu().clone()
     if isinstance(obj, dict):
@@ -155,6 +156,7 @@ class AsyncCheckpointManager:
             f"Saving async checkpoint for step {snapshot['completed_steps']} "
             f"to {final_path}"
         )
+        assert self._executor is not None
         self._pending_future = self._executor.submit(
             _atomic_torch_save,
             snapshot,
@@ -207,7 +209,7 @@ class TrainingCheckpointer:
         run_name,
         save_model=True,
         resume_from_checkpoint=True,
-        latest_checkpoint_frequency=1000,
+        latest_checkpoint_frequency: int | None = 1000,
         keep_checkpoint_steps=(),
         metadata=None,
     ):
@@ -351,10 +353,14 @@ class TrainingCheckpointer:
         if not self.enabled:
             return False
         completed_training = completed_steps >= total_steps
-        should_save_latest = self.latest_enabled and (
-            completed_steps % self.latest_checkpoint_frequency == 0
-            or completed_training
-            or force
+        should_save_latest = (
+            self.latest_enabled
+            and self.latest_checkpoint_frequency is not None
+            and (
+                completed_steps % self.latest_checkpoint_frequency == 0
+                or completed_training
+                or force
+            )
         )
         should_save_step = completed_steps in self.keep_checkpoint_steps
         if not (should_save_latest or should_save_step):

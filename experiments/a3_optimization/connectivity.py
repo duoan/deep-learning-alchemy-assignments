@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Sequence
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TypedDict
 
 import modal
+import torch
 
 from modal_utils import (
     MODAL_ENVIRONMENT,
@@ -20,6 +23,22 @@ from modal_utils import (
     build_image,
     timestamped_modal_app_name,
 )
+
+
+class _ConnectivityLosses(TypedDict):
+    a: str
+    b: str
+    alphas: list[float]
+    interpolation: list[float]
+
+
+class ConnectivityResult(_ConnectivityLosses, total=False):
+    ensemble: float
+    run_a: str
+    run_b: str
+    step_a: int | None
+    step_b: int | None
+
 
 ALPHAS = (0.0, 0.25, 0.5, 0.75, 1.0)
 EVAL_BATCH_SIZE = 64
@@ -64,7 +83,8 @@ def _ensemble_loss(model_a, model_b, batches, device, precision):
 
 
 def measure_pair(
-    path_a, path_b, *, alphas=ALPHAS, ensemble=True, device="cuda", precision="mp", batches=None
+    path_a, path_b, *, alphas: Sequence[float] = ALPHAS, ensemble: bool = True,
+    device: str = "cuda", precision: str = "mp", batches: Sequence[torch.Tensor] | None = None
 ):
     """Return validation losses of (1 - alpha) * theta_a + alpha * theta_b and the ensemble."""
     import torch
@@ -81,12 +101,15 @@ def measure_pair(
         batches = _val_batches()
     config = SimpleNamespace(precision=precision)
 
-    row = dict(a=str(path_a), b=str(path_b), alphas=list(alphas), interpolation=[])
+    row: ConnectivityResult = {"a": str(path_a), "b": str(path_b),
+                               "alphas": list(alphas), "interpolation": []}
     with torch.no_grad():
         for alpha in alphas:
-            torch._foreach_copy_(params, [torch.lerp(x, y, alpha) for x, y in zip(theta_a, theta_b)])
+            for p, x, y in zip(params, theta_a, theta_b):
+                p.copy_(torch.lerp(x, y, alpha))
             row["interpolation"].append(evaluate(model, batches, config, device).item())
-        torch._foreach_copy_(params, theta_a)
+        for p, value in zip(params, theta_a):
+            p.copy_(value)
     if ensemble:
         row["ensemble"] = _ensemble_loss(model, other, batches, device, precision)
     return row

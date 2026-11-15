@@ -7,6 +7,7 @@ import os
 import pickle
 import unittest
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import patch
 
 import torch
@@ -50,7 +51,7 @@ def dense_hessian(model, input_ids):
         with sdpa_kernel(SDPBackend.MATH):
             return causal_lm_loss(functional_call(model, tensors, (input_ids,)), input_ids)
 
-    return torch.autograd.functional.hessian(loss, flat)
+    return cast(torch.Tensor, torch.autograd.functional.hessian(loss, flat))
 
 
 class SharpnessTests(unittest.TestCase):
@@ -83,6 +84,7 @@ class SharpnessTests(unittest.TestCase):
         H = dense_hessian(model, INPUTS)
         with ProbeHessian(model, INPUTS) as op:
             s = adam_scales(optimizer, op.params)
+            assert s is not None
             dense = float(torch.linalg.eigvalsh(s[:, None] * H * s[None, :])[-1])
             value, _, _ = top_eigenpair(lambda v: s * op.hvp(s * v), op.size, op.device, steps=80)
         self.assertAlmostEqual(value, dense, delta=1e-3 * abs(dense))

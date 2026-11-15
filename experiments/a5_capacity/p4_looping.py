@@ -8,6 +8,9 @@ from modeling import AutoregressiveLM
 
 
 class LoopLM(AutoregressiveLM):
+    _tied: torch.Tensor
+    _steps: torch.Tensor
+    eval_passes: int | None
     def __init__(self, config, *, passes=6, core_size=None, boundary_norm=False,
                  recall=0., final_boundary=True, tied=True, switch_step=None,
                  switch_to='unique', merge='mean', **kwargs):
@@ -68,11 +71,11 @@ class LoopLM(AutoregressiveLM):
         self._tied.fill_(tied)
         self.tied = tied
 
-    def _load_from_state_dict(self, state_dict, prefix, *args):
+    def _load_from_state_dict(self, state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs):
         # Restore parameter aliases before loading either model or Adam state.
         self.set_sharing(bool(state_dict[prefix + '_tied']), merge='first')
         self.completed_steps = int(state_dict[prefix + '_steps'])
-        super()._load_from_state_dict(state_dict, prefix, *args)
+        super()._load_from_state_dict(state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs)
 
     def attach_optimizer(self, optimizer):
         """Reset Adam once at the switch; retain the scheduler's optimizer object."""

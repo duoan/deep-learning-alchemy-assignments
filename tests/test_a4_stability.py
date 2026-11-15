@@ -9,6 +9,7 @@ from contextlib import redirect_stdout
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TypeVar, cast
 from unittest.mock import Mock, patch
 
 import numpy as np
@@ -40,9 +41,12 @@ def config(cls, **kwargs):
                            torch_compile_mode=None, **kwargs)
 
 
-def build(cls):
+ModelT = TypeVar("ModelT", bound=torch.nn.Module)
+
+
+def build(cls: type[ModelT]) -> ModelT:
     with redirect_stdout(io.StringIO()):
-        return build_model(config(cls), device='cpu')
+        return cast(ModelT, build_model(config(cls), device='cpu'))
 
 
 class AlgorithmTests(unittest.TestCase):
@@ -107,6 +111,7 @@ class AlgorithmTests(unittest.TestCase):
 
     def test_fused_tanh_matches_explicit_states_and_gradients(self):
         sequence = build(p2.PlainRNN).stack[0]
+        assert isinstance(sequence, p2.Recurrent)
         eager = copy.deepcopy(sequence)
         eager.record_states = True
         x = torch.randn(2, 8, 16, requires_grad=True)
@@ -140,6 +145,7 @@ class AlgorithmTests(unittest.TestCase):
         torch.testing.assert_close(a, b)
         a[:, -1].sum().backward()
         b[:, -1].sum().backward()
+        assert x.grad is not None
         self.assertGreater(x.grad[:, 0].abs().sum().item(), 0)
         torch.testing.assert_close(x.grad, y.grad)
         for p, q in zip(sequence.parameters(), reference.parameters()):
@@ -206,16 +212,17 @@ class AlgorithmTests(unittest.TestCase):
             with self.subTest(model=cls.__name__):
                 # Six sublayers leave a partial block for block_size=4.
                 with redirect_stdout(io.StringIO()):
-                    model = build_model(replace(config(cls), model_config=replace(TINY, num_hidden_layers=3)), 'cpu')
+                    model = cast(p3.AttentionTransformer | p3.AttentionRNN, build_model(
+                        replace(config(cls), model_config=replace(TINY, num_hidden_layers=3)), 'cpu'))
                 x = torch.randn(2, 8, 16)
                 context = {}
                 if isinstance(model, p1.Transformer):
                     context['position_embeddings'] = model.model.rotary_emb(x, torch.arange(8)[None])
-                raw = []
+                raw: list[torch.Tensor] = []
                 for branch in model.branches():
-                    blocks = [sum(raw[i:i+model.block_size]) for i in range(0, len(raw), model.block_size)]
+                    blocks = [torch.stack(raw[i:i+model.block_size]).sum(0) for i in range(0, len(raw), model.block_size)]
                     raw.append(branch(torch.stack([x] + blocks).mean(0), **context))
-                blocks = [sum(raw[i:i+model.block_size]) for i in range(0, len(raw), model.block_size)]
+                blocks = [torch.stack(raw[i:i+model.block_size]).sum(0) for i in range(0, len(raw), model.block_size)]
                 expected = torch.stack([x] + blocks).mean(0)
                 torch.testing.assert_close(model.run_depth(x, **context), expected)
 
@@ -260,13 +267,14 @@ class AlgorithmTests(unittest.TestCase):
             cfg = sweeps.config('d8', model_config=replace(TINY, context_length=512, num_hidden_layers=1))
             with redirect_stdout(io.StringIO()):
                 model = build_model(cfg, 'cpu')
+            assert cfg.run_name is not None
             save_model(model, Path(folder)/cfg.run_name, metadata=dict(model_builder=cfg.model_builder))
             validation = {'input_ids': (np.arange(512)[None] % 32).astype('uint16')}
             class Rows:
                 def __getitem__(self, key):
                     return validation
             with patch('data.load_token_dataset', return_value=Rows()):
-                measured = measure(cfg.run_name, folder, 'cpu')
+                measured = measure(cfg.run_name, Path(folder), 'cpu')
             self.assertEqual(len(measured['context_loss_increase']), 6)
             self.assertIn('depth', measured['last'])
 

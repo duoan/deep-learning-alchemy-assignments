@@ -90,6 +90,7 @@ def load(run, step=FINAL_STEP, device="cuda", optimizer=False):
         model.load_state_dict(payload["model_state"])
         if optimizer:
             opt = build_optimizer(model, config)
+            assert opt is not None
             opt.load_state_dict(payload["optimizer_state"])
         del payload
     elif optimizer:

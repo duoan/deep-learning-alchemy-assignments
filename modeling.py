@@ -26,6 +26,8 @@ class LlamaRMSNorm(nn.Module):
 
 
 class LlamaRotaryEmbedding(nn.Module):
+    inv_freq: torch.Tensor
+
     def __init__(self, config):
         super().__init__()
         self.head_dim = config.head_dim
@@ -208,6 +210,9 @@ class LlamaMLP(nn.Module):
 
 
 class LlamaDecoderLayer(nn.Module):
+    self_attn: LlamaAttention
+    mlp: nn.Module
+
     def __init__(self, config, layer_idx, qk_norm=True, dropout=0.0):
         super().__init__()
         self.config = config
@@ -237,6 +242,8 @@ class LlamaDecoderLayer(nn.Module):
 
 
 class LlamaModel(nn.Module):
+    norm: nn.Module
+
     def __init__(self, config, qk_norm=True, dropout=0.0):
         super().__init__()
         self.config = config
@@ -291,6 +298,8 @@ class LlamaModel(nn.Module):
 
 
 class AutoregressiveLM(nn.Module):
+    lm_head: nn.Module
+
     def __init__(
         self,
         config,

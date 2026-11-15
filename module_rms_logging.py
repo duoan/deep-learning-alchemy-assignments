@@ -10,14 +10,19 @@ Enable with MetricLogger(AFTER_BACKWARD, log_module_rms) in
 TrainConfig.metric_loggers (requires wandb_online=True).
 """
 
+from typing import cast
+
 import torch
 
 
 class ModuleRMSLogger:
+    __name__: str
+    __qualname__: str
+
     def __init__(self, every=100):
         self.every = every
         self.handles = []
-        self.samples = {}
+        self.samples: dict[str, list[tuple[torch.Tensor, int]]] = {}
         self.capture = False
 
     def setup(self, ctx):
@@ -63,7 +68,10 @@ class ModuleRMSLogger:
         self.record("rms/global/parameter", params)
         self.record("rms/global/gradient", [p.grad for p in params])
         stats = {
-            key: (sum(s for s, n in samples) / sum(n for s, n in samples)).sqrt()
+            key: (
+                cast(torch.Tensor, sum(s for s, n in samples))
+                / sum(n for s, n in samples)
+            ).sqrt()
             for key, samples in self.samples.items()
         }
         self.samples.clear()

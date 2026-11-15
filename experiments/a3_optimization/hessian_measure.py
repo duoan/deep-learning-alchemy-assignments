@@ -35,6 +35,7 @@ to that JSONL file as they are produced:
 import json
 import time
 from contextlib import contextmanager
+from typing import Any
 
 import torch
 
@@ -66,7 +67,7 @@ def measure(model, *, probe=None, extremes=True, top_k=5, families=True, tensors
     device = next(model.parameters()).device
     probe = checkpoints.probe(device) if probe is None else probe
     t0 = time.time()
-    out = {"probe_rows": len(probe)}
+    out: dict[str, Any] = {"probe_rows": len(probe)}
     with hs.ProbeHessian(model, probe) as H:
         out.update(size=H.size, probe_loss=H.loss, gradient_norm=float(H.gradient.norm()),
                    names=H.names, sizes=H.sizes)
@@ -159,6 +160,7 @@ def continue_projected(run, step, transform="full", *, k=10, steps=300, refresh=
     hs.exact_numerics()
     transform = ARMS[transform] if isinstance(transform, str) else transform
     model, optimizer, config = checkpoints.load(run, step, device, optimizer=True)
+    assert optimizer is not None
     names, params = hs.trainable(model)
     batches = _training_batches(config)
     scheduler = _scheduler(config, optimizer, len(batches), lr_scale)
@@ -208,10 +210,12 @@ def continue_projected(run, step, transform="full", *, k=10, steps=300, refresh=
         loss = causal_lm_loss(model(input_ids=batch), batch)
         loss.backward()
         g = hs.flatten([p.grad for p in params], params)
+        assert basis is not None
         coeff = basis @ g
         new_g = transform(g, basis)
         offset = 0
         for p in params:
+            assert p.grad is not None
             p.grad.copy_(new_g[offset:offset + p.numel()].view_as(p))
             offset += p.numel()
         clipped = (float(torch.nn.utils.clip_grad_norm_(params, config.grad_norm))
@@ -253,8 +257,7 @@ def _scheduler(config, optimizer, steps_per_epoch, lr_scale):
               else int(total * config.warmup_percent))
     scheduler = build_scheduler(
         optimizer, lr_schedule=config.lr_schedule, warmup_steps=warmup, total_steps=total,
-        **({"min_lr_ratio": config.min_lr_ratio} if config.min_lr_ratio else {}),
-        **({"lr_dip": tuple(config.lr_dip)} if config.lr_dip is not None else {}))
+        min_lr_ratio=config.min_lr_ratio, lr_dip=config.lr_dip)
     for s in (scheduler, getattr(scheduler, "base_scheduler", None)):
         if s is not None:
             s.base_lrs = [lr * lr_scale for lr in s.base_lrs]

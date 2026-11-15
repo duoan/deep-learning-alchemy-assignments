@@ -1,5 +1,8 @@
 """AdamW and the course Hyperball update; SAM's two passes are in training.py."""
 
+from collections.abc import Callable
+from typing import overload
+
 import torch
 
 from optimizers import build_optimizer
@@ -25,8 +28,18 @@ class Hyperball(torch.optim.Optimizer):
         ]
         super().__init__(groups, dict(betas=(0.9, 0.95), eps=1e-8))
 
+    @overload
+    def step(self, closure: None = None) -> None: ...
+
+    @overload
+    def step(self, closure: Callable[[], float]) -> float: ...
+
     @torch.no_grad()
-    def step(self, closure=None):
+    def step(self, closure: Callable[[], float] | None = None) -> float | None:
+        loss = None
+        if closure is not None:
+            with torch.enable_grad():
+                loss = closure()
         # Form Adam directions explicitly so projection occurs on each tensor.
         for g in self.param_groups:
             b1, b2 = g['betas']
@@ -48,6 +61,8 @@ class Hyperball(torch.optim.Optimizer):
                     p.copy_(candidate * radius / candidate.norm().clamp_min(1e-10))
                 else:
                     p.add_(direction, alpha=-g['lr'])
+
+        return loss
 
 
 def build(model, config):
