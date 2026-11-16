@@ -99,6 +99,27 @@ class TrainerTests(unittest.TestCase):
         for name, value in model.state_dict().items():
             torch.testing.assert_close(value, state[name], rtol=0, atol=0)
 
+    def test_real_training_profiler_exports_model_trace_without_changing_updates(self):
+        baseline_config = replace(self.config, stop_at_step=4, run_name_suffix="baseline")
+        expected = self.run_cpu(baseline_config)
+        config = replace(
+            baseline_config, run_name_suffix="profiled", profile=True,
+            profile_wait_steps=0, profile_warmup_steps=1, profile_active_steps=2,
+        )
+        actual = self.run_cpu(config)
+        self.assert_same(actual, expected.state_dict())
+        root = Path(config.model_dir) / training_run_name(config) / "profiler"
+        traces = list(root.glob("*/*.trace.json"))
+        self.assertEqual(len(traces), 1)
+        events = json.loads(traces[0].read_text())["traceEvents"]
+        names = {event.get("name") for event in events}
+        self.assertIn("aten::scaled_dot_product_attention", names)
+        self.assertTrue(any("Backward" in name for name in names if name))
+        self.assertTrue(any("Optimizer.step" in name for name in names if name))
+        self.assertTrue(list(root.glob("*/*.operators.txt")))
+        baseline_root = Path(config.model_dir) / training_run_name(baseline_config)
+        self.assertFalse((baseline_root / "profiler").exists())
+
     def test_fork_and_stop_reproduce_uninterrupted_run(self):
         prefix = replace(self.config, keep_checkpoint_steps=(4, 7))
         full = self.run_cpu(prefix)

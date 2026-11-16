@@ -2,6 +2,7 @@ import hashlib
 import re
 import time
 from collections.abc import Callable, Sequence
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import cast
@@ -23,6 +24,7 @@ from data import (
     dclm_val_dataset,
     load_token_dataset,
 )
+from kernels.profiling import training_profiler
 from lr_schedules import build_scheduler, set_scheduler_to_completed_steps
 from metric_logging import (
     AFTER_BACKWARD,
@@ -125,6 +127,13 @@ class TrainConfig:
     latest_checkpoint_frequency: int | None = 1000
     keep_checkpoint_steps: tuple[int, ...] = field(default_factory=tuple)
     torch_compile_mode: str | None = "reduce-overhead"
+    # Optional torch.profiler capture of actual training steps.
+    profile: bool = False
+    profile_wait_steps: int = 1
+    profile_warmup_steps: int = 1
+    profile_active_steps: int = 3
+    profile_detailed: bool = False
+    profile_with_stack: bool = False
     model_dir: str | Path = MODEL_DIR
     wandb_entity: str = WANDB_ENTITY
     wandb_project: str = WANDB_PROJECT
@@ -172,8 +181,12 @@ def configured_train_tokens(config):
 
 def training_run_name(config):
     if config.run_name is not None:
-        if not isinstance(config.run_name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", config.run_name):
-            raise ValueError("run_name must be a nonempty filename using letters, numbers, '.', '_' or '-'.")
+        if not isinstance(config.run_name, str) or not re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9_.-]*", config.run_name
+        ):
+            raise ValueError(
+                "run_name must be a nonempty filename using letters, numbers, '.', '_' or '-'."
+            )
         return config.run_name
     num_epochs = float(config.num_epochs)
     train_tokens = configured_train_tokens(config)
@@ -320,7 +333,9 @@ class CausalLMTrainingLoss(torch.nn.Module):
     def forward(self, input_ids):
         logits = self.model(input_ids=input_ids)
         loss = causal_lm_loss(logits, input_ids)
-        aux_source = self.model.module if isinstance(self.model, DataParallel) else self.model
+        aux_source = (
+            self.model.module if isinstance(self.model, DataParallel) else self.model
+        )
         auxiliary_loss = getattr(aux_source, "auxiliary_loss", None)
         if auxiliary_loss is not None:
             loss = loss + auxiliary_loss()
@@ -356,7 +371,9 @@ def validate_a3_fields(config):
     if config.warmup_steps is not None and (
         not _is_int(config.warmup_steps) or config.warmup_steps < 0
     ):
-        raise ValueError(f"warmup_steps must be a nonnegative int, got {config.warmup_steps!r}.")
+        raise ValueError(
+            f"warmup_steps must be a nonnegative int, got {config.warmup_steps!r}."
+        )
     if not 0.0 <= config.min_lr_ratio <= 1.0:
         raise ValueError(f"min_lr_ratio must be in [0, 1], got {config.min_lr_ratio}.")
     if config.min_lr_ratio and not config.lr_schedule.startswith("sgdr"):
@@ -375,7 +392,9 @@ def validate_a3_fields(config):
     if len(set(config.ema_decays)) != len(config.ema_decays) or not all(
         0.0 < decay < 1.0 for decay in config.ema_decays
     ):
-        raise ValueError(f"ema_decays must be distinct values in (0, 1), got {config.ema_decays}.")
+        raise ValueError(
+            f"ema_decays must be distinct values in (0, 1), got {config.ema_decays}."
+        )
     if config.batch_order_seed is not None and not _is_int(config.batch_order_seed):
         raise TypeError("batch_order_seed must be an int or None.")
     if (config.fork_from_run is None) != (config.fork_from_step is None):
@@ -383,15 +402,24 @@ def validate_a3_fields(config):
     if config.fork_from_step is not None and (
         not _is_int(config.fork_from_step) or config.fork_from_step <= 0
     ):
-        raise ValueError("fork_from_step must be a positive int; for step 0, start a fresh run.")
+        raise ValueError(
+            "fork_from_step must be a positive int; for step 0, start a fresh run."
+        )
     if config.stop_at_step is not None:
         if not _is_int(config.stop_at_step) or config.stop_at_step <= 0:
             raise ValueError("stop_at_step must be a positive int.")
-        if config.fork_from_step is not None and config.stop_at_step <= config.fork_from_step:
+        if (
+            config.fork_from_step is not None
+            and config.stop_at_step <= config.fork_from_step
+        ):
             raise ValueError("stop_at_step must come after fork_from_step.")
-        late = [step for step in config.keep_checkpoint_steps if step > config.stop_at_step]
+        late = [
+            step for step in config.keep_checkpoint_steps if step > config.stop_at_step
+        ]
         if late:
-            raise ValueError(f"keep_checkpoint_steps after stop_at_step are never saved: {late}")
+            raise ValueError(
+                f"keep_checkpoint_steps after stop_at_step are never saved: {late}"
+            )
 
 
 class PermutedBatches:
@@ -410,7 +438,11 @@ class PermutedBatches:
 
 
 def fork_checkpoint_path(config):
-    return Path(config.model_dir) / config.fork_from_run / f"step_{config.fork_from_step}.pt"
+    return (
+        Path(config.model_dir)
+        / config.fork_from_run
+        / f"step_{config.fork_from_step}.pt"
+    )
 
 
 def restore_fork(config, model, optimizer, scheduler):
@@ -451,7 +483,8 @@ class ParameterEMA:
             }
         else:
             self.averages = {
-                decay: [value.to(device) for value in state[f"{decay:g}"]] for decay in decays
+                decay: [value.to(device) for value in state[f"{decay:g}"]]
+                for decay in decays
             }
 
     @torch.no_grad()
@@ -480,6 +513,15 @@ def checked_train_config(config):
     if not isinstance(config, TrainConfig):
         raise TypeError(f"config must be a TrainConfig, got {type(config).__name__}.")
     validate_precision(config.precision)
+    if config.profile:
+        for name, minimum in (
+            ("profile_wait_steps", 0),
+            ("profile_warmup_steps", 0),
+            ("profile_active_steps", 1),
+        ):
+            value = getattr(config, name)
+            if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
+                raise ValueError(f"{name} must be an integer >= {minimum}.")
     if config.optimizer_name not in {"adamw", "sgd"}:
         raise ValueError(
             f"optimizer_name must be 'adamw' or 'sgd', got {config.optimizer_name!r}."
@@ -730,7 +772,9 @@ def train(config):
     resumed = start_step > 0
     source_checkpoint = checkpointer.latest_checkpoint if resumed else None
     if not resumed and config.fork_from_run is not None:
-        start_step, source_checkpoint = restore_fork(config, base_model, optimizer, scheduler)
+        start_step, source_checkpoint = restore_fork(
+            config, base_model, optimizer, scheduler
+        )
 
     ema = None
     if config.ema_decays:
@@ -742,13 +786,17 @@ def train(config):
             ):
                 ema_state = None
             if ema_state is None and resumed:
-                raise ValueError("Cannot resume: the checkpoint has no matching EMA state.")
+                raise ValueError(
+                    "Cannot resume: the checkpoint has no matching EMA state."
+                )
         ema = ParameterEMA(list(base_model.parameters()), config.ema_decays, ema_state)
 
     training_loss = CausalLMTrainingLoss(model)
     if torch_compile_enabled:
         assert num_cuda_devices == 1
-        print(f"Compiling training loss with torch.compile(mode={torch_compile_mode!r})")
+        print(
+            f"Compiling training loss with torch.compile(mode={torch_compile_mode!r})"
+        )
         training_loss = torch.compile(training_loss, mode=torch_compile_mode)
 
     wandb_run_id = checkpointer.wandb_run_id()
@@ -803,8 +851,25 @@ def train(config):
     interrupted = False
     training_loop_start_time = time.perf_counter()
     first_step_seconds = None
+
     try:
-        with checkpointer.capture_interrupts() as interrupt_state:
+        profiler_context = (
+            training_profiler(
+                model_save_path,
+                device,
+                wait=config.profile_wait_steps,
+                warmup=config.profile_warmup_steps,
+                active=config.profile_active_steps,
+                detailed=config.profile_detailed,
+                with_stack=config.profile_with_stack,
+            )
+            if config.profile
+            else nullcontext()
+        )
+        with (
+            checkpointer.capture_interrupts() as interrupt_state,
+            profiler_context as profiler,
+        ):
             for step in range(start_step, end_step):
                 step_start_time = time.perf_counter()
                 current_loss_tensor = None
@@ -813,7 +878,7 @@ def train(config):
                     batch_idx = (step * config.num_micro_batches + micro_batch) % len(
                         train_batches
                     )
-                    input_ids = train_batches[batch_idx].to(device)
+                    input_ids = train_batches[batch_idx].to(device, non_blocking=True)
                     if torch_compile_enabled and hasattr(
                         torch.compiler,
                         "cudagraph_mark_step_begin",
@@ -846,7 +911,10 @@ def train(config):
 
                 if config.grad_norm is not None or config.fail_on_nonfinite:
                     torch.nn.utils.clip_grad_norm_(
-                        base_model.parameters(), max_norm=config.grad_norm if config.grad_norm is not None else float('inf'),
+                        base_model.parameters(),
+                        max_norm=config.grad_norm
+                        if config.grad_norm is not None
+                        else float("inf"),
                         error_if_nonfinite=config.fail_on_nonfinite,
                     )
 
@@ -951,10 +1019,14 @@ def train(config):
                     optimizer=optimizer,
                     wandb_run_id=wandb_run_id,
                     force=interrupt_state.stop_requested,
-                    extra_state=None if ema is None else {"ema_state": ema.state_dict()},
+                    extra_state=None
+                    if ema is None
+                    else {"ema_state": ema.state_dict()},
                 )
                 if first_step_seconds is None:
                     first_step_seconds = time.perf_counter() - step_start_time
+                if profiler is not None:
+                    profiler.step()
 
                 if interrupt_state.stop_requested:
                     interrupted = True
