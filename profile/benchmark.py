@@ -1,6 +1,6 @@
 """Profile synthetic training steps using the project's existing model and SDPA.
 
-Run from the repository root: python -m kernels.profile --help
+Run from the repository root: python -m profile.benchmark --help
 """
 
 from __future__ import annotations

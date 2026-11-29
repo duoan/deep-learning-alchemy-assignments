@@ -245,3 +245,10 @@ launch_job(
 The launcher stages a short Python script and submits it with `sbatch`. The
 function call string is evaluated in a script that imports your launch file, so
 keep imports like `from train import TrainConfig, train` at module scope.
+
+
+## Model profiling
+
+Profiling tools and launchers live in [../profile/](../profile/README.md).
+For real-data profiling use `uv run python -m profile.model`; for external CUPTI
+capture see [../profile/CUPTI.md](../profile/CUPTI.md).

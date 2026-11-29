@@ -21,8 +21,8 @@
 ## Task 1: Add a tested profiling entry point and kernel workspace
 
 - [x] Write real CPU profiling artifact and input protection integration tests.
-- [x] Run tests and confirm failure because kernels.profile does not exist.
-- [x] Create kernels/__init__.py, kernels/attention.py (documentation-only placeholder), kernels/profile.py, and kernels/README.md.
+- [x] Run tests and confirm failure because profile.benchmark does not exist.
+- [x] Create kernels/__init__.py, kernels/attention.py (documentation-only placeholder), profile/benchmark.py, and kernels/README.md.
 - [x] Run CPU integration tests, then profile d8 on the RTX 5070 Ti.
 - [x] Inspect artifacts and report bottlenecks without claiming kernel speedups.
 - [x] Run full pytest, Ruff, Pyright, and diff checks; leave changes uncommitted.
@@ -36,7 +36,7 @@ The standalone synthetic benchmark is supplemental, not the main deliverable.
 
 - [x] Add a failing real train() integration test with local token data.
 - [x] Add optional TrainConfig profiling settings and bounded capture in train.py.
-- [x] Add kernels/profiling.py and a real-data launcher gpu/profile_model.py.
+- [x] Add profile/pytorch.py and a real-data launcher profile/model.py.
 - [x] Confirm the profiler leaves model updates unchanged in the CPU test.
 - [x] Run real GPU training trace and full verification, then record output location.
 

@@ -1,4 +1,5 @@
 import hashlib
+import os
 import re
 import time
 from collections.abc import Callable, Sequence
@@ -24,7 +25,6 @@ from data import (
     dclm_val_dataset,
     load_token_dataset,
 )
-from kernels.profiling import training_profiler
 from lr_schedules import build_scheduler, set_scheduler_to_completed_steps
 from metric_logging import (
     AFTER_BACKWARD,
@@ -44,6 +44,9 @@ from model_io import load_model, load_model_config, resolve_model_builder
 from modeling import AutoregressiveLM, initialize_model
 from module_rms_logging import log_module_rms
 from optimizers import build_optimizer
+from profile.operators import OperatorCapture
+from profile.pytorch import training_profiler
+from profile.semantics import TrainingTimeline
 from utils import (
     MODEL_DIR,
     WANDB_ENTITY,
@@ -663,7 +666,25 @@ def train(config):
     )
 
     num_cuda_devices = torch.cuda.device_count()
-    torch_compile_enabled = num_cuda_devices == 1 and config.num_micro_batches == 1
+    operator_diagnostics = os.environ.get("DL_ALCHEMY_PROFILE_OPERATORS") == "1"
+    compiler_provenance = os.environ.get("DL_ALCHEMY_PROFILE_PROVENANCE") == "1"
+    if operator_diagnostics and compiler_provenance:
+        raise ValueError(
+            "Choose eager operator diagnostics or compiled provenance separately."
+        )
+    if (operator_diagnostics or compiler_provenance) and config.profile:
+        raise ValueError(
+            "External diagnostics require profile=False (profile.model --external)."
+        )
+    torch_compile_enabled = (
+        num_cuda_devices == 1
+        and config.num_micro_batches == 1
+        and not operator_diagnostics
+    )
+    if operator_diagnostics:
+        print(
+            "Deep operator diagnostics: eager execution; torch.compile disabled for exact operator attribution."
+        )
     torch_compile_mode = config.torch_compile_mode if torch_compile_enabled else None
     device = "cuda:0" if num_cuda_devices > 0 else "cpu"
 
@@ -797,7 +818,12 @@ def train(config):
         print(
             f"Compiling training loss with torch.compile(mode={torch_compile_mode!r})"
         )
-        training_loss = torch.compile(training_loss, mode=torch_compile_mode)
+        if compiler_provenance:
+            from profile.compiler import compile_with_provenance
+
+            training_loss = compile_with_provenance(training_loss, torch_compile_mode)
+        else:
+            training_loss = torch.compile(training_loss, mode=torch_compile_mode)
 
     wandb_run_id = checkpointer.wandb_run_id()
 
@@ -869,8 +895,11 @@ def train(config):
         with (
             checkpointer.capture_interrupts() as interrupt_state,
             profiler_context as profiler,
+            TrainingTimeline(device) as timeline,
+            OperatorCapture(base_model, device) as operator_capture,
         ):
             for step in range(start_step, end_step):
+                timeline.begin_step(step)
                 step_start_time = time.perf_counter()
                 current_loss_tensor = None
                 input_ids = None
@@ -878,22 +907,27 @@ def train(config):
                     batch_idx = (step * config.num_micro_batches + micro_batch) % len(
                         train_batches
                     )
+                    timeline.phase("data_to_device")
                     input_ids = train_batches[batch_idx].to(device, non_blocking=True)
                     if torch_compile_enabled and hasattr(
                         torch.compiler,
                         "cudagraph_mark_step_begin",
                     ):
                         torch.compiler.cudagraph_mark_step_begin()
+                    timeline.phase("forward_loss")
                     with autocast_context(config.precision, device=device):
                         loss = training_loss(input_ids)
+                    timeline.phase("loss_accumulation")
                     loss = loss / config.num_micro_batches
                     detached_loss = loss.detach().clone()
                     if current_loss_tensor is None:
                         current_loss_tensor = detached_loss
                     else:
                         current_loss_tensor = current_loss_tensor + detached_loss
+                    timeline.phase("backward")
                     loss.backward()
 
+                timeline.phase("gradient_processing")
                 assert input_ids is not None and current_loss_tensor is not None
                 train_logger_stats = metric_loggers.collect(
                     AFTER_BACKWARD,
@@ -918,11 +952,13 @@ def train(config):
                         error_if_nonfinite=config.fail_on_nonfinite,
                     )
 
+                timeline.phase("optimizer")
                 optimizer.step()
                 scheduler.step()
                 if ema is not None:
                     ema.update()
 
+                timeline.phase("logging_eval_checkpoint")
                 completed_steps = step + 1
                 last_completed_step = completed_steps
                 completed_training = completed_steps >= end_step
@@ -1025,6 +1061,8 @@ def train(config):
                 )
                 if first_step_seconds is None:
                     first_step_seconds = time.perf_counter() - step_start_time
+                timeline.end_step()
+                operator_capture.step()
                 if profiler is not None:
                     profiler.step()
 

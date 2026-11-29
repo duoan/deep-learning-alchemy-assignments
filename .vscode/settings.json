@@ -26,5 +26,13 @@
       "path": "/usr/bin/zsh"
     }
   },
-  "terminal.integrated.defaultProfile.linux": "zsh"
+  "terminal.integrated.defaultProfile.linux": "zsh",
+  "python.analysis.include": [
+    "*.py"
+  ],
+  "python.analysis.exclude": [
+    "*"
+  ],
+  "python.languageServer": "None",
+  "git.ignoreLimitWarning": true
 }

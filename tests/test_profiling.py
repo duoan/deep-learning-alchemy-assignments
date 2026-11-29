@@ -16,7 +16,7 @@ def run_profile(output: Path, *extra: str) -> subprocess.CompletedProcess[str]:
         [
             sys.executable,
             "-m",
-            "kernels.profile",
+            "profile.benchmark",
             "--model",
             "d4",
             "--batch-size",
@@ -101,7 +101,7 @@ def test_training_profiler_only_collects_shapes_and_memory_when_requested(
 ):
     import torch
 
-    from kernels.profiling import training_profiler
+    from profile.pytorch import training_profiler
 
     value = torch.randn(4, 4, requires_grad=True)
     with training_profiler(

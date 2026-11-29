@@ -1,9 +1,10 @@
 """Capture torch.profiler traces from real local model training and token data.
 
-Run: uv run python -m gpu.profile_model
+Run: uv run python -m profile.model
 Edit CONFIG for a different model, batch size, data, or profiling window.
 """
 
+import argparse
 from dataclasses import replace
 
 import torch
@@ -35,7 +36,28 @@ CONFIG = TrainConfig(
 def main() -> None:
     if not torch.cuda.is_available():
         raise RuntimeError("Real model GPU profiling requires a CUDA GPU.")
-    train(CONFIG)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--external",
+        action="store_true",
+        help="Disable torch.profiler for CUPTI/Nsight capture",
+    )
+    parser.add_argument("--batch-size", type=int, default=CONFIG.batch_size)
+    parser.add_argument("--steps", type=int, default=CONFIG.stop_at_step)
+    args = parser.parse_args()
+    if args.batch_size < 1 or args.steps < 1:
+        parser.error("batch-size and steps must be positive")
+    train(
+        replace(
+            CONFIG,
+            profile=False if args.external else CONFIG.profile,
+            batch_size=args.batch_size,
+            stop_at_step=args.steps,
+            num_train_sequences=max(
+                CONFIG.num_train_sequences, args.batch_size * (args.steps + 1)
+            ),
+        )
+    )
 
 
 if __name__ == "__main__":
