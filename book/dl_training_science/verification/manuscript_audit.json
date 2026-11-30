@@ -1,0 +1,50 @@
+[
+  {
+    "volume": 1,
+    "han_characters": 68095,
+    "source_characters": 136992,
+    "chapters": 15,
+    "exercises": 40,
+    "figures": 7,
+    "reference_entries": 57,
+    "missing_references": [],
+    "missing_images": [],
+    "math_display_delimiters": 684
+  },
+  {
+    "volume": 2,
+    "han_characters": 26463,
+    "source_characters": 47391,
+    "chapters": 10,
+    "exercises": 30,
+    "figures": 6,
+    "reference_entries": 14,
+    "missing_references": [],
+    "missing_images": [],
+    "math_display_delimiters": 156
+  },
+  {
+    "volume": 3,
+    "han_characters": 31915,
+    "source_characters": 55766,
+    "chapters": 12,
+    "exercises": 36,
+    "figures": 6,
+    "reference_entries": 31,
+    "missing_references": [],
+    "missing_images": [],
+    "math_display_delimiters": 168
+  },
+  {
+    "volume": 4,
+    "han_characters": 31083,
+    "source_characters": 52852,
+    "chapters": 12,
+    "exercises": 36,
+    "figures": 6,
+    "reference_entries": 21,
+    "missing_references": [],
+    "missing_images": [],
+    "math_display_delimiters": 146
+  }
+]

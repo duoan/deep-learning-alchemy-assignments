@@ -1,0 +1,12 @@
+{
+  "lab_id": "V1-01",
+  "prediction": "请在运行前填写：机制、方向、反证条件。",
+  "changed_variable": {
+    "tokens": 320
+  },
+  "observation": "填写实际指标、图中位置及运行条件",
+  "causal_explanation": "写出状态变化到观测变化的链条",
+  "counterevidence": "说明什么结果会推翻该解释",
+  "repair_and_limit": "说明修复针对哪一环、在什么条件下失效",
+  "completed_tasks": []
+}

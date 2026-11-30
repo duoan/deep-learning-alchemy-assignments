@@ -1,0 +1,219 @@
+{
+  "V3HE": {
+    "title": "Identity Mappings in Deep Residual Networks",
+    "authors": "Kaiming He, Xiangyu Zhang, Shaoqing Ren, Jian Sun",
+    "year": 2016,
+    "url": "https://arxiv.org/abs/1603.05027",
+    "note": "ECCV 2016；残差恒等路径的原始研究。正文区分直接路径与完整Jacobian，不把恒等项解释为总梯度的无条件保证。"
+  },
+  "V3DIP": {
+    "title": "Deep Information Propagation",
+    "authors": "Samuel S. Schoenholz, Justin Gilmer, Surya Ganguli, Jascha Sohl-Dickstein",
+    "year": 2017,
+    "url": "https://arxiv.org/abs/1611.01232",
+    "note": "ICLR 2017，预印本2016；随机宽网络方差与相关性递推。相关长度公式须在相应稳定固定点附近使用；第4节反向均方递推另采用前向与反传权重独立副本的近似。"
+  },
+  "V3PENN": {
+    "title": "Resurrecting the sigmoid in deep learning through dynamical isometry: theory and practice",
+    "authors": "Jeffrey Pennington, Samuel S. Schoenholz, Surya Ganguli",
+    "year": 2017,
+    "url": "https://research.google/pubs/resurrecting-the-sigmoid-in-deep-learning-through-dynamical-isometry-theory-and-practice/",
+    "note": "作者所属机构提供的一手论文页面；分析完整Jacobian奇异值分布与动力学等距，区别于平均梯度平方尺度。"
+  },
+  "V3XIAO": {
+    "title": "Dynamical Isometry and a Mean Field Theory of CNNs: How to Train 10,000-Layer Vanilla Convolutional Neural Networks",
+    "authors": "Lechao Xiao, Yasaman Bahri, Jascha Sohl-Dickstein, Samuel S. Schoenholz, Jeffrey Pennington",
+    "year": 2018,
+    "url": "https://research.google/pubs/dynamical-isometry-and-a-mean-field-theory-of-cnns-how-to-train-10000-layer-vanilla-convolutional-neural-networks/",
+    "note": "ICML 2018；特定卷积算子、Delta-Orthogonal初始化与激活条件下的极深网络结果，不是任意正交矩阵初始化的训练保证。"
+  },
+  "V3XIONG": {
+    "title": "On Layer Normalization in the Transformer Architecture",
+    "authors": "Ruibin Xiong and collaborators",
+    "year": 2020,
+    "url": "https://www.microsoft.com/en-us/research/publication/on-layer-normalization-in-the-transformer-architecture/",
+    "note": "ICML 2020；Pre-LN与Post-LN初始化时的梯度行为及warmup实验；所述结果依赖具体设定。"
+  },
+  "V3DEPTH": {
+    "title": "The Curse of Depth in Large Language Models",
+    "authors": "Wenfang Sun, Xinyuan Song, Pengxiang Li, Lu Yin, Yefeng Zheng, Shiwei Liu",
+    "year": 2025,
+    "url": "https://arxiv.org/abs/2502.05795",
+    "note": "层贡献、剪层与归一化尺度研究。正文把理论假设、模型实测和合成残差模型分开，不将固定层号推广为统一规律。"
+  },
+  "V3MHC": {
+    "title": "mHC: Manifold-Constrained Hyper-Connections",
+    "authors": "Zhenda Xie and collaborators, DeepSeek-AI",
+    "year": 2025,
+    "url": "https://arxiv.org/abs/2512.24880",
+    "note": "第4.1—4.2节给出双随机残差映射及动态参数化；本书额外推导输入相关矩阵的Jacobian反例，属于本书数学示例。"
+  },
+  "V3STREAM": {
+    "title": "Efficient Streaming Language Models with Attention Sinks",
+    "authors": "Guangxuan Xiao, Yuandong Tian, Beidi Chen, Song Han, Mike Lewis",
+    "year": 2024,
+    "url": "https://arxiv.org/abs/2309.17453",
+    "note": "ICLR 2024，预印本2023；Attention Sink与KV缓存处理的一手来源。"
+  },
+  "V3GU": {
+    "title": "When Attention Sink Emerges in Language Models: An Empirical View",
+    "authors": "Xiangming Gu and collaborators",
+    "year": 2025,
+    "url": "https://arxiv.org/abs/2410.10781",
+    "note": "ICLR 2025，预印本2024；作者讨论归一化作为至少部分机制，并在所测规模研究无归一化Sigmoid注意力。"
+  },
+  "V3QIU": {
+    "title": "Gated Attention for Large Language Models: Non-linearity, Sparsity, and Attention-Sink-Free",
+    "authors": "Zihan Qiu and collaborators",
+    "year": 2025,
+    "url": "https://arxiv.org/abs/2505.06708",
+    "note": "Table 4：基线首token注意力0.467，SDPA逐元素门0.048，逐头标量门0.073；正文保持对应关系并区分训练效应与固定前向门控。"
+  },
+  "V3DELTA": {
+    "title": "Parallelizing Linear Transformers with the Delta Rule over Sequence Length",
+    "authors": "Songlin Yang, Bailin Wang, Yu Zhang, Yikang Shen, Yoon Kim",
+    "year": 2024,
+    "url": "https://arxiv.org/abs/2406.06484",
+    "note": "NeurIPS 2024；DeltaNet序列并行与语言模型实验。Delta Rule本身是较早的在线误差修正思想。"
+  },
+  "V3GDN": {
+    "title": "Gated Delta Networks: Improving Mamba2 with Delta Rule",
+    "authors": "Songlin Yang, Jan Kautz, Ali Hatamizadeh",
+    "year": 2025,
+    "url": "https://arxiv.org/abs/2412.06464",
+    "note": "预印本2024，所读版本2025；递推公式及Table 2的S-NIAH结果。正文明确1.3B模型、任务子类型与长度，不声称本书复现了训练。"
+  },
+  "V3TEL": {
+    "title": "Benefits of Depth in Neural Networks",
+    "authors": "Matus Telgarsky",
+    "year": 2016,
+    "url": "https://proceedings.mlr.press/v49/telgarsky16.html",
+    "note": "COLT 2016，Theorem 1.1与Lemma 3.11；深度分离的量词、层数、节点数、门复杂度与积分测度均应保留。"
+  },
+  "V3HAN": {
+    "title": "Complexity of Linear Regions in Deep Networks",
+    "authors": "Boris Hanin, David Rolnick",
+    "year": 2019,
+    "url": "https://proceedings.mlr.press/v97/hanin19a.html",
+    "note": "ICML 2019；随机初始化条件下的区域边界理论，以及特定全连接MNIST网络的训练期实验。"
+  },
+  "V3SOFTMAX": {
+    "title": "Breaking the Softmax Bottleneck: A High-Rank RNN Language Model",
+    "authors": "Zhilin Yang, Zihang Dai, Ruslan Salakhutdinov, William W. Cohen",
+    "year": 2018,
+    "url": "https://arxiv.org/abs/1711.03953",
+    "note": "ICLR 2018；上下文—对数概率矩阵的表达限制与Mixture of Softmaxes；本书明确无偏置输出头约定。"
+  },
+  "V3GODEY": {
+    "title": "Lost in Backpropagation: The LM Head is a Gradient Bottleneck",
+    "authors": "Nathan Godey, Yoav Artzi",
+    "year": 2026,
+    "url": "https://arxiv.org/abs/2603.10145",
+    "note": "第3.3节与式(10)测量原始输出头零空间分量的Frobenius范数相对总范数；不是平方能量百分比。正文另说明Softmax共同平移下该原始投影统计的规范依赖。与同作者CPLM论文分列。"
+  },
+  "V3CPLM": {
+    "title": "Copy-Paste Language Models",
+    "authors": "Nathan Godey, Yoav Artzi",
+    "year": 2026,
+    "url": "https://arxiv.org/abs/2610.19247",
+    "note": "独立的拷贝输出通道研究；标题与编号由作者/所属Cornell机构页面核对。不是梯度瓶颈论文2603.10145。"
+  },
+  "V3SWITCH": {
+    "title": "Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity",
+    "authors": "William Fedus, Barret Zoph, Noam Shazeer",
+    "year": 2022,
+    "url": "https://arxiv.org/abs/2101.03961",
+    "note": "JMLR 2022，预印本2021；稀疏路由与辅助负载均衡的一手来源。"
+  },
+  "V3CS312TIME": {
+    "title": "CS312 Deep Learning Alchemy, Lecture 08: Time Mixing and Memory",
+    "authors": "Stanford CS312 course staff",
+    "year": 2026,
+    "url": "https://deep-learning-alchemy.github.io/assets/slides/lecture_08.pdf",
+    "note": "官方课程材料；第50页e^14示例限定随机单位键值、dk=64、beta=sqrt(dk)，容量口径为干扰等于信号。参考资料截至2026-11-23。"
+  },
+  "V3CS312CAP": {
+    "title": "CS312 Deep Learning Alchemy, Quiz 5: Capacity, Answer Slides",
+    "authors": "Stanford CS312 course staff",
+    "year": 2026,
+    "url": "https://deep-learning-alchemy.github.io/assets/quizzes/capacity_answer_slides.pdf",
+    "note": "官方答案；循环、解绑、输出头、冻结路由、均衡及MoE+循环结果均有配方边界；第42页明确更好配方可能改变趋势。"
+  },
+  "V3CS312QUIZ": {
+    "title": "CS312 Outcome Prediction Quiz: Capacity",
+    "authors": "Stanford CS312 course staff",
+    "year": 2026,
+    "url": "https://deep-learning-alchemy.github.io/quiz-capacity.html",
+    "note": "官方题目与默认实验规格：d8/W512、V4096、context1024、614.4M tokens等。"
+  },
+  "V3TC0": {
+    "title": "Saturated Transformers are Constant-Depth Threshold Circuits",
+    "authors": "William Merrill, Ashish Sabharwal, Noah A. Smith",
+    "year": 2022,
+    "url": "https://arxiv.org/abs/2106.16213",
+    "note": "TACL 2022；饱和注意力、浮点与size-preserving内部函数条件下的非均匀TC0上界；Theorem 5及§8.1。Parity属于TC0；TC0与NC1是否严格分离尚未解决。"
+  },
+  "V3AUTOMATA": {
+    "title": "Transformers Learn Shortcuts to Automata",
+    "authors": "Bingbin Liu, Jordan T. Ash, Surbhi Goel, Akshay Krishnamurthy, Cyril Zhang",
+    "year": 2023,
+    "url": "https://arxiv.org/abs/2210.10749",
+    "note": "ICLR 2023；自动机并行捷径、资源随T的变化，以及除非TC0=NC1的条件下界。"
+  },
+  "V3COT": {
+    "title": "The Expressive Power of Transformers with Chain of Thought",
+    "authors": "William Merrill, Ashish Sabharwal",
+    "year": 2024,
+    "url": "https://arxiv.org/abs/2310.07923",
+    "note": "ICLR 2024，核对arXiv v5；对数精度、饱和注意力及projected pre-norm条件。定理1和2的自动机、图灵机构造均采用只见j<i的严格因果mask，文中尤其说明图灵机构造需要该条件；存在性不等于训练或长度外推保证。"
+  },
+  "V3QB": {
+    "title": "Mixture of Experts Quantile Balancing: Validated at 32B-A5B (1e22 FLOPs) Scale",
+    "authors": "Larry Dial, Open Athena / Marin",
+    "year": 2026,
+    "url": "https://openathena.ai/blog/quantile-balancing/",
+    "note": "2026-04-10作者实验报告；介绍Jianlin Su提出的Quantile Balancing、使用前一步统计的单步近似及Marin实验。本书仅引用机制与适用条件，未复现其大规模训练。"
+  },
+  "V3TORCHSDPA": {
+    "title": "PyTorch 2.15: scaled_dot_product_attention",
+    "authors": "PyTorch contributors",
+    "year": 2026,
+    "url": "https://docs.pytorch.org/docs/2.15/generated/torch.nn.functional.scaled_dot_product_attention.html",
+    "note": "官方2.15文档，核验2026-11-25：布尔True表示可见，非方形is_causal左上对齐，函数式接口由dropout_p控制dropout。"
+  },
+  "V3TORCHMHA": {
+    "title": "PyTorch 2.15: MultiheadAttention",
+    "authors": "PyTorch contributors",
+    "year": 2026,
+    "url": "https://docs.pytorch.org/docs/2.15/generated/torch.nn.MultiheadAttention.html",
+    "note": "官方2.15文档，核验2026-11-25：布尔attention mask与key_padding_mask以True表示遮蔽，与SDPA相反。"
+  },
+  "V3FLASHATTN": {
+    "title": "FlashAttention official implementation and changelog",
+    "authors": "Dao-AILab / FlashAttention contributors",
+    "year": 2026,
+    "url": "https://github.com/Dao-AILab/flash-attention",
+    "note": "官方README，核验2026-11-25：2.1起非方形causal mask由左上改为右下对齐；含KV-cache可见集说明。"
+  },
+  "V3MAMBAIMPL": {
+    "title": "Mamba official reference implementation: mamba_simple.py",
+    "authors": "state-spaces / Mamba contributors",
+    "year": 2026,
+    "url": "https://github.com/state-spaces/mamba/blob/f0affcf69f06d1d06cef018ff640bf080a11c421/mamba_ssm/modules/mamba_simple.py",
+    "note": "URL锁定所核验提交；dt偏置初始化、A_log的FP32与特殊参数标记、step及conv_state/ssm_state缓存。结论仅限所列参考实现。"
+  },
+  "V3MAMBAPREC": {
+    "title": "Mamba official troubleshooting: precision and initialization",
+    "authors": "state-spaces / Mamba contributors",
+    "year": 2026,
+    "url": "https://github.com/state-spaces/mamba",
+    "note": "官方README Troubleshooting，核验2026-11-25：主参数精度，以及通用初始化钩子覆盖dt偏置的风险。"
+  },
+  "V3BF16": {
+    "title": "Improve your model's performance with bfloat16",
+    "authors": "Google Cloud TPU documentation",
+    "year": 2026,
+    "url": "https://docs.cloud.google.com/tpu/docs/bfloat16",
+    "note": "官方文档更新2026-11-10，核验2026-11-25：最近偶数舍入与FP32累加。正文算例指定逐步舍入模型，不代表所有内核。"
+  }
+}

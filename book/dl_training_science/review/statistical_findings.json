@@ -1,0 +1,661 @@
+{
+  "review_date": "2026-11-25",
+  "reviewer_role": "独立统计、目标与评估审稿；未主张个人前沿实验室经历",
+  "scope": {
+    "root": "/workspace/scratch/d3058ec9fb28/book",
+    "manuscript_sha256": "25f52010ae0b759e15eb6924fe82618370b88ab24ce2de3731b667c717406958",
+    "research_index_sha256": "716157b63427a7422052523993a1e21d6bdd9d11db937a960a6e52a3710da87d",
+    "line_numbers": "修订前原稿行号",
+    "primary_reader": "事件驱动单股票multi-horizon return/alpha模型的training/scaling researcher"
+  },
+  "summary": {
+    "P0": 0,
+    "P1": 6,
+    "P2": 2,
+    "confirmed_errors": 0,
+    "missing_conditions": 4,
+    "coverage_gaps": 4,
+    "disposition": "核心推导总体正确；优先补上会改变真实训练与统计结论的条件，不重写全卷。"
+  },
+  "constraints": {
+    "original_experiments_rerun": false,
+    "new_training_or_hparam_sweeps": false,
+    "scripts_or_figures_changed": false,
+    "allowed_extra_checks": "仅阅读已有JSON/脚本与一次针对AR(1)、masked目标、多重性反例的闭式算术"
+  },
+  "coverage": [
+    {
+      "file": "vol4/manuscript.md",
+      "chapter": 1,
+      "line_start": 1,
+      "line_end": 89,
+      "title": "有限数据与风险",
+      "status": "read_full",
+      "result": "全章含习题实读；风险恒等式、固定theta与选择依赖、收缩算例正确。建议STAT-01。"
+    },
+    {
+      "file": "vol4/manuscript.md",
+      "chapter": 2,
+      "line_start": 90,
+      "line_end": 185,
+      "title": "重复曝光与日程",
+      "status": "read_full",
+      "result": "全章含习题实读；重复模型导数、半衰解释、谱滤波、SGD稳态方差与学习率面积反例正确。"
+    },
+    {
+      "file": "vol4/manuscript.md",
+      "chapter": 3,
+      "line_start": 186,
+      "line_end": 283,
+      "title": "衰减与平均权重",
+      "status": "read_full",
+      "result": "全章含习题实读；EMA初始化、滞后/方差公式、SWA区别、实测表与已存JSON一致。建议STAT-04。"
+    },
+    {
+      "file": "vol4/manuscript.md",
+      "chapter": 4,
+      "line_start": 284,
+      "line_end": 371,
+      "title": "集成与校准",
+      "status": "read_full",
+      "result": "全章含习题实读；三种平均、Jensen比较对象、1/K条件、校准反例与均值校准均正确；保留。"
+    },
+    {
+      "file": "vol4/manuscript.md",
+      "chapter": 5,
+      "line_start": 372,
+      "line_end": 451,
+      "title": "迁移与负迁移",
+      "status": "read_full",
+      "result": "全章含习题实读；先验风险、lambda最优值和sum/mean换算正确；条件风险可补STAT-03/08。"
+    },
+    {
+      "file": "vol4/manuscript.md",
+      "chapter": 6,
+      "line_start": 452,
+      "line_end": 528,
+      "title": "时间可用性与多周期标签",
+      "status": "read_full",
+      "result": "全章含习题实读；成熟约束、重叠协方差、purging与embargo区分正确；重点补STAT-01/02/03。"
+    },
+    {
+      "file": "vol4/manuscript.md",
+      "chapter": 7,
+      "line_start": 529,
+      "line_end": 608,
+      "title": "配对和区块重采样",
+      "status": "read_full",
+      "result": "全章含习题实读；长程方差、n_eff、覆盖率和MCSE与已存结果一致；补STAT-05/06，STAT-07已补。"
+    },
+    {
+      "file": "vol4/manuscript.md",
+      "chapter": 8,
+      "line_start": 609,
+      "line_end": 716,
+      "title": "策略梯度",
+      "status": "read_full",
+      "result": "全章含习题实读；外层gamma^t、状态分布约定、基线和stop-grad边界正确；保留。"
+    },
+    {
+      "file": "vol4/manuscript.md",
+      "chapter": 9,
+      "line_start": 717,
+      "line_end": 836,
+      "title": "GAE与IS",
+      "status": "read_full",
+      "result": "全章含习题实读；GAE价值误差展开、终止/截断双mask、标准化、IS支持和罕见动作算例正确；保留。"
+    },
+    {
+      "file": "vol4/manuscript.md",
+      "chapter": 10,
+      "line_start": 837,
+      "line_end": 980,
+      "title": "V-trace/PPO/KL",
+      "status": "read_full",
+      "result": "全章含习题实读；共享片段终点递推、rho/c职责、actor半梯度、PPO四象限和KL方向正确；保留。"
+    },
+    {
+      "file": "vol4/manuscript.md",
+      "chapter": 11,
+      "line_start": 981,
+      "line_end": 1062,
+      "title": "探索与代理奖励",
+      "status": "read_full",
+      "result": "全章含习题实读；稀疏成功概率、reward hacking开集/等价例外、Gao经验式、Pinsker边界正确；保留。"
+    },
+    {
+      "file": "vol4/manuscript.md",
+      "chapter": 12,
+      "line_start": 1063,
+      "line_end": 1142,
+      "title": "研究协议与验收",
+      "status": "read_full",
+      "result": "全章含习题实读；预测层/决策层区分、资源与选择规则清楚；按新增条目加强统计验收。"
+    }
+  ],
+  "shared_coverage": [
+    {
+      "file": "shared/research_index.md",
+      "lines": [
+        1,
+        205
+      ],
+      "status": "read_full",
+      "result": "五个综合练习均逐段核对；标量Hessian、参数平均反例、固定budget风险、随机游走最优滤波增益、独立正态选择概率均正确。"
+    },
+    {
+      "file": "shared/integrated_examples.py",
+      "lines": [
+        1,
+        60
+      ],
+      "status": "read_full_no_execution",
+      "result": "与五个练习定义一致；未执行。"
+    },
+    {
+      "file": "vol4/research/verify_vol4.py",
+      "lines": [
+        1,
+        392
+      ],
+      "status": "read_full_no_execution",
+      "result": "阅读回归、集成、MDP、PPO、V-trace和bootstrap实现；与正文报告相符；未发现需改脚本的确认错误。"
+    },
+    {
+      "file": "vol4/research/results.json",
+      "status": "read_existing",
+      "result": "核对四种回归均值、bootstrap覆盖/宽度/MCSE/精确SD和RL有限差分误差；未改写。"
+    },
+    {
+      "file": "shared/integrated_results.json",
+      "status": "read_existing",
+      "result": "核对五个综合练习数字；未改写。"
+    }
+  ],
+  "findings": [
+    {
+      "id": "STAT-01",
+      "severity": "P1",
+      "category": "覆盖缺口",
+      "title": "事件均匀、时钟均匀与尾部加权对应不同风险，尚未明确目标测度",
+      "location": {
+        "file": "vol4/manuscript.md",
+        "lines": [
+          7,
+          9,
+          15,
+          39,
+          502,
+          513
+        ],
+        "section": "1.1–1.2；6.5"
+      },
+      "original_quote": "有放回抽样、不等概率重采样、可变长度序列和数据增强都需要另外记录。……一种起点是（masked多头比值损失）。",
+      "assessment": "原稿没有错误地宣称所有抽样等价，但仅记录曝光/重采样仍不足以定义事件驱动单股票训练的目标。活跃时段更多行会改变事件平均风险，按日/时钟等权则是另一个对象；以|return|等标签函数加权还会改变最优条件均值。",
+      "evidence": [
+        "有限目标R=sum_i p_i ell_i下，i~q且q_i>0 whenever p_i>0时，E_q[(p_i/q_i)grad ell_i]=grad R；不作修正通常得到sum_i q_i ell_i。",
+        "平方损失的加权条件最优解为E[vY|X=x]/E[v|X=x]。v只依赖x且正时，无限函数类的条件均值不变；v依赖Y时一般改变。有限模型的投影与训练动态即使在前一种情形也会改变。",
+        "这些是目标恒等式，不构成删除真实极端收益的理由；异常坏记录与合法尾部事件需分别处理。"
+      ],
+      "replacement_action": "在6.5第一段前后加入目标测度说明，并连接1.1的不等概率抽样。",
+      "replacement_text": "事件驱动数据还需指定风险相对于哪种测度平均：每条事件等权、每个物理时间段等权、每个交易日等权，通常是不同目标。活跃时段产生更多事件时，逐行均值自然给它更大权重；这可能符合任务，也可能不符合。将目标权重记为固定的非负 $p_i$，$\\sum_i p_i=1$，实际抽样概率记为 $q_i$。若目标是 $R=\\sum_i p_i\\ell_i$，且所有 $p_i>0$ 的样本都有 $q_i>0$，则 $\\mathbb E_{i\\sim q}[(p_i/q_i)\\nabla\\ell_i]=\\nabla R$。不作修正、截断修正或按batch自归一化，分别定义了不同估计量；不能只把它们称为“更高数据效率”。[V4IS]\n\n标签相关权重还可能改变预测对象。对非负权重 $v(X,Y)$，在分母有限且为正、相关二阶矩存在时，加权平方损失的条件最优解是\n$$f_v^*(x)=\\frac{\\mathbb E[v(X,Y)Y\\mid X=x]}{\\mathbb E[v(X,Y)\\mid X=x]}.$$\n当 $v$ 只依赖输入且为正时，它在不受限函数类中仍等于条件均值；当 $v$ 依赖未来收益大小时，一般不再相同。合法尾部事件不能因损失大就自动删除；应说明保留、加权或稳健损失分别服务什么目标，并在原始目标上评估。",
+      "impact": "改变数据效率、batch、重复曝光和尾部重采样结论的估计对象；直接影响实际监督alpha训练。",
+      "sources": [
+        "V4IS"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "STAT-02",
+      "severity": "P1",
+      "category": "条件缺失",
+      "title": "全池masked比值损失与逐batch比值的期望并不相同",
+      "location": {
+        "file": "vol4/manuscript.md",
+        "lines": [
+          502,
+          509
+        ],
+        "section": "6.5"
+      },
+      "original_quote": "\\mathcal L=\\frac{\\sum_{t,h}m_{t,h}w_h\\ell_h(f_h(x_t),y_{t,h})}{\\sum_{t,h}m_{t,h}w_h}.",
+      "assessment": "公式作为整个目标样本池的损失是正确的。未说明t的求和范围、随机batch分母与全池分母的关系，易导致代码实现优化另一个目标；这不是断言现有实验脚本存在该bug。",
+      "evidence": [
+        "只有两条记录：旧记录有两个成熟标签且都为0，新记录只有一个成熟标签且为1，共享常数预测theta。全体有效项平均=(2theta^2+(theta-1)^2)/3，最优theta=1/3。",
+        "每步均匀抽一条记录并按本记录的成熟头数归一化，则期望损失=theta^2/2+(theta-1)^2/2，最优theta=1/2。不是浮点误差或优化器区别。",
+        "每头先归一化再按alpha_h平均，与全体有效标签项平均也不同。必须选择目标，不能只记录名义w_h。"
+      ],
+      "replacement_action": "明确原式是全池目标，并补无偏梯度形式和最小反例。",
+      "replacement_text": "这里的求和应先理解为截止时刻固定后的整个目标样本池，并要求分母 $Z=\\sum_{t,h}m_{t,h}w_h>0$。如果每个minibatch都除以本批自己的随机分母，平均梯度一般不再等于这个全池目标的梯度。设抽到的行 $i_b$ 独立服从 $q_i>0$，记 $r_i(\\theta)=\\sum_hm_{i,h}w_h\\ell_{i,h}(\\theta)$；固定mask、权重与抽样分布后，\n$$\\widehat g=\\frac1{BZ}\\sum_{b=1}^B\\frac{\\nabla r_{i_b}(\\theta)}{q_{i_b}}$$\n才直接给出该全池目标的无偏梯度。这里的权重是梯度估计系数，不通过抽样概率反传；全零有效权重的batch应按预先约定跳过相应更新。[V4IS]\n\n最小反例是两条记录：旧记录的两个成熟标签都为0，新记录仅有一个成熟标签且为1，所有头共享常数预测 $\\theta$。全体三个有效项的均方误差在 $\\theta=1/3$ 最小；每步等概率抽一条记录、先除以该记录的成熟头数，再平均两种batch损失，则在 $\\theta=1/2$ 最小。两种实现优化不同目标。\n\n若研究意图是“各头等权”，可另定义 $\\mathcal L_{\\rm head}=\\sum_h\\alpha_hN_h^{-1}\\sum_tm_{t,h}\\ell_{t,h}$，其中 $\\sum_h\\alpha_h=1$、$N_h=\\sum_tm_{t,h}>0$。它不等于原式自动产生的、与成熟样本数有关的头权重。报告应明确采用哪一种，并审计其分布式归约与累计梯度分母。",
+      "impact": "可产生与batch大小、窗口边界和长短周期mask相关的隐式目标变化；直接影响scaling归因。",
+      "sources": [
+        "V4IS"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "STAT-03",
+      "severity": "P1",
+      "category": "条件缺失",
+      "title": "合法成熟mask同时改变各头的recency与状态分布，不能把差异直接归因为负迁移",
+      "location": {
+        "file": "vol4/manuscript.md",
+        "lines": [
+          420,
+          460,
+          492,
+          509
+        ],
+        "section": "5.4；6.1；6.4；6.5"
+      },
+      "original_quote": "多周期任务可以对尚未成熟的头设置mask，也可以只保留所有标签成熟的样本；两者会改变训练样本构成，应当显式记录。",
+      "assessment": "信息可用性约束正确，但只说构成变化不足以排除真实训练中的混杂：长头的训练标签更旧，按事件数定义的h在时钟时间上还可能有状态相关成熟速度。",
+      "evidence": [
+        "固定物理h和延迟delta时，头h只能用t<=C-h-delta，因此不同h的最后可训练起点不同；regime刚切换时差异尤其直接。",
+        "事件索引k、事件时刻T_k下，h个事件后的标签成熟时间是T_{k+h}+delta而不是T_k+h+delta。事件时钟与物理时钟不能混算。",
+        "以m_h(C)表示成熟，保留下来的联合分布满足P_h^C(dx,dy) proportional P(m_h(C)=1|x,y)P(dx,dy)。该恒等式不假设缺失随机，也不支持对未成熟标签作无假设的IPW恢复。"
+      ],
+      "replacement_action": "在6.1第460行后加入成熟分布与归因对照。",
+      "replacement_text": "成熟约束还会造成各头不同的训练时效性。固定物理周期与延迟时，最后可训练起点是 $C-h-\\delta$：短头可以使用最近数据，长头只能使用较旧标签。若近期关系发生变化，即使共享表示没有发生任务冲突，长短头也可能呈现不同改善。若 $h$ 是事件个数，事件时刻为 $T_k$，应使用实际成熟时间 $a^y_{k,h}=T_{k+h}+\\delta$；不能把事件数直接加到物理时间上。\n\n令 $m_h(C)$ 表示截止时刻的成熟mask。相对于候选起点的联合分布，已成熟子集满足\n$$P_h^C(dx,dy)=\n\\frac{\\Pr(m_h(C)=1\\mid x,y)}{\\Pr(m_h(C)=1)}P(dx,dy),$$\n前提是成熟概率为正。这说明合法mask仍可能改变时段或状态构成；它不是“无泄露即无分布变化”的保证。每头应记录成熟数量、最后可用标签起点、样本年龄与预先定义状态的占比。可在共同成熟区间做一项归因对照，检验差异是否来自标签时效性；共同区间会放弃短头合法的新信息，因此不能不经比较就强制用作生产规则。任何平衡操作都不得补入截止时刻尚不可得的标签。",
+      "impact": "涉及多horizon模型的共享表示诊断、窗口选择、recency权重和负迁移判断。",
+      "sources": [],
+      "evidence_kind": "由稿内可用性定义推出的条件分布恒等式与事件时钟反例",
+      "confidence": "high"
+    },
+    {
+      "id": "STAT-04",
+      "severity": "P1",
+      "category": "覆盖缺口",
+      "title": "EMA/SWA与BatchNorm状态只提示了风险，尚缺可执行验收协议",
+      "location": {
+        "file": "vol4/manuscript.md",
+        "lines": [
+          225,
+          243,
+          1077
+        ],
+        "section": "3.2–3.3；12.2"
+      },
+      "original_quote": "在有BatchNorm等状态的模型中，参数平均与运行统计量的一致性还需单独处理。",
+      "assessment": "原句正确，但状态不匹配可使整个平均模型比较失效，值得把一句警告升级为明确协议。",
+      "evidence": [
+        "实际推理函数是f_{theta,b}(x)，b含BN running_mean/running_var等buffer；换theta而沿用另一轨迹的b不是参数EMA已定义的同一个预测器。",
+        "PyTorch官方给出的选择包括平均buffers或在训练后用指定数据更新BN统计；文档要求具体任务比较，两者不保证等价。",
+        "用保留测试期重估状态会改变部署信息集；若继续训练，仅替换成EMA权重并保留原优化器状态也不是原轨迹的精确续训。"
+      ],
+      "replacement_action": "替换3.2该句为完整状态段，补研究验收项。",
+      "replacement_text": "对含BatchNorm的模型，应把推理器写成 $f_{\\theta,b}$，其中 $b$ 包含运行均值、运行方差等buffer；平均了 $\\theta$ 并没有自动规定 $b$。实验前应选择并记录完整协议：随参数更新平均相应buffer，或固定平均参数后，仅用训练截止前允许的数据重新估计归一化统计量；二者是不同候选，不能预设等价。PyTorch的AveragedModel与update_bn提供了这两类处理的接口，但具体模型仍需验证。[V4AVGDOC]\n\n验收时保存参数、buffer、平均计数/起点、衰减约定以及train/eval模式；在同一合法验证集比较原权重和平均权重，并核对预测是否依赖验证batch组成。不能用保留测试期重估BN来“修好”平均模型，除非事先定义的部署协议本来允许该种在线无标签适配且基线获得相同信息。EMA/SWA推理检查点也应与精确续训检查点分开：仅替换权重而保留旧优化器矩，是一个新的训练状态干预。本卷线性实验没有这些buffer，不检验上述工程条件。",
+      "impact": "可改变EMA/SWA的真实优劣、误把状态错配归因为几何或泛化、引入隐性测试适配。",
+      "sources": [
+        "V4AVGDOC",
+        "V4SWA"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "STAT-05",
+      "severity": "P1",
+      "category": "条件缺失",
+      "title": "区块bootstrap需要明示有效性条件；现有86%覆盖可用闭式量解释",
+      "location": {
+        "file": "vol4/manuscript.md",
+        "lines": [
+          564,
+          568,
+          579,
+          585,
+          603
+        ],
+        "section": "7.3–7.4；习题7.2"
+      },
+      "original_quote": "块长应有机制依据并做敏感性分析，不能只选一个使结果显著的值。……块方法明显缓解了IID抽样低估不确定性的问题，但它仍没有达到95%的名义覆盖。",
+      "assessment": "没有发现覆盖率数值错误，原稿也已反对机械保证。仍缺少“哪些条件支持区块法”的正面说明，以及无需追加模拟即可得到的方差基准。",
+      "evidence": [
+        "原论文Theorem 1/2要求相应矩、协方差/高阶累积量或mixing控制，并要求平均块长增长而相对样本长度趋零；仅弱平稳不足。",
+        "固定L的块均值bootstrap保留Bartlett型截断协方差。若依赖在L以后仍存在，固定L通常不能一致估计整个长程方差。",
+        "本稿AR(1) n=240,phi=.8下Var(bar d)=.0368055556，精确SD=.1918477406；已存JSON一致。若协方差已知，高斯95%区间宽度=.7520293240。",
+        "当L=12整除n时，循环样本协方差C_hat^c(k)=n^-1 sum_t(d_t-bar d)(d_{t+k mod n}-bar d)，条件bootstrap方差是[n^-1][C_hat^c(0)+2 sum_{k=1}^{L-1}(1-k/L)C_hat^c(k)]。该AR(1)下E C_hat^c(k)=(1-k/n)phi^k+(k/n)phi^(n-k)-Var(bar d)。代入得E Var_*(bar d*)=.0224681461，为真实方差的.6104553。只进行了闭式算术，没有重跑模拟。",
+        "0.6104553是方差估计期望比，不是覆盖率，也不直接证明86%这一具体覆盖值。"
+      ],
+      "replacement_action": "在7.3增加条件；在7.4补已知方差基准及方差截断机制，保留原实验数值。",
+      "replacement_text": "区块法的有效性还需要所选方法对应的概率条件。均值的常见渐近理论要求平稳性、足够弱的依赖以及适当矩条件，不能仅凭“自相关不为零”或弱平稳就成立。典型块长序列满足 $L=L_n\\to\\infty$ 且 $L_n/n\\to0$；它同时让保留的依赖范围增长、可重采样的块数增长。固定一个很短的 $L$，一般只估计截断后的长程协方差。有限样本还需检查这些近似是否可信。[V4BLOCK]\n\n块长针对的是配对损失差或目标统计量的依赖，不能机械等于最长标签周期。预测器重训、波动状态和重叠输入都可能延长依赖。对事件序列，固定事件数对应的物理时长会随活跃度变化，应同时报告两种尺度，并依据目标定义考虑物理时间块或日级分组。厚尾是否破坏区间，应针对所用损失差的矩和极端观测影响检查；这不等于删除所有合法大收益。若改用截尾或稳健统计量，应明确目标也可能改变。",
+      "additional_insertion": "本例还能不重跑模拟而给出精确尺度。由 $\\gamma_k=0.8^k$，\n$$\\operatorname{Var}(\\bar d)=\\frac{240+2\\sum_{k=1}^{239}(240-k)0.8^k}{240^2}\n=0.03680556,$$\n所以均值标准差为0.19184774；IID尺度仅为0.06454972。若已知这条高斯过程的协方差，95%区间宽度约0.752029。循环块的条件均值方差则采用长度12的三角形协方差权重。按本例有限样本的循环边界和样本去均值计算，其方差估计的期望约0.02246815，只是真实均值方差的61.05%。这解释了短块仍会低估不确定性的机制；该比例不是覆盖率，也不是对86.00%覆盖的解析替代。原模拟结果应原样保留。",
+      "impact": "影响小幅改进的置信区间、负迁移验收与长周期样本的有效证据量。",
+      "sources": [
+        "V4BLOCK"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "STAT-06",
+      "severity": "P1",
+      "category": "条件缺失",
+      "title": "“联合重采样”应明确接上同时推断规则，不能作为多重比较控制的同义词",
+      "location": {
+        "file": "vol4/manuscript.md",
+        "lines": [
+          589,
+          607
+        ],
+        "section": "7.5–7.6"
+      },
+      "original_quote": "并对一组计划内假设使用联合重采样或适当多重比较控制。",
+      "assessment": "“或”可能使读者以为同步抽取多头向量就已控制错误发现。联合重采样保存依赖，却还没有规定同时拒绝阈值。",
+      "evidence": [
+        "即便12项统计量独立、每项边际95%区间都有效，至少一个区间未覆盖的概率仍是1-.95^12=.4596399；同步重采样而逐列取95%区间不会自动消除此问题。",
+        "Romano–Wolf需要基于联合分布的最大统计量/stepdown临界值，而不只是联合生成bootstrap样本；Holm依赖有效边际p值且不要求相互独立。",
+        "预定固定族的同时推断，不能无条件修复未记录的适应性模型/切片搜索。"
+      ],
+      "replacement_action": "替换7.5相关句为具体控制对象与两种可选规则。",
+      "replacement_text": "对计划内的一组周期或候选，先声明要控制的错误率与假设族。共同区块重采样只是保留联合依赖；若仍逐列报告95%区间，得到的仍是边际区间。可以在每次联合重采样中计算中心化、适当标准化后的最大绝对统计量，用其分位数构造同时区间；也可先获得依赖结构下有效的边际p值，再使用Holm等多重比较规则。Romano–Wolf的stepdown方法进一步利用联合分布，但其保证仍依赖统计量与重采样近似的条件。[V4MULTTEST] 检查点、权重和状态切片的搜索若也参与选择，应纳入记录；一个事后缩小的假设族不能抹去此前搜索。",
+      "impact": "避免把多horizon中偶然显著的一头当确认结果；影响所有模型选择与指标筛选结论。",
+      "sources": [
+        "V4MULTTEST"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "STAT-07",
+      "severity": "P2",
+      "category": "覆盖缺口",
+      "title": "应把固定检查点的不确定性与训练程序的不确定性写成可区分对象",
+      "location": {
+        "file": "vol4/manuscript.md",
+        "lines": [
+          542,
+          568,
+          1085
+        ],
+        "section": "7.1；7.3；12.3"
+      },
+      "original_quote": "训练随机性与测试时间依赖也应分层处理，不能把大量测试行当作大量独立训练重复。",
+      "assessment": "原句正确；建议补一个方差分解或最小协议，帮助研究者判断现有error bar究竟漏了哪一层。已按后续授权补入短段落与全方差公式；不要求新增训练。",
+      "evidence": [
+        "令U含训练集、初始化和选择过程，T为评估数据；全方差公式将Var(Delta_hat)分成E_U Var_T(Delta_hat|U)+Var_U E_T(Delta_hat|U)。固定检查点的测试block bootstrap主要只涉及前一项。",
+        "同一市场带上的十个种子不是十条独立市场历史；在每个种子上独立重抽时间会破坏共享冲击。",
+        "Bouthillier等讨论多种随机层；其IID随机拆分建议不能直接用于前向金融评估。"
+      ],
+      "replacement_action": "已在7.3原句后增补全方差公式及证据覆盖范围。",
+      "replacement_text": "还应写明区间所覆盖的随机对象。对固定训练结果，仅重采样测试时间块得到的是条件于这些检查点的评价不确定性；它没有自动包含重新抽训练数据、重新初始化和重新选择配方的波动。令 $U$ 汇总训练与选择随机性、$T$ 表示评估随机性，则\n$$\\operatorname{Var}(\\widehat\\Delta)=\n\\mathbb E_U[\\operatorname{Var}_T(\\widehat\\Delta\\mid U)]\n+\\operatorname{Var}_U(\\mathbb E_T[\\widehat\\Delta\\mid U]).$$\n不同种子共享同一市场时段时，应共同保留该时段冲击。种子数量不足以识别第二项时，可分别报告条件区间与种子差异，不把两者合成一个看似精确的总置信度。[V4BENCHVAR]",
+      "impact": "有助于区分一份checkpoint更好与训练方法平均更好；防止seed伪重复。",
+      "sources": [
+        "V4BENCHVAR"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "STAT-08",
+      "severity": "P2",
+      "category": "覆盖缺口",
+      "title": "条件风险的切片变量应区分事前可用状态与事后解释变量",
+      "location": {
+        "file": "vol4/manuscript.md",
+        "lines": [
+          436,
+          1081
+        ],
+        "section": "5.5；12.2"
+      },
+      "original_quote": "哪些预测周期受益，哪些市场时期失效……保留时间分层与状态分层。",
+      "assessment": "方向正确，但可再明确条件风险对象及切片可用性；否则事后regime分类可能被错误用于部署门控。",
+      "evidence": [
+        "Delta_h(z)=E[ell_A,h-ell_B,h|Z_t=z]与总体E[d_h]不同；总体改善可能同时包含特定状态的退化。",
+        "用未来整日实现波动定义切片可以作事后描述，但不能假装预测时已知该状态而直接部署选择模型。",
+        "条件检验与多切片选择仍需各自的假设与多重性控制，不能用事后切片制造稳定性。"
+      ],
+      "replacement_action": "已在12.2状态分层后增补条件风险与事前信息条件；共享索引建议交总审稿人处理。",
+      "replacement_text": "状态分层的对象可写成 $\\Delta_h(z)=\\mathbb E[\\ell_{A,h}-\\ell_{B,h}\\mid Z_t=z]$。若准备据此在部署时选择模型，$Z_t$必须由预测时已可用的信息确定，阈值也应在保留测试前冻结。用未来整日结果定义的regime可以帮助事后解释，却不能直接成为当时可执行的门控条件。总体平均改进、特定状态改进与可实施的动态选择，是三个需要分别验证的命题。[V4CPRED]",
+      "impact": "帮助定位负迁移、recency失效与平均风险掩盖的条件退化，避免事后状态泄露。",
+      "sources": [
+        "V4CPRED"
+      ],
+      "confidence": "high"
+    }
+  ],
+  "shared_index_suggestions": [
+    {
+      "location": "shared/research_index.md:193",
+      "action": "将“相同元素预算的学习率扫描”补成先检查目标归约、成熟mask和抽样权重，再按剩余疑点决定是否需要扫描。",
+      "reason": "STAT-01/02：batch引起的目标变化应先于超参数搜索排查。"
+    },
+    {
+      "location": "shared/research_index.md:200",
+      "action": "EMA与集成差异一行增加BN/归一化buffer和推理mode核对。",
+      "reason": "STAT-04：仅测参数路径可能错过完整状态差异。"
+    },
+    {
+      "location": "shared/research_index.md:201",
+      "action": "增加事件/时钟目标、成熟年龄分布、同时区间/多重性与条件风险定位。",
+      "reason": "STAT-03/05/06/08：未来波动可能是目标或条件分布变化，而非学习率问题。"
+    }
+  ],
+  "source_audit": {
+    "V4IS": {
+      "title": "Not All Samples Are Created Equal: Deep Learning with Importance Sampling",
+      "authors": "Angelos Katharopoulos, François Fleuret",
+      "year": 2018,
+      "url": "https://proceedings.mlr.press/v80/katharopoulos18a/katharopoulos18a.pdf",
+      "web_ref": "turn625309909view0",
+      "scope": "§3.1式(1)–(5)：目标风险与抽样概率分开，1/(Np_i)恢复均匀目标梯度。"
+    },
+    "V4AVGDOC": {
+      "title": "AveragedModel — PyTorch 2.15 documentation",
+      "authors": "PyTorch contributors",
+      "year": 2026,
+      "url": "https://docs.pytorch.org/docs/2.15/generated/torch.optim.swa_utils.AveragedModel.html",
+      "web_ref": "turn261506420view3",
+      "scope": "官方说明SWA/EMA与BatchNorm统计量、update_bn、use_buffers，以及平均函数不保存在state_dict。"
+    },
+    "V4BLOCK": {
+      "title": "The Stationary Bootstrap",
+      "authors": "Dimitris N. Politis, Joseph P. Romano",
+      "year": 1994,
+      "url": "https://users.ssc.wisc.edu/~bhansen/718/Politis%20Romano.pdf",
+      "web_ref": "turn246880202view5",
+      "scope": "Theorem 1/2、Remark 3：矩、依赖、块长渐近条件，以及固定块的Bartlett型协方差权重。"
+    },
+    "V4MULTTEST": {
+      "title": "Stepwise Multiple Testing as Formalized Data Snooping",
+      "authors": "Joseph P. Romano, Michael Wolf",
+      "year": 2005,
+      "url": "https://www.ssc.wisc.edu/~bhansen/718/RomanoWolf2005.pdf",
+      "web_ref": "turn467179138view3",
+      "scope": "§2–3：Holm、联合最大统计量和stepdown；联合依赖的保存本身不是拒绝规则。"
+    },
+    "V4BENCHVAR": {
+      "title": "Accounting for Variance in Machine Learning Benchmarks",
+      "authors": "Xavier Bouthillier et al.",
+      "year": 2021,
+      "url": "https://proceedings.mlsys.org/paper_files/paper/2021/file/0184b0cd3cfb185989f858a1d9f5c1eb-Paper.pdf",
+      "web_ref": "turn212248553view3",
+      "scope": "§2–3：数据、优化随机性和超参数选择是不同随机层。原文IID切分建议不直接迁移到金融时间序列。"
+    },
+    "V4CPRED": {
+      "title": "Tests of Conditional Predictive Ability",
+      "authors": "Raffaella Giacomini, Halbert White",
+      "year": 2006,
+      "url": "https://onlinelibrary.wiley.com/doi/10.1111/j.1468-0262.2006.00718.x",
+      "web_ref": "turn625309909view1",
+      "scope": "区分平均预测能力与利用当前信息的条件预测能力；这里只据此界定评估对象，不直接移植检验条件。"
+    },
+    "V4GAE": {
+      "title": "High-Dimensional Continuous Control Using Generalized Advantage Estimation",
+      "year": 2016,
+      "url": "https://arxiv.org/html/1506.02438v6",
+      "web_ref": "turn467179138view4",
+      "scope": "§2–3：gamma-just与优势估计、lambda端点和价值误差；核对后保留原稿。"
+    },
+    "V4PPO": {
+      "title": "Proximal Policy Optimization Algorithms",
+      "year": 2017,
+      "url": "https://arxiv.org/pdf/1707.06347",
+      "web_ref": "turn230482795view2",
+      "scope": "clipped surrogate和正负优势分支；核对后保留原稿。"
+    },
+    "V4IMPALA": {
+      "title": "IMPALA supplementary material",
+      "year": 2018,
+      "url": "https://proceedings.mlr.press/v80/espeholt18a/espeholt18a-supp.pdf",
+      "web_ref": "turn388285063view1",
+      "scope": "Theorem 1、Remark 1和actor Q信号：rho固定点、c传播、表格收敛条件。"
+    },
+    "V4SKALSE": {
+      "title": "Defining and Characterizing Reward Hacking",
+      "year": 2022,
+      "url": "https://arxiv.org/html/2209.13085v2",
+      "web_ref": "turn230482795view3",
+      "scope": "Theorem 1/Corollary 1：开集上的非平凡不可黑客奖励必须等价；不能误读摘要为排除等价例外。"
+    },
+    "V4GAO": {
+      "title": "Scaling Laws for Reward Model Overoptimization",
+      "year": 2023,
+      "url": "https://proceedings.mlr.press/v202/gao23h/gao23h.pdf",
+      "web_ref": "turn261506420view4",
+      "scope": "§1：BoN与RL不同经验函数及gold reward model的合成设置。"
+    },
+    "V4COURSE6": {
+      "title": "Assignment 6: Generalization",
+      "year": 2026,
+      "url": "https://deep-learning-alchemy.github.io/assets/assignments/a6_generalization.pdf",
+      "web_ref": "turn403142029view0",
+      "scope": "30,000 chunks、30.72M tokens、同源/相邻区段可跨split、同验证集选择。"
+    },
+    "V4QUIZ6": {
+      "title": "Quiz 6: Generalization answer slides",
+      "year": 2026,
+      "url": "https://deep-learning-alchemy.github.io/assets/quizzes/generalization_answer_slides.pdf",
+      "web_ref": "turn225448367view2",
+      "scope": "课程特定LR调优、EMA、pretraining排序；原稿已限制外推。"
+    },
+    "V4COURSE7": {
+      "title": "Assignment 7: Exotic — Reinforcement Learning",
+      "year": 2026,
+      "url": "https://deep-learning-alchemy.github.io/assets/assignments/a7_exotic_rl.pdf",
+      "web_ref": "turn722868821view0",
+      "scope": "外层折现脚注、行为与更新KL、探索任务；原稿已纠正课程中的过度简化。"
+    },
+    "V4MUENN": {
+      "title": "Scaling Data-Constrained Language Models",
+      "year": 2025,
+      "url": "https://www.jmlr.org/papers/volume26/24-1000/24-1000.pdf",
+      "web_ref": "turn230482795view5",
+      "scope": "重复有效数据模型和R*约15的经验拟合；原稿正确区分e-fold与半衰期。"
+    },
+    "V4INFINITE": {
+      "title": "Pre-training under infinite compute",
+      "year": 2025,
+      "url": "https://arxiv.org/html/2509.14786v1",
+      "web_ref": "turn225448367view3",
+      "scope": "§4使用logits平均；原稿没有误称概率均值推导直接证明该文指数。"
+    },
+    "V4SWA": {
+      "title": "Averaging Weights Leads to Wider Optima and Better Generalization",
+      "year": 2018,
+      "url": "https://proceedings.mlr.press/r16/izmailov18a.html",
+      "web_ref": "turn230482795view0",
+      "scope": "SWA原始来源和特定实验结论；链接有效。"
+    },
+    "V4TRANSFER": {
+      "title": "Scaling Laws for Transfer",
+      "year": 2021,
+      "url": "https://arxiv.org/abs/2102.01293",
+      "web_ref": "turn685335793view0",
+      "scope": "以相同模型达到同目标损失的scratch数据量定义有效转移数据。"
+    },
+    "V4MCGAL": {
+      "title": "Dropout as a Bayesian Approximation",
+      "year": 2016,
+      "url": "https://proceedings.mlr.press/v48/gal16.html",
+      "web_ref": "turn685335793view1",
+      "scope": "MC dropout不确定性用途；原稿没有把确定性缩放等同随机预测平均。"
+    },
+    "V4DEEPENS": {
+      "title": "Simple and Scalable Predictive Uncertainty Estimation using Deep Ensembles",
+      "year": 2017,
+      "url": "https://proceedings.neurips.cc/paper_files/paper/2017/file/9ef2ed4b7fd2c810847ffa5fa85bce38-Paper.pdf",
+      "web_ref": "turn685335793view2",
+      "scope": "概率模型集成与不确定性实测，不提供任意集成必然校准定理。"
+    },
+    "V4CALGUO": {
+      "title": "On Calibration of Modern Neural Networks",
+      "year": 2017,
+      "url": "https://proceedings.mlr.press/v70/guo17a.html",
+      "web_ref": "turn685335793view3",
+      "scope": "分类校准和温度缩放；原稿已区分回归校准。"
+    }
+  },
+  "implementation": {
+    "modified_files": [
+      "vol4/manuscript.md",
+      "vol4/references.json"
+    ],
+    "applied_findings": [
+      "STAT-01",
+      "STAT-02",
+      "STAT-03",
+      "STAT-04",
+      "STAT-05",
+      "STAT-06",
+      "STAT-07",
+      "STAT-08"
+    ],
+    "report_only_findings": [],
+    "shared_modified_by_this_reviewer": false,
+    "new_reference_keys": [
+      "V4IS",
+      "V4AVGDOC",
+      "V4MULTTEST",
+      "V4BENCHVAR",
+      "V4CPRED"
+    ],
+    "validation": "新增正文逐段复读；引用/JSON完整性检查；仅作masked反例、12项区间概率与AR(1)方差闭式算术；未执行实验脚本。PDF检查见statistical_layout_review.md。",
+    "manuscript_sha256_after": "ffe54dba598b197f508b5bf88907f80a21e7a2016e0ca9f2b715c52842369dab",
+    "layout_edits": [
+      "精简第1、7、12章标题，避免末尾单字换行；不改变章节主题。",
+      "习题9.2导数独立成行，中文写出加权对数概率；不改变公式。",
+      "精简新段落和三条文献范围注释，消除第6章及文献末尾两行孤页。"
+    ],
+    "pdf_review": {
+      "report": "review/statistical_layout_review.md",
+      "pdf": "pdf/Vol4_Generalization_RL_and_CrossDomain_DeepDive.pdf",
+      "sha256": "b9f294e6c23f4a121447cf04251618015ce5f025d8e910c3628d14d7454f3cab",
+      "pages": 49,
+      "bookmarks": 87,
+      "link_annotations": 73,
+      "compiler_counts": {
+        "overfull": 0,
+        "underfull": 0,
+        "missing_characters": 0,
+        "latex_warnings": 0
+      },
+      "contact_sheet_pages": [
+        1,
+        49
+      ],
+      "full_size_pages": [
+        10,
+        11,
+        12,
+        13,
+        15,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        31,
+        36,
+        39,
+        40,
+        44,
+        46,
+        48,
+        49
+      ],
+      "no_structural_defects": true
+    }
+  }
+}

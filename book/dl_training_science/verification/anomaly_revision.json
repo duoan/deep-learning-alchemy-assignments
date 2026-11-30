@@ -1,0 +1,95 @@
+{
+  "revision_date": "2026-11-25",
+  "topic": "第一卷第14章：异常样本如何累积成训练故障",
+  "chapter_number": 14,
+  "chapter_han_characters": 8935,
+  "chapter_sections": 13,
+  "chapter_source_keys": 12,
+  "evidence": "Analytic models, closed-form arithmetic, independent mathematical and diagnostic reviews, primary sources, and official implementation definitions. No new training simulations or hyperparameter sweeps.",
+  "analytic_check_count": 22,
+  "analytic_checks_passed": true,
+  "new_training_experiments_run": 0,
+  "independent_content_reviews": 2,
+  "content_review_records": [
+    "anomaly_math_review.md",
+    "anomaly_diagnosis_review.md"
+  ],
+  "layout_review_record": "anomaly_layout_review.md",
+  "root_visual_review": {
+    "special_booklet_contact_pages": "1-36",
+    "full_size_pages": [
+      22,
+      26,
+      27,
+      29,
+      30,
+      31,
+      32,
+      33
+    ],
+    "final_rechecked_pages": [
+      30,
+      31,
+      32,
+      33
+    ],
+    "findings": "No clipping, missing glyphs or overlaps in reviewed content; Huber display and section 14.11 page break verified."
+  },
+  "layout_resolutions": [
+    "Long standardized Huber gradient moved to display math.",
+    "Section 14.11 heading kept with its first paragraph and inequality.",
+    "Appendix A rows for Chapters 13-14 consolidated to remove a one-row continuation page."
+  ],
+  "pdfs": {
+    "stability": {
+      "pages": 36,
+      "chapter14_pdf_start": 20,
+      "chapter14_printed_start": 18
+    },
+    "vol1": {
+      "pages": 112,
+      "chapter14_pdf_start": 92,
+      "chapter14_printed_start": 90
+    },
+    "complete": {
+      "pages": 259,
+      "chapter14_pdf_start": 98,
+      "chapter14_printed_start": 95
+    }
+  },
+  "new_sources_check_date": "2026-11-25",
+  "new_reference_keys": [
+    "V1CLIPTHEORY",
+    "V1HEAVYTAIL",
+    "V1TORCHCLIP",
+    "V1TORCHHUBER",
+    "V1TORCHBN"
+  ],
+  "old_source_date_note": "Original source scope remains 2026-11-23 and Chapter 13 addition remains 2026-11-24; specifically revisited entries separately record 2026-11-25.",
+  "original_experiments": {
+    "original_report": "verification/experiment_verification.json",
+    "original_report_sha256": "5b594854328689f66c33542bd5cdb6a43cd2ed7de7d6f79571b8f699395cf025",
+    "original_executed_utc": "2026-11-24T04:31:05.327577+00:00",
+    "original_evidence": "CPU synthetic experiments and deterministic calculations; elapsed times are execution records, not training benchmarks",
+    "recorded_results": 8,
+    "recorded_passes": 8,
+    "unchanged_script_hashes_verified": [
+      "v1_nqm",
+      "v1_decay",
+      "v1_matrix",
+      "v1_transfer",
+      "v2_geometry",
+      "v3_structure",
+      "v4_generalization_rl",
+      "integrated_examples"
+    ],
+    "changed_or_missing_scripts": [],
+    "new_experiments_run_by_this_tool": 0,
+    "original_report_modified_by_this_tool": false
+  },
+  "final_pdf_hashes": {
+    "Vol1_Optimization_Dynamics_DeepDive.pdf": "43db9bdcf6c4f4a6c6154f9977e99e037a570a1aa78344980ec67c5623199fe1",
+    "Deep_Learning_Training_Science_Complete.pdf": "046847b11b96f3c66f05d703e59c009e26e206f16250cb4793ddd588e26032ca",
+    "Training_Stability_First_Principles.pdf": "a43915d7696fb91077ecfc521b34bdf34a818d95756469754036f711428c7907"
+  }
+}

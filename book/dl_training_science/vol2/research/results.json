@@ -1,0 +1,329 @@
+{
+  "seed_policy": "Independent fixed NumPy Generator seeds documented per experiment",
+  "evidence_type": "Executed CPU synthetic experiments; no neural-language-model training",
+  "software": {
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "matplotlib": "3.10.8"
+  },
+  "permutation": {
+    "architecture": "1-3-1 tanh; output bias 0.15",
+    "parameters_rows_w_b_a": [
+      [
+        1.4,
+        -0.7,
+        1.2
+      ],
+      [
+        -0.8,
+        0.4,
+        -0.9
+      ],
+      [
+        2.2,
+        1.1,
+        0.6
+      ]
+    ],
+    "permutation": [
+      2,
+      0,
+      1
+    ],
+    "alignment_columns": [
+      1,
+      2,
+      0
+    ],
+    "grid_points": 401,
+    "max_function_error_between_endpoints": 4.440892098500626e-16,
+    "midpoint_mse_unaligned": 1.8668944145728157,
+    "maximum_path_mse_unaligned": 1.8686542097433774,
+    "maximum_path_mse_aligned": 1.560454719828405e-31,
+    "interpretation": "Permuted copies of one fixed network, not independently trained models"
+  },
+  "spectra": {
+    "seed": 1202,
+    "dimension": 240,
+    "least_squares_observations": 40,
+    "goe_negative_fraction_by_shift": {
+      "0.0": 0.49166666666666664,
+      "1.2": 0.14166666666666666,
+      "2.1": 0.0
+    },
+    "goe_eigenvalue_min_max": [
+      -2.0188360461186727,
+      2.041999074534553
+    ],
+    "least_squares_nullity_tolerance_1e_minus_10": 200,
+    "least_squares_exact_top": 11.12636309302604,
+    "matrix_free_JTJ_lanczos_max_min_residual_orth_error": [
+      11.126363093026047,
+      -7.869653689356211e-16,
+      5.7828695065431895e-15,
+      2.9670069053659295e-15
+    ],
+    "interpretation": "No energy/critical-point sampling; no claim about a neural-network Hessian"
+  },
+  "river": {
+    "seed": 1203,
+    "steps": 800,
+    "independent_runs": 512,
+    "h_river": 0.015,
+    "h_hill": 8.0,
+    "constant_lr": 0.2,
+    "noise_std_hill": 0.7,
+    "noise_std_river": 0.0,
+    "ema_beta": 0.97,
+    "initial_x_y": [
+      4,
+      0.5
+    ],
+    "decay_start": 600,
+    "decay": "Linear from 0.2 to zero, inclusive, for final 200 updates",
+    "constant_stationary_hill_loss": 0.12250000000000001,
+    "ema_stationary_hill_loss": 0.0004929023853375864,
+    "final": {
+      "deterministic": {
+        "constant": {
+          "river_loss": 0.000980470530191527,
+          "hill_loss": 0.0,
+          "total_loss": 0.000980470530191527,
+          "standard_error_total": 9.592456065659494e-21
+        },
+        "ema": {
+          "river_loss": 0.0012032055940620957,
+          "hill_loss": 6.679730718517922e-22,
+          "total_loss": 0.0012032055940620957,
+          "standard_error_total": 9.592456065659494e-21
+        },
+        "wsd": {
+          "river_loss": 0.00178868105009513,
+          "hill_loss": 0.0,
+          "total_loss": 0.00178868105009513,
+          "standard_error_total": 0.0
+        }
+      },
+      "noisy": {
+        "constant": {
+          "river_loss": 0.000980470530191527,
+          "hill_loss": 0.1304042565109877,
+          "total_loss": 0.13138472704117923,
+          "standard_error_total": 0.008399952106036767
+        },
+        "ema": {
+          "river_loss": 0.0012032055940620957,
+          "hill_loss": 0.0005510180500602811,
+          "total_loss": 0.0017542236441223766,
+          "standard_error_total": 3.639425422305891e-05
+        },
+        "wsd": {
+          "river_loss": 0.00178868105009513,
+          "hill_loss": 0.0014178881210472206,
+          "total_loss": 0.00320656917114235,
+          "standard_error_total": 9.412020507813393e-05
+        }
+      }
+    },
+    "noisy_constant_hill_mean_last_200": 0.12350774458174968,
+    "noisy_ema_hill_mean_last_200": 0.0005011802487611617
+  },
+  "nonlinear": {
+    "seed_derivative_check": 1204,
+    "objective": "0.5*(x-1)^2 + 0.5*a*x^2*y^2 + 0.5*k*z^2",
+    "a": 10.0,
+    "k": 0.01,
+    "eta": 0.22,
+    "steps": 1400,
+    "initial": [
+      0.7,
+      0.08,
+      3
+    ],
+    "predicted_cycle_x": 0.9534625892455924,
+    "predicted_cycle_abs_y": 0.06986332955861144,
+    "cycle_recurrence_error": 0.0,
+    "threshold": 9.090909090909092,
+    "two_step_xy_jacobian": [
+      [
+        0.5058605340256667,
+        -0.5185585226168559
+      ],
+      [
+        0.5185585226168559,
+        0.9140964272205333
+      ]
+    ],
+    "two_step_xy_spectral_radius": 0.8551656261820334,
+    "two_step_xy_trace": 1.4199569612462,
+    "two_step_xy_determinant": 0.7313082482033091,
+    "two_step_z_multiplier": 0.99560484,
+    "final_point": [
+      0.9534625892455924,
+      0.06986332955861131,
+      0.13741074655419716
+    ],
+    "final_loss": 0.023363113943546655,
+    "final_raw_sharpness": 9.305860773688524,
+    "final_projected_sharpness": 9.090909090909092,
+    "late_x_mean": 0.9534625892455927,
+    "late_abs_y_mean": 0.06986332955861131,
+    "max_directional_gradient_error": 9.37902200348617e-10,
+    "max_hessian_vector_error": 7.081414363820949e-10,
+    "interpretation": "Mechanism model with an exact nonzero-loss 2-cycle, not a general convergence or neural-network EoS theorem"
+  },
+  "momentum": {
+    "checks": [
+      {
+        "beta": 0.0,
+        "ema_normalized": false,
+        "threshold": 2.0,
+        "rho_at_99pct": 0.98,
+        "rho_at_101pct": 1.02
+      },
+      {
+        "beta": 0.0,
+        "ema_normalized": true,
+        "threshold": 2.0,
+        "rho_at_99pct": 0.98,
+        "rho_at_101pct": 1.02
+      },
+      {
+        "beta": 0.5,
+        "ema_normalized": false,
+        "threshold": 3.0,
+        "rho_at_99pct": 0.9355617112013153,
+        "rho_at_101pct": 1.0569332115399006
+      },
+      {
+        "beta": 0.5,
+        "ema_normalized": true,
+        "threshold": 6.0,
+        "rho_at_99pct": 0.9355617112013153,
+        "rho_at_101pct": 1.0569332115399006
+      },
+      {
+        "beta": 0.9,
+        "ema_normalized": false,
+        "threshold": 3.8,
+        "rho_at_99pct": 0.9486832980505138,
+        "rho_at_101pct": 1.166385409795151
+      },
+      {
+        "beta": 0.9,
+        "ema_normalized": true,
+        "threshold": 38.00000000000001,
+        "rho_at_99pct": 0.9486832980505135,
+        "rho_at_101pct": 1.1663854097951523
+      }
+    ],
+    "evidence_type": "Exact 2-by-2 recurrence eigenvalues"
+  },
+  "spectral_probes": {
+    "seed": 1205,
+    "counterexample": {
+      "diagonal": [
+        -10,
+        1
+      ],
+      "true_max": 1.0,
+      "power_result": -10.0,
+      "lanczos_max_min_residual_orth_error": [
+        0.9999999999999996,
+        -9.999999999999996,
+        5.111929389604915e-16,
+        2.254982947554663e-16
+      ]
+    },
+    "matrix_dimension": 96,
+    "true_max": 3.4999999999999987,
+    "true_min": -10.0,
+    "true_trace": 79.99999999999999,
+    "power_result": -10.000000000000004,
+    "lanczos": [
+      {
+        "iterations": 4,
+        "maximum_ritz": 2.980677592143038,
+        "minimum_ritz": -9.907579509141168,
+        "top_residual_norm": 0.6902789840034453,
+        "orthogonality_error": 3.6003435145121594e-16
+      },
+      {
+        "iterations": 8,
+        "maximum_ritz": 3.383058053272254,
+        "minimum_ritz": -9.999999930640982,
+        "top_residual_norm": 0.22028437605415152,
+        "orthogonality_error": 6.758559003738541e-16
+      },
+      {
+        "iterations": 12,
+        "maximum_ritz": 3.4712747205009475,
+        "minimum_ritz": -9.999999999999996,
+        "top_residual_norm": 0.09412001704394472,
+        "orthogonality_error": 8.862651933989121e-16
+      },
+      {
+        "iterations": 20,
+        "maximum_ritz": 3.4986160599034917,
+        "minimum_ritz": -9.999999999999998,
+        "top_residual_norm": 0.02551131545485607,
+        "orthogonality_error": 1.226869932583984e-15
+      },
+      {
+        "iterations": 32,
+        "maximum_ritz": 3.499993085272582,
+        "minimum_ritz": -10.000000000000002,
+        "top_residual_norm": 0.0023388408701873983,
+        "orthogonality_error": 1.6600370828836154e-15
+      },
+      {
+        "iterations": 48,
+        "maximum_ritz": 3.4999999999974105,
+        "minimum_ritz": -10.0,
+        "top_residual_norm": 2.0876660082647277e-06,
+        "orthogonality_error": 2.040778881137018e-15
+      }
+    ],
+    "hutchinson_repetitions": 128,
+    "hutchinson_probe_counts": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32,
+      64,
+      128
+    ],
+    "hutchinson_rmse": [
+      30.29109029097391,
+      21.07034151969619,
+      13.977971144683343,
+      9.282039921586046,
+      6.751081412825578,
+      4.707645425000889,
+      3.179727211036029,
+      2.159437937771625
+    ],
+    "hutchinson_theoretical_sd": [
+      26.010744994498666,
+      18.392374169324054,
+      13.005372497249333,
+      9.196187084662027,
+      6.502686248624666,
+      4.598093542331013,
+      3.251343124312333,
+      2.2990467711655067
+    ]
+  },
+  "figures": [
+    "v2_01_permutation.png",
+    "v2_02_spectra.png",
+    "v2_03_river.png",
+    "v2_04_nonlinear.png",
+    "v2_05_momentum.png",
+    "v2_06_probes.png"
+  ],
+  "checks_passed": true
+}

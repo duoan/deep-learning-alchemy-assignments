@@ -1,0 +1,422 @@
+{
+  "schema_version": 1,
+  "title": "异常样本累积与训练失稳：解析代数与数值算术核验",
+  "created_utc": "2026-11-25T13:39:57.758827+00:00",
+  "evidence_kind": "closed_form_arithmetic",
+  "method": "Closed-form expression evaluation with 60-digit Decimal arithmetic and exact rational identities. No optimizer or training simulation was run.",
+  "training_simulations_run": false,
+  "original_training_experiment_scripts_executed": false,
+  "all_checks_passed": true,
+  "check_count": 22,
+  "linear_rare_input": {
+    "evidence_kind": "closed_form_arithmetic",
+    "model": "ell(w;x)=0.5*(w*x)^2, y=0; w_next=(1-eta*x^2)*w",
+    "parameters": {
+      "eta": 0.01,
+      "normal_x": 1,
+      "rare_x": 30,
+      "normal_steps_per_cycle": 99,
+      "rare_steps_per_cycle": 1
+    },
+    "assumptions": [
+      "Plain scalar SGD without momentum, regularization, clipping, or additive gradient noise.",
+      "A periodic cycle contains 99 ordinary steps and one rare step; scalar multipliers commute.",
+      "Three-cycle loss ratios compare the same fixed quadratic evaluation loss, or identical phases of the periodic sequence.",
+      "For the IID cases, sample types are independent across steps and independent of the current parameter before each draw.",
+      "Almost sure logarithmic growth assumes a finite, nonzero deterministic initial parameter; both possible multipliers are nonzero."
+    ],
+    "formulas": {
+      "a": "1-eta*x^2",
+      "cycle_gain_signed": "a_normal^99*a_rare",
+      "three_cycle_amplitude_gain": "abs(cycle_gain_signed)^3",
+      "three_cycle_loss_gain": "abs(cycle_gain_signed)^6",
+      "E_a": "(1-p)*a_normal+p*a_rare",
+      "E_log_abs_a": "(1-p)*log(abs(a_normal))+p*log(abs(a_rare))",
+      "E_a_squared": "(1-p)*a_normal^2+p*a_rare^2",
+      "mean_parameter": "E[w_t]=(E[a])^t*w_0",
+      "almost_sure_log_amplitude_rate": "lim_{t->infinity} log(abs(w_t/w_0))/t = E[log(abs(a))] almost surely",
+      "second_moment": "E[w_t^2]=(E[a^2])^t*w_0^2"
+    },
+    "one_step": {
+      "a_normal": 0.99,
+      "a_rare": -8.0,
+      "normal_amplitude_gain": 0.99,
+      "rare_amplitude_gain": 8.0
+    },
+    "periodic": {
+      "cycle_gain_signed": -2.957837101197814,
+      "cycle_amplitude_gain": 2.957837101197814,
+      "cycle_loss_gain": 8.748800317222289,
+      "three_cycle_parameter_gain_signed": -25.87752616925129,
+      "three_cycle_amplitude_gain": 25.87752616925129,
+      "three_cycle_loss_gain": 669.6463606402854,
+      "total_steps_three_cycles": 300
+    },
+    "iid_cases": [
+      {
+        "p_rare": 0.01,
+        "E_a": 0.9001,
+        "E_a_exact_fraction": "9001/10000",
+        "E_log_abs_a": 0.010844582921831932,
+        "E_a_squared": 1.610299,
+        "E_a_squared_exact_fraction": "1610299/1000000",
+        "mean_parameter_contracts": true,
+        "almost_sure_log_growth_positive": true,
+        "almost_sure_amplitude_contracts": false,
+        "mean_square_expands": true,
+        "E_log_abs_a_decimal_60": "0.0108445829218319325108035946607830680176051464329240829787080"
+      },
+      {
+        "p_rare": 0.001,
+        "E_a": 0.98101,
+        "E_a_exact_fraction": "98101/100000",
+        "E_log_abs_a": -0.007960843975968104,
+        "E_a_squared": 1.0431199,
+        "E_a_squared_exact_fraction": "10431199/10000000",
+        "mean_parameter_contracts": true,
+        "almost_sure_log_growth_positive": false,
+        "almost_sure_amplitude_contracts": true,
+        "mean_square_expands": true,
+        "E_log_abs_a_decimal_60": "-0.00796084397596810381411361233661462867520299226387447774295866"
+      }
+    ],
+    "iid_thresholds": {
+      "p_for_zero_log_growth": 0.004809942532710846,
+      "p_for_unit_second_moment_gain": 0.000315773271617378
+    },
+    "limitation": "These are exact scalar model results, not empirical claims about real training trajectories."
+  },
+  "two_dimensional_toy": {
+    "evidence_kind": "closed_form_arithmetic",
+    "model": "ell_I(q,y)=0.05*(q-4*I)^2+0.5*(0.5+2*q^2)*y^2; I in {0,1}",
+    "parameters": {
+      "eta": 1,
+      "initial_q": 0,
+      "reference_y": 0,
+      "normal_contraction_a": 0.9,
+      "event_increment_b": 0.4
+    },
+    "assumptions": [
+      "All formulas for the event peaks are evaluated along the exact invariant reference trajectory y=0.",
+      "K is the number of optimizer steps between consecutive rare events, so K-1 ordinary steps occur between them.",
+      "The transverse multiplier is the derivative for an infinitesimal y perturbation, evaluated at the current reference state.",
+      "Crossing is strict: q>sqrt(3/4); equality is a marginal transverse multiplier of minus one.",
+      "The full nonlinear q update contains -2*q*y^2; finite transverse growth can change the subsequent reference approximation."
+    ],
+    "formulas": {
+      "gradient_q": "0.1*(q-4*I)+2*q*y^2",
+      "gradient_y": "(0.5+2*q^2)*y",
+      "hessian": "[[0.1+2*y^2,4*q*y],[4*q*y,0.5+2*q^2]]",
+      "full_q_update": "q_next=0.9*q+0.4*I-2*q*y^2",
+      "full_y_update": "y_next=(0.5-2*q^2)*y",
+      "reference_step": "q_next=0.9*q+0.4*I on y=0",
+      "rho": "a^K",
+      "event_recurrence": "q_n=rho*q_(n-1)+b",
+      "event_closed_form": "q_n=b*(1-rho^n)/(1-rho), q_0=0",
+      "limit": "q_infinity=b/(1-rho)",
+      "curvature": "h_y=0.5+2*q^2",
+      "local_boundary": "h_y=2 iff q^2=3/4",
+      "finite_strict_crossing_condition": "b/(1-rho)>R, for 0<rho<1 and b,R>0",
+      "first_strict_crossing_n": "floor(log(1-R*(1-rho)/b)/log(rho))+1, provided b/(1-rho)>R",
+      "recovery_time_steps": "tau=-1/log(a); rho=exp(-K/tau)"
+    },
+    "K2_events": [
+      {
+        "event_number": 1,
+        "q_after_event": 0.4,
+        "q_exact_fraction": "2/5",
+        "transverse_curvature_h": 0.82,
+        "h_exact_fraction": "41/50",
+        "next_step_transverse_multiplier": 0.18,
+        "strictly_outside_transverse_contraction_boundary": false
+      },
+      {
+        "event_number": 2,
+        "q_after_event": 0.724,
+        "q_exact_fraction": "181/250",
+        "transverse_curvature_h": 1.548352,
+        "h_exact_fraction": "24193/15625",
+        "next_step_transverse_multiplier": -0.548352,
+        "strictly_outside_transverse_contraction_boundary": false
+      },
+      {
+        "event_number": 3,
+        "q_after_event": 0.98644,
+        "q_exact_fraction": "24661/25000",
+        "transverse_curvature_h": 2.4461277472,
+        "h_exact_fraction": "764414921/312500000",
+        "next_step_transverse_multiplier": -1.4461277472,
+        "strictly_outside_transverse_contraction_boundary": true
+      }
+    ],
+    "K2_crossing": {
+      "rho": 0.81,
+      "q_critical": 0.8660254037844386,
+      "continuous_n_threshold": 2.514907958941551,
+      "first_strict_crossing_event": 3,
+      "q_limit": 2.1052631578947367
+    },
+    "K_at_least_6": {
+      "q_limit_at_K6": 0.853681179958127,
+      "q_limit_at_K6_exact_fraction": "400000/468559",
+      "q_limit_at_K5": 0.9767771238797588,
+      "q_critical": 0.8660254037844386,
+      "margin_at_K6": 0.012344223826311708,
+      "strict_crossing_possible_for_any_integer_K_ge_6": false,
+      "reason": "For 0<a<1, a^K decreases with K, hence b/(1-a^K) decreases. Its value at K=6 is already below R."
+    },
+    "normal_recovery_time_steps": 9.491221581029903,
+    "limitation": "Local transverse boundary crossing is established; inevitable NaN, global divergence, and permanent functional damage are not established. K=2 is a hand-calculation convenience, not a claimed realistic rarity rate."
+  },
+  "adam_isolated_impulse": {
+    "evidence_kind": "closed_form_arithmetic",
+    "parameters": {
+      "beta1": 0.9,
+      "beta2": 0.999,
+      "epsilon_idealization": 0
+    },
+    "assumptions": [
+      "A mature optimizer: bias correction factors are treated as one.",
+      "A nonzero single gradient pulse G dominates the prior first and second moment states.",
+      "All subsequent gradients are zero, the learning rate eta is constant, and weight decay is absent.",
+      "Real arithmetic is assumed; finite precision overflow is a different mechanism.",
+      "The closed-form equality uses epsilon=0. With epsilon>0 under the same zero-background assumptions, the actual tail is no larger."
+    ],
+    "formulas": {
+      "m_k": "(1-beta1)*beta1^k*G",
+      "v_k": "(1-beta2)*beta2^k*G^2",
+      "normalized_update_d_k": "C*r^k*sign(G)",
+      "C": "(1-beta1)/sqrt(1-beta2)",
+      "r": "beta1/sqrt(beta2)",
+      "total_absolute_parameter_displacement": "eta*C/(1-r), if beta1<sqrt(beta2)",
+      "m_half_life": "log(0.5)/log(beta1)",
+      "v_half_life": "log(0.5)/log(beta2)"
+    },
+    "values": {
+      "C_peak_step_factor": 3.1622776601683795,
+      "r_tail_ratio": 0.9004503377814963,
+      "total_tail_displacement_factor_of_eta": 31.765830136393916,
+      "m_half_life_steps": 6.578813478960583,
+      "v_half_life_steps": 692.8005491785009,
+      "m_e_folding_steps": 9.491221581029903,
+      "v_e_folding_steps": 999.4999166249736,
+      "convergent_epsilon_zero_tail": true
+    },
+    "fresh_optimizer_note": "At the first step with proper Adam bias correction and epsilon negligible relative to |G|, the normalized pulse update is sign(G), so the step factor is one rather than C.",
+    "limitation": "A large pulse does not make the single coordinate update unbounded in this model. Its finite tail can still exceed a local stability margin; a large second moment may suppress subsequent useful updates."
+  },
+  "clipping_scalar_example": {
+    "evidence_kind": "closed_form_arithmetic",
+    "parameters": {
+      "batch_size": 100,
+      "ordinary_gradient": 1,
+      "ordinary_count": 99,
+      "rare_gradient": -1000,
+      "rare_count": 1,
+      "C": 1
+    },
+    "assumptions": [
+      "All gradients are scalar, equally weighted, and the batch aggregation is an arithmetic mean.",
+      "Global clipping here means clipping the final batch mean; per-example clipping means clipping each sample gradient before averaging.",
+      "No pre-existing momentum or adaptive state is included in these arithmetic results."
+    ],
+    "formulas": {
+      "clip": "clip_C(g)=g*min(1,C/abs(g)), with clip_C(0)=0",
+      "raw_mean": "(99*(+1)+1*(-1000))/100",
+      "global_clip": "clip_1(raw_mean)",
+      "per_example_clip": "(99*clip_1(+1)+clip_1(-1000))/100",
+      "one_sample_replacement_bound_global": "2*C",
+      "one_sample_replacement_bound_per_example": "2*C/B"
+    },
+    "values": {
+      "raw_gradient_mean": -9.01,
+      "global_clipped_gradient": -1.0,
+      "per_example_clipped_gradient_mean": 0.98,
+      "all_ordinary_gradient_mean": 1.0,
+      "global_clipped_change_after_one_replacement": 2.0,
+      "per_example_clipped_change_after_one_replacement": 0.02,
+      "SGD_parameter_update_factor_of_eta_raw": 9.01,
+      "SGD_parameter_update_factor_of_eta_global": 1.0,
+      "SGD_parameter_update_factor_of_eta_per_example": -0.98
+    },
+    "limitation": "These are gradient influence bounds, not a universal stability guarantee for an adaptive optimizer or a nonlinear network."
+  },
+  "verification_checks": [
+    {
+      "name": "cycle_gain_decimal_matches_exact_rational",
+      "passed": true,
+      "detail": "Independent Decimal power and exact rational power evaluations agree."
+    },
+    {
+      "name": "three_cycle_loss_is_squared_amplitude",
+      "passed": true,
+      "detail": "A fixed quadratic evaluation loss scales as w squared."
+    },
+    {
+      "name": "iid_mean_multiplier_exact_0.01",
+      "passed": true,
+      "detail": "Decimal expectation equals exact rational expectation."
+    },
+    {
+      "name": "iid_second_moment_multiplier_exact_0.01",
+      "passed": true,
+      "detail": "Decimal expectation equals exact rational expectation."
+    },
+    {
+      "name": "iid_mean_multiplier_exact_0.001",
+      "passed": true,
+      "detail": "Decimal expectation equals exact rational expectation."
+    },
+    {
+      "name": "iid_second_moment_multiplier_exact_0.001",
+      "passed": true,
+      "detail": "Decimal expectation equals exact rational expectation."
+    },
+    {
+      "name": "iid_p_001_mean_contracts_but_typical_and_second_moment_expand",
+      "passed": true,
+      "detail": "At p=0.01, E[a] is contractive, E[log|a|] is positive, and E[a^2] exceeds one."
+    },
+    {
+      "name": "iid_p_0001_typical_contracts_but_second_moment_expands",
+      "passed": true,
+      "detail": "At p=0.001, almost every nonzero trajectory contracts while the second moment grows; these are different stability notions."
+    },
+    {
+      "name": "toy_closed_form_satisfies_event_recurrence_1",
+      "passed": true,
+      "detail": "Exact rational closed form equals rho*q_previous+b; this checks an identity, without running a training loop."
+    },
+    {
+      "name": "toy_closed_form_satisfies_event_recurrence_2",
+      "passed": true,
+      "detail": "Exact rational closed form equals rho*q_previous+b; this checks an identity, without running a training loop."
+    },
+    {
+      "name": "toy_closed_form_satisfies_event_recurrence_3",
+      "passed": true,
+      "detail": "Exact rational closed form equals rho*q_previous+b; this checks an identity, without running a training loop."
+    },
+    {
+      "name": "toy_strict_crossing_is_third_event",
+      "passed": true,
+      "detail": "The second and third peak squares bracket the exact threshold 3/4."
+    },
+    {
+      "name": "toy_K6_limit_below_boundary",
+      "passed": true,
+      "detail": "An exact rational inequality proves q_infinity(K=6)<sqrt(3/4)."
+    },
+    {
+      "name": "toy_K5_limit_above_boundary",
+      "passed": true,
+      "detail": "An exact rational inequality identifies the adjacent integer gap at which finite crossing remains possible."
+    },
+    {
+      "name": "adam_geometric_tail_converges",
+      "passed": true,
+      "detail": "The epsilon=0 isolated impulse has a convergent geometric tail iff beta1<sqrt(beta2)."
+    },
+    {
+      "name": "adam_tail_algebraic_rearrangement",
+      "passed": true,
+      "detail": "Two algebraically equivalent closed forms agree numerically."
+    },
+    {
+      "name": "adam_tail_rounded_value",
+      "passed": true,
+      "detail": "For beta1=0.9 and beta2=0.999 the total multiplier is approximately 31.76583, not 33."
+    },
+    {
+      "name": "clipping_raw_batch_mean",
+      "passed": true,
+      "detail": "Exact scalar mean is -9.01."
+    },
+    {
+      "name": "clipping_global_result",
+      "passed": true,
+      "detail": "Clipping the already averaged scalar gradient to [-1,1] returns -1."
+    },
+    {
+      "name": "clipping_per_example_result",
+      "passed": true,
+      "detail": "Clipping each example before averaging returns 0.98."
+    },
+    {
+      "name": "clipping_replacement_influence_bounds_attained",
+      "passed": true,
+      "detail": "Compared with 100 gradients of +1, replacing one by -1000 attains a change of 2 globally and 2/B under per-example clipping."
+    },
+    {
+      "name": "eight_original_training_scripts_unchanged",
+      "passed": true,
+      "detail": "All eight script SHA-256 hashes match both the pre-check hashes and the existing experiment verification record; none was executed."
+    }
+  ],
+  "original_training_scripts": [
+    {
+      "path": "vol1/research/nqm_verify.py",
+      "sha256_before": "699aa8e3fa66ffedb92a26264929a3b3e1fb20352da5446466ec6d87502d018c",
+      "sha256_prior_verification": "699aa8e3fa66ffedb92a26264929a3b3e1fb20352da5446466ec6d87502d018c",
+      "sha256_after": "699aa8e3fa66ffedb92a26264929a3b3e1fb20352da5446466ec6d87502d018c",
+      "unchanged_during_checks": true,
+      "matches_prior_verification": true
+    },
+    {
+      "path": "vol1/research/decay_verify.py",
+      "sha256_before": "70e67ac5ef73aaf822c238b175e36c9c0d3193562d05190ddf9d616d00ee3697",
+      "sha256_prior_verification": "70e67ac5ef73aaf822c238b175e36c9c0d3193562d05190ddf9d616d00ee3697",
+      "sha256_after": "70e67ac5ef73aaf822c238b175e36c9c0d3193562d05190ddf9d616d00ee3697",
+      "unchanged_during_checks": true,
+      "matches_prior_verification": true
+    },
+    {
+      "path": "vol1/research/matrix_verify.py",
+      "sha256_before": "3c7dc51f21b8f4d39144a00f544cd685ca973ee76909dbfb6e30d8db8ea7806a",
+      "sha256_prior_verification": "3c7dc51f21b8f4d39144a00f544cd685ca973ee76909dbfb6e30d8db8ea7806a",
+      "sha256_after": "3c7dc51f21b8f4d39144a00f544cd685ca973ee76909dbfb6e30d8db8ea7806a",
+      "unchanged_during_checks": true,
+      "matches_prior_verification": true
+    },
+    {
+      "path": "vol1/research/transfer_verify.py",
+      "sha256_before": "0fd323941aea60d4b7bd56647270282edd57f9aaebae00b8bc270a82ecbe1a90",
+      "sha256_prior_verification": "0fd323941aea60d4b7bd56647270282edd57f9aaebae00b8bc270a82ecbe1a90",
+      "sha256_after": "0fd323941aea60d4b7bd56647270282edd57f9aaebae00b8bc270a82ecbe1a90",
+      "unchanged_during_checks": true,
+      "matches_prior_verification": true
+    },
+    {
+      "path": "vol2/research/verify_vol2.py",
+      "sha256_before": "736f83645cc0396a88d8fbf4d0a449b8742f82dc6cbcc04d4bc6fcdd5d39c1b0",
+      "sha256_prior_verification": "736f83645cc0396a88d8fbf4d0a449b8742f82dc6cbcc04d4bc6fcdd5d39c1b0",
+      "sha256_after": "736f83645cc0396a88d8fbf4d0a449b8742f82dc6cbcc04d4bc6fcdd5d39c1b0",
+      "unchanged_during_checks": true,
+      "matches_prior_verification": true
+    },
+    {
+      "path": "vol3/research/verify_vol3.py",
+      "sha256_before": "d951c950e21d40620f88bfa36083c37f563786b58130974fa98145d344830523",
+      "sha256_prior_verification": "d951c950e21d40620f88bfa36083c37f563786b58130974fa98145d344830523",
+      "sha256_after": "d951c950e21d40620f88bfa36083c37f563786b58130974fa98145d344830523",
+      "unchanged_during_checks": true,
+      "matches_prior_verification": true
+    },
+    {
+      "path": "vol4/research/verify_vol4.py",
+      "sha256_before": "0f19bea5bff989d8a4e5d77b9b6cc81ce88d0d6bffdeb1d39dcd0f8592795ec9",
+      "sha256_prior_verification": "0f19bea5bff989d8a4e5d77b9b6cc81ce88d0d6bffdeb1d39dcd0f8592795ec9",
+      "sha256_after": "0f19bea5bff989d8a4e5d77b9b6cc81ce88d0d6bffdeb1d39dcd0f8592795ec9",
+      "unchanged_during_checks": true,
+      "matches_prior_verification": true
+    },
+    {
+      "path": "shared/integrated_examples.py",
+      "sha256_before": "91433f71b8cf1bd00e23d37adb0c24fc636a85dc56115bfe444379fe26124e51",
+      "sha256_prior_verification": "91433f71b8cf1bd00e23d37adb0c24fc636a85dc56115bfe444379fe26124e51",
+      "sha256_after": "91433f71b8cf1bd00e23d37adb0c24fc636a85dc56115bfe444379fe26124e51",
+      "unchanged_during_checks": true,
+      "matches_prior_verification": true
+    }
+  ]
+}

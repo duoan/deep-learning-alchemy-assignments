@@ -1,0 +1,55 @@
+{
+  "before_sha256": "d3f8bad0b0c9f765c48d259e1d133930da99e8a570bb27f9316f7f09571c2e75",
+  "after_sha256": "3b91273121c16c80a55b12071132cf75f3e98867f5c988973ba4ccd946d9ff5a",
+  "pages": 274,
+  "toc_unchanged": true,
+  "changed_pages": [
+    {
+      "physical_page": 10,
+      "difference_bbox_72dpi": [
+        500,
+        39,
+        530,
+        47
+      ]
+    },
+    {
+      "physical_page": 164,
+      "difference_bbox_72dpi": [
+        515,
+        39,
+        523,
+        46
+      ]
+    },
+    {
+      "physical_page": 211,
+      "difference_bbox_72dpi": [
+        515,
+        39,
+        523,
+        46
+      ]
+    },
+    {
+      "physical_page": 256,
+      "difference_bbox_72dpi": [
+        500,
+        39,
+        530,
+        47
+      ]
+    },
+    {
+      "physical_page": 263,
+      "difference_bbox_72dpi": [
+        500,
+        39,
+        530,
+        47
+      ]
+    }
+  ],
+  "only_header_region_changed": true,
+  "fix": "Clear the previous page before changing bookpartlabel at each volume/index/reference boundary."
+}

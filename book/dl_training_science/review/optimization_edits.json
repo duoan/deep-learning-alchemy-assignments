@@ -1,0 +1,157 @@
+{
+  "file": "book/vol2/manuscript.md",
+  "baseline_sha256": "a5a21ed5dcb536f94813b8a46974270f9009aac326362c4af586b5c6e14f4e66",
+  "revised_sha256": "92c0a056c63d6cecae114868feeb12e4e04791f1c665d954682c3fda7b525841",
+  "edits": [
+    {
+      "file": "book/vol2/manuscript.md",
+      "section": "7.8",
+      "finding": "OPT-04",
+      "before": "这就是“经由正则化加速”的含义。它涉及路径和时间尺度：即时下降可能变慢，长期却因进入允许更大步长的区域而更快。原论文通过模型和神经网络实验支持该机制，同时明确其中心流近似并非普适严格证明。[V2CENTRAL] 本书没有额外执行RMSProp神经网络实验，也不把这段分析写成“学习率越大越快”的配方。",
+      "after": "这就是“经由正则化加速”的含义。它涉及路径和时间尺度：当前降损可能变慢，中心损失甚至可能暂时上升。用本章的$q=\\langle n,-g\\rangle$，在持续活跃分支上直接计算\n\n$$\n\\frac{dL}{dt}=g^\\top\\dot w\n=-\\frac2S\\left(\\|g\\|^2-\\frac12\\sigma^2q\\right).\n$$\n\n因此，当$q>0$且$\\sigma^2q>2\\|g\\|^2$时，中心损失增加。第7.4节的非增结论属于固定约束下的GD投影中心流，不能传给含动态二阶状态的标量RMSProp中心流。后续若路径进入较低锐度区域，有效步长才可能变大；这种长期收益是否抵偿前期代价，需要评价完整轨迹。原论文附录A.3明确讨论了中心损失可能上升的情况，且整个中心流近似并非普适严格证明。[V2CENTRAL] 本书没有额外执行RMSProp神经网络实验，也不把这段分析写成“学习率越大越快”的配方。"
+    },
+    {
+      "file": "book/vol2/manuscript.md",
+      "section": "7.9 / 习题21",
+      "finding": "OPT-04",
+      "before": "**解析：**有效步长前因子$2/S$不变，变化主要进入$\\sigma^2$，从而加强$-n$方向的校正。如果$g$本来指向更尖区域，这项校正会抵消部分当前降损方向，短时进展可能变慢。只有后续路径因此进入较低$S$区域，才可能得到更大有效步长。不能把固定点的方差单调性，直接当成不同完整训练轨迹在所有时刻的损失排序。",
+      "after": "**解析：**有效步长前因子$2/S$不变，变化主要进入$\\sigma^2$，从而加强$-n$方向的校正。如果负梯度$-g$本来指向更尖区域，这项校正会抵消当前降损；当$\\sigma^2q>2\\|g\\|^2$时，中心损失还会暂时上升。只有后续路径因此进入较低$S$区域，才可能得到更大有效步长。不能把固定点的方差单调性，直接当成不同完整训练轨迹在所有时刻的损失排序，也不能沿用GD中心流的损失非增结论。"
+    },
+    {
+      "file": "book/vol2/manuscript.md",
+      "section": "9.4 / 版本范围",
+      "finding": "OPT-02",
+      "before": "以下是随书实现的核心结构；完整脚本还处理停止条件、最小Ritz值和正交性误差：",
+      "after": "随书图表由原始CPU/float64合成实验实现生成，其中Krylov扩展采用绝对阈值$10^{-12}$。下面给出适合讨论不同目标尺度的教学版本：保留相同递推结构，增加尺度相关的扩展停止判据和归一化残差。它与原始实验代码的容差口径不同；已有图和数值仍对应原始实现，不能把它们当成新版在真实HVP上的执行证据。"
+    },
+    {
+      "file": "book/vol2/manuscript.md",
+      "section": "9.4 / Lanczos教学代码",
+      "finding": "OPT-02",
+      "before": "# matvec(v) must represent the same symmetric operator every time.\nQ, alpha, beta = [], [], []\nq = initial_vector / np.linalg.norm(initial_vector)\nq_prev = np.zeros_like(q)\nbeta_prev = 0.0\nfor j in range(m):\n    Q.append(q.copy())\n    r = matvec(q) - beta_prev * q_prev\n    aj = float(q @ r)\n    r = r - aj * q\n    basis = np.column_stack(Q)\n    for _ in range(2):\n        r = r - basis @ (basis.T @ r)\n    bj = np.linalg.norm(r)\n    alpha.append(aj)\n    if bj < 1e-12 or j == m - 1:\n        break\n    beta.append(bj)\n    q_prev, q, beta_prev = q, r / bj, bj\nT = np.diag(alpha)\nif beta:\n    T += np.diag(beta, 1) + np.diag(beta, -1)\nritz_values, ritz_vectors = np.linalg.eigh(T)",
+      "after": "# matvec(v) must represent the same real symmetric operator every time.\n# These tolerances illustrate a float64 matvec; match actual HVP precision.\natol = 0.0\nrtol = 100 * np.finfo(np.float64).eps\nQ, alpha, beta = [], [], []\nq = np.asarray(initial_vector, dtype=np.float64)\nq_norm = np.linalg.norm(q)\nif not np.isfinite(q_norm) or q_norm == 0 or m < 1:\n    raise ValueError(\"Require a finite nonzero start and m >= 1\")\nq = q / q_norm\nq_prev = np.zeros_like(q)\nbeta_prev = 0.0\nm = min(m, q.size)\nstop_reason = \"iteration_budget\"\nfor j in range(m):\n    Q.append(q.copy())\n    Aq = matvec(q)\n    if not np.all(np.isfinite(Aq)):\n        raise FloatingPointError(\"Non-finite operator output\")\n    r = Aq - beta_prev * q_prev\n    aj = float(q @ r)\n    r = r - aj * q\n    basis = np.column_stack(Q)\n    for _ in range(2):\n        r = r - basis @ (basis.T @ r)\n    bj = np.linalg.norm(r)\n    alpha.append(aj)\n    scale = max(np.linalg.norm(Aq), abs(aj), abs(beta_prev))\n    if bj <= atol + rtol * scale:\n        stop_reason = \"krylov_breakdown\"\n        break\n    if j == m - 1:\n        break\n    beta.append(bj)\n    q_prev, q, beta_prev = q, r / bj, bj\nT = np.diag(alpha)\nif beta:\n    T += np.diag(beta, 1) + np.diag(beta, -1)\nritz_values, ritz_vectors = np.linalg.eigh(T)\nQm = np.column_stack(Q)\nu = Qm @ ritz_vectors[:, -1]\nu = u / np.linalg.norm(u)\nAu = matvec(u)\nif not np.all(np.isfinite(Au)):\n    raise FloatingPointError(\"Non-finite residual evaluation\")\nrayleigh = float(u @ Au)\nresidual = np.linalg.norm(Au - rayleigh * u)\nresidual_scale = np.linalg.norm(Au) + abs(rayleigh)\nrelative_residual = residual / residual_scale if residual_scale > 0 else 0.0"
+    },
+    {
+      "file": "book/vol2/manuscript.md",
+      "section": "9.4 / 容差说明",
+      "finding": "OPT-02",
+      "before": "这里不是把幂迭代改个函数名。核心差别是保留一组Krylov基，并求投影矩阵的谱，所以可以同时看到正负两端。迭代次数增加时，代数最大Ritz值提供越来越充分的子空间信息，但仍需要确认没有遗漏极端方向。",
+      "after": "这里的$\\beta_j$衡量下一条Krylov方向能否可靠形成，不是最终谱端点的误差。`krylov_breakdown`和耗尽迭代预算都不能单独作为“已经找到最大特征值”的证明。`atol`应对应算子的绝对数值分辨率，`rtol`应与实际HVP的精度相匹配；把低精度输出转成float64，并不会恢复已经丢失的精度。SciPy的`eigsh`也将其`tol`定义为相对特征值精度，但那不等于本教学代码的Krylov扩展判据。[V2EIGSH]\n\n固定绝对阈值为何危险，可以直接手算。取$H=10^{-14}\\operatorname{diag}(1,3)$、$q_1=(1,1)^\\top/\\sqrt2$，第一步得到$\\alpha_1=2\\times10^{-14}$、$\\beta_1=10^{-14}$。以$\\beta_j<10^{-12}$停止，会只返回$2\\times10^{-14}$，而真实最大值为$3\\times10^{-14}$，相对误差仍达三分之一。目标整体变小，不会自动让谱的相对信息更准确。\n\n上面同时报告绝对残差和$\\|Au-\\lambda u\\|/(\\|Au\\|+|\\lambda|)$；这个无量纲比值描述当前特征对的相对残差，不是最大特征值的相对误差上界。零分母对应$Au=0$且$\\lambda=0$，仍不能排除其他方向的非零特征值。核心差别是保留一组Krylov基并求投影矩阵的谱，因此可以同时看到正负两端；但还需确认是否遗漏极端方向。"
+    },
+    {
+      "file": "book/vol2/manuscript.md",
+      "section": "9.5 / Ritz界与报警",
+      "finding": "OPT-03",
+      "before": "所以小残差说明$\\lambda$接近某个真实特征值，却不单独证明它是最大的。一个完全收敛到次大特征值的向量也有零残差。为了提高端点可信度，可以增加子空间维度、使用多个随机起点、比较相邻检查点的合理连续性，并在小规模对照中与完整分解比较。",
+      "after": "所以小残差说明$\\lambda$接近某个真实特征值，却不单独证明它是最大的。一个完全收敛到次大特征值的向量也有零残差。为了提高端点可信度，可以增加子空间维度、使用多个随机起点、比较相邻检查点的合理连续性，并在小规模对照中与完整分解比较。\n\n这对稳定性诊断有一个不对称的后果。对正交基$Q$，Rayleigh–Ritz原理给出\n\n$$\n\\lambda_{\\max}(Q^\\top HQ)\\le\\lambda_{\\max}(H).\n$$\n\n最大Ritz值是全空间最大特征值的下界。若某个归一化方向的实测Rayleigh商已显著超过所声明冻结模型的阈值，就已经发现一个超临界正曲率方向；它不必恰好是最大方向。反过来，当前最大Ritz值在阈值以下，只能说明本次子空间尚未发现超临界方向，不能证明所有方向安全。求解误差、诊断数据子集误差和冻结近似误差应分开记录。这里确认的是局部冻结模型中的曲率条件，不能据此单独断言原非线性随机训练必然发散或安全。"
+    },
+    {
+      "file": "book/vol2/manuscript.md",
+      "section": "9.4 / 代码分块与局部分页",
+      "finding": "OPT-02",
+      "change_kind": "layout_only",
+      "before": "```python\n# matvec(v) must represent the same real symmetric operator every time.\n# These tolerances illustrate a float64 matvec; match actual HVP precision.\natol = 0.0\nrtol = 100 * np.finfo(np.float64).eps\nQ, alpha, beta = [], [], []\nq = np.asarray(initial_vector, dtype=np.float64)\nq_norm = np.linalg.norm(q)\nif not np.isfinite(q_norm) or q_norm == 0 or m < 1:\n    raise ValueError(\"Require a finite nonzero start and m >= 1\")\nq = q / q_norm\nq_prev = np.zeros_like(q)\nbeta_prev = 0.0\nm = min(m, q.size)\nstop_reason = \"iteration_budget\"\nfor j in range(m):\n    Q.append(q.copy())\n    Aq = matvec(q)\n    if not np.all(np.isfinite(Aq)):\n        raise FloatingPointError(\"Non-finite operator output\")\n    r = Aq - beta_prev * q_prev\n    aj = float(q @ r)\n    r = r - aj * q\n    basis = np.column_stack(Q)\n    for _ in range(2):\n        r = r - basis @ (basis.T @ r)\n    bj = np.linalg.norm(r)\n    alpha.append(aj)\n    scale = max(np.linalg.norm(Aq), abs(aj), abs(beta_prev))\n    if bj <= atol + rtol * scale:\n        stop_reason = \"krylov_breakdown\"\n        break\n    if j == m - 1:\n        break\n    beta.append(bj)\n    q_prev, q, beta_prev = q, r / bj, bj\nT = np.diag(alpha)\nif beta:\n    T += np.diag(beta, 1) + np.diag(beta, -1)\nritz_values, ritz_vectors = np.linalg.eigh(T)\nQm = np.column_stack(Q)\nu = Qm @ ritz_vectors[:, -1]\nu = u / np.linalg.norm(u)\nAu = matvec(u)\nif not np.all(np.isfinite(Au)):\n    raise FloatingPointError(\"Non-finite residual evaluation\")\nrayleigh = float(u @ Au)\nresidual = np.linalg.norm(Au - rayleigh * u)\nresidual_scale = np.linalg.norm(Au) + abs(rayleigh)\nrelative_residual = residual / residual_scale if residual_scale > 0 else 0.0\n```",
+      "after": "\\newpage\n\n先构造Krylov基，并记录三对角投影所需的系数：\n\n```python\n# matvec(v) must represent the same real symmetric operator every time.\n# These tolerances illustrate a float64 matvec; match actual HVP precision.\natol = 0.0\nrtol = 100 * np.finfo(np.float64).eps\nQ, alpha, beta = [], [], []\nq = np.asarray(initial_vector, dtype=np.float64)\nq_norm = np.linalg.norm(q)\nif not np.isfinite(q_norm) or q_norm == 0 or m < 1:\n    raise ValueError(\"Require a finite nonzero start and m >= 1\")\nq = q / q_norm\nq_prev = np.zeros_like(q)\nbeta_prev = 0.0\nm = min(m, q.size)\nstop_reason = \"iteration_budget\"\nfor j in range(m):\n    Q.append(q.copy())\n    Aq = matvec(q)\n    if not np.all(np.isfinite(Aq)):\n        raise FloatingPointError(\"Non-finite operator output\")\n    r = Aq - beta_prev * q_prev\n    aj = float(q @ r)\n    r = r - aj * q\n    basis = np.column_stack(Q)\n    for _ in range(2):\n        r = r - basis @ (basis.T @ r)\n    bj = np.linalg.norm(r)\n    alpha.append(aj)\n    scale = max(np.linalg.norm(Aq), abs(aj), abs(beta_prev))\n    if bj <= atol + rtol * scale:\n        stop_reason = \"krylov_breakdown\"\n        break\n    if j == m - 1:\n        break\n    beta.append(bj)\n    q_prev, q, beta_prev = q, r / bj, bj\n```\n\n\\newpage\n\n再求代数最大Ritz对，并回到原算子计算残差；这里继续使用上一段得到的变量：\n\n```python\nT = np.diag(alpha)\nif beta:\n    T += np.diag(beta, 1) + np.diag(beta, -1)\nritz_values, ritz_vectors = np.linalg.eigh(T)\nQm = np.column_stack(Q)\nu = Qm @ ritz_vectors[:, -1]\nu = u / np.linalg.norm(u)\nAu = matvec(u)\nif not np.all(np.isfinite(Au)):\n    raise FloatingPointError(\"Non-finite residual evaluation\")\nrayleigh = float(u @ Au)\nresidual = np.linalg.norm(Au - rayleigh * u)\nresidual_scale = np.linalg.norm(Au) + abs(rayleigh)\nrelative_residual = (\n    residual / residual_scale if residual_scale > 0 else 0.0\n)\n```"
+    }
+  ],
+  "reference_edits": [
+    {
+      "file": "book/vol2/references.json",
+      "key": "V2CENTRAL",
+      "before": "2024预印本，ICLR 2025；本书使用2025-09修订版。时间平均中心流、互补条件、标量RMSProp和明确局限。",
+      "after": "2024预印本，ICLR 2025；本书使用2025-09修订版。时间平均中心流、互补条件、标量RMSProp和明确局限。附录A.3的Does the loss decrease?明确标量RMSProp中心损失可能上升，不承接GD投影中心流的非增性质；本轮于2026-11-25核对。"
+    },
+    {
+      "file": "book/vol2/references.json",
+      "key": "V2EIGSH",
+      "before": "官方文档；区分最大模LM与代数最大LA，说明对称稀疏特征值求解。",
+      "after": "官方文档；区分最大模LM与代数最大LA，说明对称稀疏特征值求解及tol的相对精度定义。本轮于2026-11-25核对。正文尺度相关Krylov扩展判据是独立教学代码，不声称等同于ARPACK内部停止实现。"
+    }
+  ],
+  "experiment_sources_modified": false,
+  "experiments_rerun": false,
+  "vol1_modified_by_this_agent": false,
+  "validation": {
+    "status": "passed",
+    "python_blocks_ast_parsed": 3,
+    "manuscript_reverse_diff_matches_baseline": true,
+    "reference_semantic_changes": "Only V2CENTRAL and V2EIGSH notes",
+    "unchanged_vol2_research_artifacts": 10,
+    "unchanged_artifacts": [
+      "vol2/research/figures/v2_01_permutation.png",
+      "vol2/research/figures/v2_02_spectra.png",
+      "vol2/research/figures/v2_03_river.png",
+      "vol2/research/figures/v2_04_nonlinear.png",
+      "vol2/research/figures/v2_05_momentum.png",
+      "vol2/research/figures/v2_06_probes.png",
+      "vol2/research/nonlinear_trajectory.npz",
+      "vol2/research/results.json",
+      "vol2/research/river_curves.npz",
+      "vol2/research/verify_vol2.py"
+    ],
+    "original_absolute_threshold_preserved": true,
+    "experiments_executed": false,
+    "revised_vol2_sha256": "92c0a056c63d6cecae114868feeb12e4e04791f1c665d954682c3fda7b525841",
+    "review_method": "JSON parsing, Python AST parsing only, exact reverse-patch and baseline-byte comparisons; no experiments or simulations"
+  },
+  "references_sha256": {
+    "baseline": "3d6f3ccc631e3b92dafbd49dec6981a3310f1634e1c6527afab90d7dd5e0e639",
+    "revised": "11ea8ff5a04231cdf0898289911a1343a226ef07d4f0058ed19131a50d22d24e"
+  },
+  "pdf_validation": {
+    "pdf": "book/pdf/Vol2_Loss_Landscapes_and_EoS_DeepDive.pdf",
+    "sha256": "26c5718059c2ab20446779c27e34b2f7cca101795cd76f1fb0cdbb585fcd9466",
+    "pages": 48,
+    "render_dpi": 120,
+    "bookmarks": 85,
+    "link_annotations": 57,
+    "all_contact_sheets_visually_reviewed": [
+      "contact_001_016.png",
+      "contact_017_032.png",
+      "contact_033_048.png"
+    ],
+    "contact_sheet_page_coverage": [
+      1,
+      48
+    ],
+    "full_page_review_initial": [
+      30,
+      31,
+      37,
+      38,
+      39,
+      47,
+      48
+    ],
+    "full_page_review_after_layout_fix": [
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+    ],
+    "unchanged_key_pages_rechecked_in_final_contact_sheets": [
+      30,
+      31,
+      47,
+      48
+    ],
+    "log_counts": {
+      "Overfull": 0,
+      "Underfull": 5,
+      "Missing character": 0,
+      "Undefined control sequence": 0,
+      "LaTeX Error": 0,
+      "undefined references": 0,
+      "multiply defined": 0
+    },
+    "out_of_page_boxes": [],
+    "empty_text_pages": [],
+    "replacement_character_pages": [],
+    "layout_issue_fixed": "Lanczos三页孤立代码片段改为两页逻辑代码块，并拆分过长relative_residual行",
+    "visual_result": "通过；所检查修改页和全部联系图未见裁切、叠字、缺字符或代码悬空片段",
+    "global_preamble_or_metadata_modified": false,
+    "experiments_rerun": false
+  }
+}

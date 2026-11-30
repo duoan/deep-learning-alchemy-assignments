@@ -1,0 +1,71 @@
+{
+  "metrics": {
+    "comparisons": {
+      "4": {
+        "steps": 400,
+        "used_tokens": 1600,
+        "fixed_tokens_risk": 0.026315789473684216,
+        "fixed_100_updates_risk": 0.02631578980787218,
+        "assumed_seconds": 0.848
+      },
+      "16": {
+        "steps": 100,
+        "used_tokens": 1600,
+        "fixed_tokens_risk": 0.006578947716533512,
+        "fixed_100_updates_risk": 0.006578947716533512,
+        "assumed_seconds": 0.248
+      },
+      "64": {
+        "steps": 25,
+        "used_tokens": 1600,
+        "fixed_tokens_risk": 0.004213147841805917,
+        "fixed_100_updates_risk": 0.0016447371936988446,
+        "assumed_seconds": 0.098
+      }
+    },
+    "curvature": 1.0,
+    "per_example_noise_variance": 4.0,
+    "time_model": "assumed t_step = 0.002 + 0.00003 * B seconds; not measured hardware"
+  },
+  "checks": [
+    {
+      "name": "B=4 有限递推对照闭式",
+      "observed": 0.026315789473684216,
+      "expected": 0.026315789473684223,
+      "passed": true
+    },
+    {
+      "name": "B=16 有限递推对照闭式",
+      "observed": 0.006578947716533512,
+      "expected": 0.006578947716533512,
+      "passed": true
+    },
+    {
+      "name": "B=64 有限递推对照闭式",
+      "observed": 0.004213147841805917,
+      "expected": 0.004213147841805915,
+      "passed": true
+    }
+  ],
+  "scope": "一维静态随机二次目标的精确期望；时间函数是教学假设，不能报告为硬件吞吐。",
+  "artifacts": [
+    "diagnostic.png"
+  ],
+  "lab_id": "V1-01",
+  "title": "先决定用哪一只时钟比较训练",
+  "seed": 0,
+  "parameters": {
+    "tokens": 1600,
+    "batch": 16,
+    "lr": 0.1
+  },
+  "execution": {
+    "elapsed_seconds": 0.21908955089747906,
+    "embedded_source_sha256": "4d1adff180a6b35d5ddba7f60e3a04a06bd1797caa21d72ada00f154a65a819e",
+    "Python": "3.10.22",
+    "NumPy": "2.2.6",
+    "SciPy": "1.15.3",
+    "Matplotlib": "3.10.9",
+    "device": "CPU"
+  }
+}

@@ -1,0 +1,394 @@
+[
+  {
+    "lab_id": "V1-01",
+    "title": "先决定用哪一只时钟比较训练",
+    "file": "V1_01.ipynb",
+    "tasks": 7,
+    "minutes": 45,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_01.ipynb"
+  },
+  {
+    "lab_id": "V1-02",
+    "title": "均值已经收敛，风险为什么仍非零",
+    "file": "V1_02.ipynb",
+    "tasks": 8,
+    "minutes": 60,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_02.ipynb"
+  },
+  {
+    "lab_id": "V1-03",
+    "title": "一批事件到底有多少独立信息",
+    "file": "V1_03.ipynb",
+    "tasks": 10,
+    "minutes": 60,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_03.ipynb"
+  },
+  {
+    "lab_id": "V1-04",
+    "title": "给动量和预处理写清更新方程",
+    "file": "V1_04.ipynb",
+    "tasks": 10,
+    "minutes": 60,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_04.ipynb"
+  },
+  {
+    "lab_id": "V1-05",
+    "title": "半径、方向与AdamW交叉项",
+    "file": "V1_05.ipynb",
+    "tasks": 8,
+    "minutes": 60,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_05.ipynb"
+  },
+  {
+    "lab_id": "V1-06",
+    "title": "衰减和记忆应该按什么时间计数",
+    "file": "V1_06.ipynb",
+    "tasks": 8,
+    "minutes": 60,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_06.ipynb"
+  },
+  {
+    "lab_id": "V1-07",
+    "title": "坐标一致性不等于宽度迁移成功",
+    "file": "V1_07.ipynb",
+    "tasks": 11,
+    "minutes": 75,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_07.ipynb"
+  },
+  {
+    "lab_id": "V1-08",
+    "title": "深度是有序的乘积",
+    "file": "V1_08.ipynb",
+    "tasks": 7,
+    "minutes": 60,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_08.ipynb"
+  },
+  {
+    "lab_id": "V1-09",
+    "title": "Muon究竟改变了哪一种矩阵几何",
+    "file": "V1_09.ipynb",
+    "tasks": 12,
+    "minutes": 75,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_09.ipynb"
+  },
+  {
+    "lab_id": "V1-10",
+    "title": "从范数日志走到能区分原因的观测",
+    "file": "V1_10.ipynb",
+    "tasks": 9,
+    "minutes": 60,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_10.ipynb"
+  },
+  {
+    "lab_id": "V1-11",
+    "title": "非平稳事件标签与采样时钟",
+    "file": "V1_11.ipynb",
+    "tasks": 10,
+    "minutes": 75,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_11.ipynb"
+  },
+  {
+    "lab_id": "V1-12",
+    "title": "复现的是完整状态和计算协议",
+    "file": "V1_12.ipynb",
+    "tasks": 6,
+    "minutes": 60,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_12.ipynb"
+  },
+  {
+    "lab_id": "V1-13",
+    "title": "为什么训练几轮以后才失稳",
+    "file": "V1_13.ipynb",
+    "tasks": 14,
+    "minutes": 100,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_13.ipynb"
+  },
+  {
+    "lab_id": "V1-14",
+    "title": "几次罕见冲击如何累积成故障",
+    "file": "V1_14.ipynb",
+    "tasks": 13,
+    "minutes": 110,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_14.ipynb"
+  },
+  {
+    "lab_id": "V1-15",
+    "title": "有限梯度是否真的写进了模型",
+    "file": "V1_15.ipynb",
+    "tasks": 8,
+    "minutes": 90,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V1_15.ipynb"
+  },
+  {
+    "lab_id": "V2-01",
+    "title": "同函数端点能否直接平均",
+    "file": "V2_01.ipynb",
+    "tasks": 6,
+    "minutes": 50,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V2_01.ipynb"
+  },
+  {
+    "lab_id": "V2-02",
+    "title": "负曲率、逃离时间与矩阵结构",
+    "file": "V2_02.ipynb",
+    "tasks": 6,
+    "minutes": 55,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V2_02.ipynb"
+  },
+  {
+    "lab_id": "V2-03",
+    "title": "拆开山壁噪声与河道进展",
+    "file": "V2_03.ipynb",
+    "tasks": 7,
+    "minutes": 45,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V2_03.ipynb"
+  },
+  {
+    "lab_id": "V2-04",
+    "title": "冷却与参数平均的代价",
+    "file": "V2_04.ipynb",
+    "tasks": 7,
+    "minutes": 55,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V2_04.ipynb"
+  },
+  {
+    "lab_id": "V2-05",
+    "title": "从真实梯度走到非线性二周期",
+    "file": "V2_05.ipynb",
+    "tasks": 7,
+    "minutes": 65,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V2_05.ipynb"
+  },
+  {
+    "lab_id": "V2-06",
+    "title": "给动量阈值标上更新约定",
+    "file": "V2_06.ipynb",
+    "tasks": 7,
+    "minutes": 60,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V2_06.ipynb"
+  },
+  {
+    "lab_id": "V2-07",
+    "title": "中心流的投影与动态边界",
+    "file": "V2_07.ipynb",
+    "tasks": 9,
+    "minutes": 70,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V2_07.ipynb"
+  },
+  {
+    "lab_id": "V2-08",
+    "title": "SAM看见的是哪一个邻域",
+    "file": "V2_08.ipynb",
+    "tasks": 7,
+    "minutes": 55,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V2_08.ipynb"
+  },
+  {
+    "lab_id": "V2-09",
+    "title": "把谱探针接到可校准的算子",
+    "file": "V2_09.ipynb",
+    "tasks": 9,
+    "minutes": 75,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V2_09.ipynb"
+  },
+  {
+    "lab_id": "V2-10",
+    "title": "一次能推翻自己的分叉研究",
+    "file": "V2_10.ipynb",
+    "tasks": 8,
+    "minutes": 75,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V2_10.ipynb"
+  },
+  {
+    "lab_id": "V3-01",
+    "title": "同一个函数的三条传播路径",
+    "file": "V3_01.ipynb",
+    "tasks": 5,
+    "minutes": 45,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V3_01.ipynb"
+  },
+  {
+    "lab_id": "V3-02",
+    "title": "从条件二阶矩走到有限宽网络",
+    "file": "V3_02.ipynb",
+    "tasks": 5,
+    "minutes": 50,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V3_02.ipynb"
+  },
+  {
+    "lab_id": "V3-03",
+    "title": "相关性固定点与谱的反例",
+    "file": "V3_03.ipynb",
+    "tasks": 5,
+    "minutes": 55,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V3_03.ipynb"
+  },
+  {
+    "lab_id": "V3-04",
+    "title": "残差块的完整导数",
+    "file": "V3_04.ipynb",
+    "tasks": 6,
+    "minutes": 65,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V3_04.ipynb"
+  },
+  {
+    "lab_id": "V3-05",
+    "title": "流间混合与方向丢失",
+    "file": "V3_05.ipynb",
+    "tasks": 6,
+    "minutes": 50,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V3_05.ipynb"
+  },
+  {
+    "lab_id": "V3-06",
+    "title": "从缓存错位到输出门",
+    "file": "V3_06.ipynb",
+    "tasks": 7,
+    "minutes": 60,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V3_06.ipynb"
+  },
+  {
+    "lab_id": "V3-07",
+    "title": "关联记忆的写入、受迫项与边界",
+    "file": "V3_07.ipynb",
+    "tasks": 8,
+    "minutes": 75,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V3_07.ipynb"
+  },
+  {
+    "lab_id": "V3-08",
+    "title": "显式构造、参数扰动与拟合",
+    "file": "V3_08.ipynb",
+    "tasks": 6,
+    "minutes": 55,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V3_08.ipynb"
+  },
+  {
+    "lab_id": "V3-09",
+    "title": "输出梯度的规范与几何",
+    "file": "V3_09.ipynb",
+    "tasks": 7,
+    "minutes": 65,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V3_09.ipynb"
+  },
+  {
+    "lab_id": "V3-10",
+    "title": "共享、解绑与专家派发账本",
+    "file": "V3_10.ipynb",
+    "tasks": 7,
+    "minutes": 70,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V3_10.ipynb"
+  },
+  {
+    "lab_id": "V3-11",
+    "title": "序列复合、学习捷径与长度外推",
+    "file": "V3_11.ipynb",
+    "tasks": 7,
+    "minutes": 65,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V3_11.ipynb"
+  },
+  {
+    "lab_id": "V3-12",
+    "title": "不规则事件的多时域预测",
+    "file": "V3_12.ipynb",
+    "tasks": 8,
+    "minutes": 85,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V3_12.ipynb"
+  },
+  {
+    "lab_id": "V4-01",
+    "title": "一份数据可以重复几次",
+    "file": "V4_01.ipynb",
+    "tasks": 5,
+    "minutes": 50,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V4_01.ipynb"
+  },
+  {
+    "lab_id": "V4-02",
+    "title": "重复训练的两只时钟",
+    "file": "V4_02.ipynb",
+    "tasks": 6,
+    "minutes": 60,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V4_02.ipynb"
+  },
+  {
+    "lab_id": "V4-03",
+    "title": "衰减、权重平均与推理缓冲区",
+    "file": "V4_03.ipynb",
+    "tasks": 6,
+    "minutes": 55,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V4_03.ipynb"
+  },
+  {
+    "lab_id": "V4-04",
+    "title": "概率平均究竟保证什么",
+    "file": "V4_04.ipynb",
+    "tasks": 6,
+    "minutes": 55,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V4_04.ipynb"
+  },
+  {
+    "lab_id": "V4-05",
+    "title": "迁移提供的是怎样的先验",
+    "file": "V4_05.ipynb",
+    "tasks": 6,
+    "minutes": 50,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V4_05.ipynb"
+  },
+  {
+    "lab_id": "V4-06",
+    "title": "一只股票的两个时钟与三个分母",
+    "file": "V4_06.ipynb",
+    "tasks": 6,
+    "minutes": 90,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V4_06.ipynb"
+  },
+  {
+    "lab_id": "V4-07",
+    "title": "同一批观察上的配对推断",
+    "file": "V4_07.ipynb",
+    "tasks": 6,
+    "minutes": 85,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V4_07.ipynb"
+  },
+  {
+    "lab_id": "V4-08",
+    "title": "用四条轨迹检查策略梯度",
+    "file": "V4_08.ipynb",
+    "tasks": 6,
+    "minutes": 60,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V4_08.ipynb"
+  },
+  {
+    "lab_id": "V4-09",
+    "title": "价值误差和稀有动作怎样引入偏差",
+    "file": "V4_09.ipynb",
+    "tasks": 7,
+    "minutes": 65,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V4_09.ipynb"
+  },
+  {
+    "lab_id": "V4-10",
+    "title": "价值目标、代理目标与策略快照",
+    "file": "V4_10.ipynb",
+    "tasks": 6,
+    "minutes": 75,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V4_10.ipynb"
+  },
+  {
+    "lab_id": "V4-11",
+    "title": "高代理分数与低真实效用",
+    "file": "V4_11.ipynb",
+    "tasks": 6,
+    "minutes": 55,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V4_11.ipynb"
+  },
+  {
+    "lab_id": "V4-12",
+    "title": "看完结果以前写下验收规则",
+    "file": "V4_12.ipynb",
+    "tasks": 7,
+    "minutes": 75,
+    "colab": "https://colab.research.google.com/github/duoan/deep-learning-alchemy-assignments/blob/main/training-science-labs/notebooks/V4_12.ipynb"
+  }
+]

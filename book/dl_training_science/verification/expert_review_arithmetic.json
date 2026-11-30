@@ -1,0 +1,141 @@
+{
+  "scope": "Closed-form arithmetic and exact rounding models only",
+  "model_training_runs": 0,
+  "random_simulations": 0,
+  "original_experiments_reexecuted": 0,
+  "checks": [
+    {
+      "name": "BF16 spacing at 1.5",
+      "passed": true,
+      "exact": "1/128",
+      "numeric": 0.0078125,
+      "explanation": "7 explicit fraction bits within the binade [1, 2)."
+    },
+    {
+      "name": "BF16 write discards -0.001",
+      "passed": true,
+      "exact": "3/2",
+      "numeric": 1.5,
+      "explanation": "No master copy or error accumulator; exact RNE model."
+    },
+    {
+      "name": "BF16 next lower value",
+      "passed": true,
+      "exact": "191/128",
+      "numeric": 1.4921875,
+      "explanation": "This is 1.4921875."
+    },
+    {
+      "name": "BF16 lower midpoint",
+      "passed": true,
+      "exact": "383/256",
+      "numeric": 1.49609375,
+      "explanation": "This is 1.49609375."
+    },
+    {
+      "name": "Four ideal accumulated master updates",
+      "passed": true,
+      "exact": "191/128",
+      "numeric": 1.4921875,
+      "explanation": "The master value 1.496 is below the lower midpoint."
+    },
+    {
+      "name": "Delta BF16 intermediate tie",
+      "passed": true,
+      "exact": "-512",
+      "numeric": -512.0,
+      "explanation": "-511 is a midpoint; ties-to-even selects -512."
+    },
+    {
+      "name": "Delta BF16 small write cancellation",
+      "passed": true,
+      "exact": "0",
+      "numeric": 0.0,
+      "explanation": "Separate BF16 rounding differs from a high-precision fused expression."
+    },
+    {
+      "name": "Clip after average",
+      "passed": true,
+      "exact": "1",
+      "numeric": 1.0,
+      "explanation": "Two equal-weight rank gradients; global clipping."
+    },
+    {
+      "name": "Average after local clip",
+      "passed": true,
+      "exact": "0",
+      "numeric": 0.0,
+      "explanation": "Nonlinear clipping does not commute with averaging."
+    },
+    {
+      "name": "Softmax common-shift hidden-gradient invariance",
+      "passed": true,
+      "exact": "2",
+      "numeric": 2.0,
+      "explanation": "U=(1,-1), U'=U+M(1,1), g=(1,-1); both U g are 2."
+    },
+    {
+      "name": "Raw row-space retained energy after common shift",
+      "passed": true,
+      "exact": "1/10001",
+      "numeric": 9.999000099990002e-05,
+      "explanation": "Predictions and hidden gradient are unchanged; raw geometry is not."
+    },
+    {
+      "name": "Apparent lost norm fraction at M=100",
+      "passed": true,
+      "numeric": 0.9999500037496876,
+      "explanation": "This is a norm ratio, not an energy fraction."
+    },
+    {
+      "name": "Global valid-item MSE stationary equation",
+      "passed": true,
+      "exact": "0",
+      "numeric": 0.0,
+      "explanation": "At theta=1/3 the derivative vanishes; second derivative is positive."
+    },
+    {
+      "name": "Equal-record normalized MSE stationary equation",
+      "passed": true,
+      "exact": "0",
+      "numeric": 0.0,
+      "explanation": "At theta=1/2 the derivative vanishes; second derivative is positive."
+    },
+    {
+      "name": "One-step Ritz value in scaled two-dimensional example",
+      "passed": true,
+      "exact": "1/50000000000000",
+      "numeric": 2e-14,
+      "explanation": "q=(1,1)/sqrt(2); beta_1=scale is below the old absolute threshold."
+    },
+    {
+      "name": "Estimated frozen gain",
+      "passed": true,
+      "exact": "8/5",
+      "numeric": 1.6,
+      "explanation": "Old early stop reports eta*S=1.6."
+    },
+    {
+      "name": "True frozen gain",
+      "passed": true,
+      "exact": "12/5",
+      "numeric": 2.4,
+      "explanation": "Actual largest eigenvalue gives eta*S=2.4."
+    },
+    {
+      "name": "Expected circular-block variance ratio",
+      "passed": true,
+      "numeric": 0.6104552915175849,
+      "explanation": "Stationary AR(1), phi=.8, n=240, L=12; finite circular boundaries and sample demeaning included. This is not a coverage probability."
+    },
+    {
+      "name": "Twelve independent marginal 95% intervals",
+      "passed": true,
+      "exact": "1882685080933839/4096000000000000",
+      "numeric": 0.459639912337363,
+      "explanation": "Probability at least one interval misses; independence is an explicit example assumption."
+    }
+  ],
+  "count": 19,
+  "all_passed": true
+}

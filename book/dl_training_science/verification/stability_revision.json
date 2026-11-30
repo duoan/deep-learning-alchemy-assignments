@@ -1,0 +1,39 @@
+{
+  "revision_date": "2026-11-24",
+  "chapter_han_characters": 10710,
+  "chapter_sections": 14,
+  "chapter_source_keys": 24,
+  "chapter_pdf_pages": 22,
+  "evidence": "Analytic derivations, solved arithmetic examples, primary papers, official implementation contracts. No new training simulations or hyperparameter sweeps.",
+  "independent_mathematical_reviews": 3,
+  "original_experiment_record_utc": "2026-11-24T04:31:05.327577+00:00",
+  "unchanged_experiment_script_hashes_verified": [
+    "v1_nqm",
+    "v1_decay",
+    "v1_matrix",
+    "v1_transfer",
+    "v2_geometry",
+    "v3_structure",
+    "v4_generalization_rl",
+    "integrated_examples"
+  ],
+  "new_experiments_run": 0,
+  "revision_resolutions": [
+    "Full record state separated from continuous perturbation state and discrete counters.",
+    "Initial unstable modes and finite-time noise accumulation added alongside delayed boundary crossings.",
+    "EMA momentum conventions, frozen preconditioning, and time-varying state feedback distinguished.",
+    "Total parameter update separated from Adam adaptive direction and decoupled decay.",
+    "Per-batch scale invariance, spherical curvature, nonzero excitation, and mean-field noise floor assumptions retained.",
+    "Loss weight changes evaluated together with the normalization denominator.",
+    "Legitimate masked negative infinities separated from invalid arithmetic.",
+    "State continuation separated from exact stochastic replay, with RNG and accumulation boundary conditions.",
+    "TBPTT detach, forward-state reset, graph retention, and checkpointed state values distinguished."
+  ],
+  "final_pdf_pages": {
+    "stability": 22,
+    "vol1": 97,
+    "complete": 244
+  },
+  "layout_review_completed": true,
+  "layout_final_adjustment": "Appendix A closing guidance integrated into its introduction; normal original chapter-end whitespace retained."
+}
