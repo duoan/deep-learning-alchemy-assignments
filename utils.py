@@ -22,6 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parent
 
 # Student-facing configuration. Most students only edit these three lines.
 CONFIG_MODAL_ENVIRONMENT = "main"
+MODAL_SHARED_DATA_ENVIRONMENT = CONFIG_MODAL_ENVIRONMENT
 CONFIG_WANDB_ENTITY = "victor-duo-an"
 CONFIG_WANDB_PROJECT = "assignments"
 
