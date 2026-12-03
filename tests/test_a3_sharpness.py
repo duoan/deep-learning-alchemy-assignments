@@ -15,17 +15,17 @@ from torch.func import functional_call
 from torch.nn.attention import SDPBackend, sdpa_kernel
 
 from lr_schedules import build_scheduler
-from model_config import LMConfig
-from modeling import AutoregressiveLM, initialize_model
-from optimizers import build_optimizer
-from train import TrainConfig, build_model, causal_lm_loss, training_run_name
-from training_metrics.diagnostics.hessian_sharpness import (
+from metrics.diagnostics.hessian_sharpness import (
     HessianSharpness,
     ProbeHessian,
     SharpnessConfig,
     adam_scales,
     top_eigenpair,
 )
+from model_config import LMConfig
+from modeling import AutoregressiveLM, initialize_model
+from optimizers import build_optimizer
+from train import TrainConfig, build_model, causal_lm_loss, training_run_name
 
 INPUTS = torch.tensor([[1, 2, 3, 4, 5, 6], [6, 5, 4, 3, 2, 1], [0, 0, 1, 1, 2, 2],
                        [7, 8, 9, 10, 7, 8], [3, 1, 4, 1, 5, 9]])
@@ -141,7 +141,7 @@ class SharpnessTests(unittest.TestCase):
         source = np.memmap(path, dtype=np.uint16, mode="r").reshape(-1, 1024)
         order = np.random.default_rng(42).permutation(len(source))
         expected = torch.from_numpy(np.stack([source[i] for i in order[600_256:600_320]]).astype("int64"))
-        from training_metrics.diagnostics.hessian_sharpness import heldout_rows
+        from metrics.diagnostics.hessian_sharpness import heldout_rows
         rows = heldout_rows(TrainConfig())
         self.assertEqual(rows.shape, (64, 1024))
         torch.testing.assert_close(rows, expected)

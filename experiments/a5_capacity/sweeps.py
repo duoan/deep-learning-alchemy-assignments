@@ -5,8 +5,8 @@ from dataclasses import replace
 
 from torch.optim import Optimizer
 
+from metrics.tracker import log_training_metrics
 from train import TrainConfig
-from training_metrics.tracker import log_training_metrics
 
 from .p1_depth_width import architecture
 

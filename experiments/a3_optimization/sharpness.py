@@ -16,8 +16,8 @@ the training loss at every update under history(...).losses.
 
 import statistics
 
+from metrics.runs import find_runs
 from train import checked_train_config, training_run_name
-from training_metrics.runs import find_runs
 
 THRESHOLDS = {"raw": 2.0, "pre": 38.0}
 

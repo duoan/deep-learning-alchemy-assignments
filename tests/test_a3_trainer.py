@@ -200,7 +200,7 @@ class TrainerTests(unittest.TestCase):
                 torch.testing.assert_close(a, b, rtol=0, atol=0)
 
     def test_sharpness_is_measured_before_the_optimizer_step(self):
-        from training_metrics.diagnostics.hessian_sharpness import SharpnessConfig
+        from metrics.diagnostics.hessian_sharpness import SharpnessConfig
 
         config = replace(
             self.config,

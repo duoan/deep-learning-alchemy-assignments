@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from typing import Any
 
-from training_metrics.tracker import TRACKIO_PROJECT, MetricsBackend
+from metrics.tracker import TRACKIO_PROJECT, MetricsBackend
 from utils import WANDB_ENTITY, WANDB_PROJECT
 
 
@@ -60,13 +60,13 @@ def find_runs(
 ) -> list[RunMetrics]:
     """Find runs by tag or name. Auto selection looks for local runs first."""
     if backend in (None, "trackio"):
-        from training_metrics.backends.trackio import find_trackio_runs
+        from metrics.backends.trackio import find_trackio_runs
 
         runs = find_trackio_runs(trackio_project, tag=tag, name=name)
         if runs or backend == "trackio":
             return runs
     if backend in (None, "wandb"):
-        from training_metrics.backends.wandb import find_wandb_runs
+        from metrics.backends.wandb import find_wandb_runs
 
         return find_wandb_runs(wandb_entity, wandb_project, tag=tag, name=name)
     return []

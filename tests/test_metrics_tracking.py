@@ -11,7 +11,7 @@ from train import TrainConfig, train
 def test_module_rms_samples_only_the_training_forward():
     import torch
 
-    from training_metrics.diagnostics.module_rms import (
+    from metrics.diagnostics.module_rms import (
         ModuleRMS,
         is_sampling_activations,
         pause_activation_sampling,
@@ -87,8 +87,8 @@ def test_local_and_remote_training_metrics_merge(tmp_path, monkeypatch):
     from test_a3_trainer import TrainerTests
     from trackio.sqlite_storage import SQLiteStorage
 
+    from metrics.runs import find_runs
     from modal_train import VOLUME_NAME, modal_metrics_output, wait_for_modal_metrics
-    from training_metrics.runs import find_runs
 
     monkeypatch.setattr("trackio.sqlite_storage.TRACKIO_DIR", tmp_path / "trackio")
     monkeypatch.setattr("torch.cuda.device_count", lambda: 0)
@@ -166,8 +166,8 @@ def test_local_and_remote_training_metrics_merge(tmp_path, monkeypatch):
 def test_checkpoint_resume_merges_into_one_trackio_run(tmp_path, monkeypatch):
     from test_a3_trainer import TrainerTests
 
-    from training_metrics.backends.trackio import import_metrics
-    from training_metrics.runs import find_runs
+    from metrics.backends.trackio import import_metrics
+    from metrics.runs import find_runs
 
     monkeypatch.setattr("trackio.sqlite_storage.TRACKIO_DIR", tmp_path / "trackio")
     monkeypatch.setattr("torch.cuda.device_count", lambda: 0)

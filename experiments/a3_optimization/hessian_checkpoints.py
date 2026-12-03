@@ -21,9 +21,9 @@ import numpy as np
 import torch
 
 import train as train_module
+from metrics.diagnostics.hessian_sharpness import heldout_rows
 from model_config import LMConfig
 from train import TrainConfig, build_model, training_run_name
-from training_metrics.diagnostics.hessian_sharpness import heldout_rows
 from utils import MODEL_DIR
 
 SHIPPED = {

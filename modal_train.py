@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import modal
 
+from metrics.backends.trackio import import_metrics
 from modal_utils import (
     DEFAULT_WANDB_SECRET_NAME,
     MODAL_DATA_DIR,
@@ -27,7 +28,6 @@ from modal_utils import (
     timestamped_modal_app_name,
     user_volume,
 )
-from training_metrics.backends.trackio import import_metrics
 
 if TYPE_CHECKING:
     from train import TrainConfig

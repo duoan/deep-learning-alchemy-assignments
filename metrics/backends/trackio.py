@@ -5,8 +5,8 @@ from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 
-from training_metrics.runs import MetricSample, RunMetrics
-from training_metrics.tracker import MetricTracker
+from metrics.runs import MetricSample, RunMetrics
+from metrics.tracker import MetricTracker
 
 BATCH_SIZE = 128
 

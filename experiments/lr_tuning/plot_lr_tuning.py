@@ -17,7 +17,7 @@ import numpy as np
 from matplotlib.cm import ScalarMappable
 
 from experiments.lr_tuning.launch_lr_tuning import EXPERIMENT_KEY, LEARNING_RATES
-from training_metrics.runs import RunMetrics, find_runs
+from metrics.runs import RunMetrics, find_runs
 
 PLOT_DIR = Path(__file__).resolve().parent / "plots"
 OUT_PATH = PLOT_DIR / f"{EXPERIMENT_KEY}_loss_summary.png"

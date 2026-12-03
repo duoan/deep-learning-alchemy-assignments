@@ -187,7 +187,7 @@ The trainer samples activation, parameter, and gradient RMS every 100 optimizer
 steps. Use `module_rms_every` to set the interval or set it to `None` to disable
 that measurement. To measure loss curvature, pass
 `TrainConfig(sharpness=SharpnessConfig(every=25))`. Import `SharpnessConfig` from
-`training_metrics.diagnostics.hessian_sharpness`.
+`metrics.diagnostics.hessian_sharpness`.
 
 To use W&B, set `TrainConfig(metrics_backend="wandb")`, configure
 `CONFIG_WANDB_ENTITY` and `CONFIG_WANDB_PROJECT` in `utils.py`, and create a

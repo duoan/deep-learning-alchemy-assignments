@@ -8,9 +8,9 @@ Read the results with experiments.a3_optimization.sharpness.
 
 from dataclasses import replace
 
+from metrics.diagnostics.hessian_sharpness import SharpnessConfig
 from modal_train import launch_training_jobs
 from train import TrainConfig
-from training_metrics.diagnostics.hessian_sharpness import SharpnessConfig
 
 EXPERIMENT_KEY = "a3-edge-of-stability"
 FRACTION = 0.32  # of an epoch: 3,000 updates, 197M tokens at batch size 64

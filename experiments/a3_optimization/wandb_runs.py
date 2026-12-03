@@ -8,7 +8,7 @@
 
 import numpy as np
 
-from training_metrics.runs import find_runs
+from metrics.runs import find_runs
 
 DEFAULT_KEYS = ("train_loss", "val_loss", "learning_rate")
 

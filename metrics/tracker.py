@@ -76,7 +76,7 @@ def start_metric_tracker(
             checkpointer.write_metrics_run_state({**identity, "id": run_id})
 
     if backend == "trackio":
-        from training_metrics.backends.trackio import TrackioTracker
+        from metrics.backends.trackio import TrackioTracker
 
         tracker = TrackioTracker(
             project=config.resolved_metrics_project,
@@ -86,7 +86,7 @@ def start_metric_tracker(
             output=output,
         )
     elif backend == "wandb":
-        from training_metrics.backends.wandb import WandbTracker
+        from metrics.backends.wandb import WandbTracker
 
         tracker = WandbTracker(
             project=config.resolved_metrics_project,
