@@ -79,7 +79,14 @@ def test_async_checkpoint_manager_cuda_pinned_reuse_and_war_safety(tmp_path: Pat
     manager = AsyncCheckpointManager(tmp_path)
     try:
         assert manager.save_latest_async(payload, force=True)
-        # Immediately mutate the GPU tensor on the default stream to verify WAR ordering.
+        assert weight.device in manager._copy_streams
+        assert manager._copy_streams[weight.device] != torch.cuda.current_stream(
+            weight.device
+        )
+        assert len(manager._pending_copy_events) == 1
+        # GPU-side WAR barrier before mutating the GPU tensor on the default stream.
+        manager.wait_for_pending_copy()
+        assert manager._pending_copy_events == []
         weight.fill_(-1.0)
         manager.wait()
 
@@ -94,6 +101,7 @@ def test_async_checkpoint_manager_cuda_pinned_reuse_and_war_safety(tmp_path: Pat
         # Second save should reuse the exact same pinned buffer storage.
         payload["completed_steps"] = 2
         assert manager.save_latest_async(payload, force=True)
+        manager.wait_for_pending_copy()
         manager.wait()
         second_buf = manager._pinned_buffers[("model_state", "weight")]
         assert second_buf.data_ptr() == first_buf.data_ptr()
@@ -109,6 +117,8 @@ def test_async_checkpoint_manager_cuda_pinned_reuse_and_war_safety(tmp_path: Pat
     finally:
         manager.close()
         assert manager._pinned_buffers == {}
+        assert manager._copy_streams == {}
+        assert manager._pending_copy_events == []
 
 
 def test_checkpointer_deduplicates_simultaneous_latest_and_step_save(tmp_path: Path):
@@ -147,5 +157,18 @@ def test_checkpointer_deduplicates_simultaneous_latest_and_step_save(tmp_path: P
             latest_ckpt["model_state"]["weight"],
             step_ckpt["model_state"]["weight"],
         )
+    finally:
+        checkpointer.close()
+
+
+def test_wait_for_pending_copy_is_noop_when_idle(tmp_path: Path):
+    checkpointer = TrainingCheckpointer(
+        run_dir=tmp_path,
+        run_name="idle-run",
+        latest_checkpoint_frequency=10,
+    )
+    try:
+        checkpointer.wait_for_pending_copy()
+        assert checkpointer.manager._pending_copy_events == []
     finally:
         checkpointer.close()

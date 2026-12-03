@@ -1058,6 +1058,7 @@ def _train(
                     )
 
                 timeline.phase("optimizer")
+                checkpointer.wait_for_pending_copy()
                 optimizer.step()
                 scheduler.step()
                 if ema is not None:

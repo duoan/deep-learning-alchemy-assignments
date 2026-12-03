@@ -91,14 +91,22 @@ def _to_cpu_snapshot(obj: object) -> object:
 def _snapshot_to_pinned_cpu(
     obj: object,
     pinned_buffers: dict[tuple[object, ...], Tensor],
+    copy_streams: dict[torch.device, torch.cuda.Stream],
     path: tuple[object, ...] = (),
-    cuda_devices: set[torch.device] | None = None,
-) -> tuple[object, list[torch.cuda.Event]]:
-    devices = set() if cuda_devices is None else cuda_devices
+    synced_devices: set[torch.device] | None = None,
+) -> tuple[object, list[tuple[torch.device, torch.cuda.Event]]]:
+    devices = set() if synced_devices is None else synced_devices
     if torch.is_tensor(obj):
         detached = obj.detach()
         if detached.is_cuda:
-            devices.add(detached.device)
+            device = detached.device
+            copy_stream = copy_streams.get(device)
+            if copy_stream is None:
+                copy_stream = torch.cuda.Stream(device=device)
+                copy_streams[device] = copy_stream
+            if device not in devices:
+                copy_stream.wait_stream(torch.cuda.current_stream(device))
+                devices.add(device)
             buf = pinned_buffers.get(path)
             if (
                 buf is None
@@ -112,39 +120,44 @@ def _snapshot_to_pinned_cpu(
                     pin_memory=True,
                 )
                 pinned_buffers[path] = buf
-            buf.copy_(detached, non_blocking=True)
+            with torch.cuda.stream(copy_stream):
+                buf.copy_(detached, non_blocking=True)
+                detached.record_stream(copy_stream)
             snapshot_obj: object = buf
         else:
             snapshot_obj = detached.clone()
     elif isinstance(obj, dict):
         snapshot_obj = {
-            key: _snapshot_to_pinned_cpu(value, pinned_buffers, (*path, key), devices)[
-                0
-            ]
+            key: _snapshot_to_pinned_cpu(
+                value, pinned_buffers, copy_streams, (*path, key), devices
+            )[0]
             for key, value in obj.items()
         }
     elif isinstance(obj, list):
         snapshot_obj = [
-            _snapshot_to_pinned_cpu(value, pinned_buffers, (*path, idx), devices)[0]
+            _snapshot_to_pinned_cpu(
+                value, pinned_buffers, copy_streams, (*path, idx), devices
+            )[0]
             for idx, value in enumerate(obj)
         ]
     elif isinstance(obj, tuple):
         snapshot_obj = tuple(
-            _snapshot_to_pinned_cpu(value, pinned_buffers, (*path, idx), devices)[0]
+            _snapshot_to_pinned_cpu(
+                value, pinned_buffers, copy_streams, (*path, idx), devices
+            )[0]
             for idx, value in enumerate(obj)
         )
     else:
         snapshot_obj = obj
 
-    if cuda_devices is not None:
+    if synced_devices is not None:
         return snapshot_obj, []
 
-    events: list[torch.cuda.Event] = []
+    events: list[tuple[torch.device, torch.cuda.Event]] = []
     for device in devices:
-        with torch.cuda.device(device):
-            event = torch.cuda.Event()
-            event.record()
-            events.append(event)
+        event = torch.cuda.Event()
+        event.record(copy_streams[device])
+        events.append((device, event))
     return snapshot_obj, events
 
 
@@ -212,6 +225,8 @@ class AsyncCheckpointManager:
         self._executor = ThreadPoolExecutor(max_workers=1) if enabled else None
         self._pending_future: Future[None] | None = None
         self._pinned_buffers: dict[tuple[object, ...], Tensor] = {}
+        self._copy_streams: dict[torch.device, torch.cuda.Stream] = {}
+        self._pending_copy_events: list[tuple[torch.device, torch.cuda.Event]] = []
 
     def close(self) -> None:
         self.wait()
@@ -219,6 +234,15 @@ class AsyncCheckpointManager:
             self._executor.shutdown(wait=True)
             self._executor = None
         self._pinned_buffers.clear()
+        self._pending_copy_events.clear()
+        self._copy_streams.clear()
+
+    def wait_for_pending_copy(self) -> None:
+        if not self._pending_copy_events:
+            return
+        for device, event in self._pending_copy_events:
+            torch.cuda.current_stream(device).wait_event(event)
+        self._pending_copy_events = []
 
     def wait(self) -> None:
         if self._pending_future is not None:
@@ -296,8 +320,11 @@ class AsyncCheckpointManager:
                 )
                 return False
             self.wait()
-        snapshot_obj, events = _snapshot_to_pinned_cpu(payload, self._pinned_buffers)
+        snapshot_obj, events = _snapshot_to_pinned_cpu(
+            payload, self._pinned_buffers, self._copy_streams
+        )
         snapshot = cast(TrainingCheckpoint, snapshot_obj)
+        self._pending_copy_events = events
         targets = [
             (
                 final_path.with_name(
@@ -318,7 +345,7 @@ class AsyncCheckpointManager:
             _atomic_torch_save,
             snapshot,
             targets,
-            events,
+            [event for _, event in events],
         )
         return True
 
@@ -426,6 +453,9 @@ class TrainingCheckpointer:
 
     def close(self) -> None:
         self.manager.close()
+
+    def wait_for_pending_copy(self) -> None:
+        self.manager.wait_for_pending_copy()
 
     def set_metadata(self, metadata: Mapping[str, object]) -> None:
         self.metadata = metadata
