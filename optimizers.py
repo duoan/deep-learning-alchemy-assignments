@@ -1,15 +1,25 @@
+from collections.abc import Iterable
+from typing import TypedDict, cast
+
 import torch
+from torch import nn
+from torch.optim import Optimizer
 
 NORM_CLASS_NAME_FRAGMENTS = ("LayerNorm", "RMSNorm", "RmsNorm")
 ADAMW_EPSILON = 1e-8
 
 
-def is_norm_module(module):
+class ParameterGroup(TypedDict):
+    params: list[nn.Parameter]
+    weight_decay: float
+
+
+def is_norm_module(module: nn.Module) -> bool:
     class_name = module.__class__.__name__
     return any(fragment in class_name for fragment in NORM_CLASS_NAME_FRAGMENTS)
 
 
-def should_apply_weight_decay(module, parameter_name):
+def should_apply_weight_decay(module: nn.Module, parameter_name: str) -> bool:
     if isinstance(module, torch.nn.Embedding):
         return False
     if is_norm_module(module):
@@ -19,7 +29,9 @@ def should_apply_weight_decay(module, parameter_name):
     return True
 
 
-def build_masked_weight_decay_parameter_groups(model, weight_decay):
+def build_masked_weight_decay_parameter_groups(
+    model: nn.Module, weight_decay: float
+) -> list[ParameterGroup]:
     decayed_parameters = []
     non_decayed_parameters = []
     seen_parameter_ids = set()
@@ -38,7 +50,7 @@ def build_masked_weight_decay_parameter_groups(model, weight_decay):
             else:
                 non_decayed_parameters.append(parameter)
 
-    parameter_groups = []
+    parameter_groups: list[ParameterGroup] = []
     if decayed_parameters:
         parameter_groups.append(
             {"params": decayed_parameters, "weight_decay": weight_decay}
@@ -50,13 +62,13 @@ def build_masked_weight_decay_parameter_groups(model, weight_decay):
 
 
 def build_optimizer(
-    model,
-    optimizer_name,
-    learning_rate,
-    weight_decay,
-    beta1,
-    beta2,
-) -> torch.optim.Optimizer:
+    model: nn.Module,
+    optimizer_name: str,
+    learning_rate: float | torch.Tensor,
+    weight_decay: float,
+    beta1: float,
+    beta2: float,
+) -> Optimizer:
     if optimizer_name not in {"adamw", "sgd"}:
         raise ValueError(
             f"Unsupported optimizer {optimizer_name!r}; expected 'adamw' or 'sgd'."
@@ -66,6 +78,8 @@ def build_optimizer(
         model,
         weight_decay,
     )
+    # PyTorch accepts plain parameter dictionaries and populates its own defaults.
+    parameter_dicts = cast(Iterable[dict[str, object]], optimizer_parameters)
     if optimizer_name == "adamw":
         has_cuda_parameters = any(
             parameter.is_cuda
@@ -73,7 +87,7 @@ def build_optimizer(
             for parameter in group["params"]
         )
         return torch.optim.AdamW(
-            optimizer_parameters,
+            parameter_dicts,
             lr=learning_rate,
             weight_decay=0.0,
             betas=(beta1, beta2),
@@ -83,7 +97,7 @@ def build_optimizer(
 
     if optimizer_name == "sgd":
         return torch.optim.SGD(
-            optimizer_parameters,
+            parameter_dicts,
             lr=learning_rate,
             momentum=beta1,
             weight_decay=0.0,
