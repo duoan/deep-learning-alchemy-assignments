@@ -4,9 +4,9 @@ import importlib
 import json
 import os
 import uuid
-from collections.abc import Callable
+from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Protocol, TypedDict, cast
 
 import torch
 
@@ -14,7 +14,13 @@ from model_config import LMConfig, model_dtype_for_precision
 from modeling import AutoregressiveLM
 
 if TYPE_CHECKING:
+    from checkpointing import TrainingCheckpoint
     from experiments.a4_stability.p2_rnn_depth import PlainRNN
+
+    LanguageModel = AutoregressiveLM | PlainRNN
+
+PathLike = str | os.PathLike[str]
+Device = str | torch.device | int
 
 MODEL_FORMAT_VERSION = 1
 TRAINING_CHECKPOINT_VERSION = 1
@@ -23,7 +29,33 @@ WEIGHTS_FILENAME = "model.pt"
 METADATA_FILENAME = "metadata.json"
 
 
-def _atomic_json_write(payload, final_path):
+class ModelBuilder(Protocol):
+    def __call__(
+        self,
+        config: LMConfig,
+        /,
+        *,
+        dtype: torch.dtype,
+        qk_norm: bool,
+        tie_word_embeddings: bool,
+        dropout: float,
+        **kwargs: object,
+    ) -> LanguageModel: ...
+
+
+class _SavableModel(Protocol):
+    @property
+    def config(self) -> LMConfig | Mapping[str, object]: ...
+
+    def state_dict(self) -> Mapping[str, object]: ...
+
+
+class _ModelWeights(TypedDict):
+    format_version: int
+    model_state: Mapping[str, object]
+
+
+def _atomic_json_write(payload: Mapping[str, object], final_path: PathLike) -> None:
     final_path = Path(final_path)
     final_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = final_path.with_name(
@@ -35,7 +67,7 @@ def _atomic_json_write(payload, final_path):
     os.replace(tmp_path, final_path)
 
 
-def _atomic_torch_save(payload, final_path):
+def _atomic_torch_save(payload: _ModelWeights, final_path: PathLike) -> None:
     final_path = Path(final_path)
     final_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = final_path.with_name(
@@ -45,50 +77,52 @@ def _atomic_torch_save(payload, final_path):
     os.replace(tmp_path, final_path)
 
 
-def model_config_path(model_path):
+def model_config_path(model_path: PathLike) -> Path:
     return Path(model_path) / CONFIG_FILENAME
 
 
-def model_weights_path(model_path):
+def model_weights_path(model_path: PathLike) -> Path:
     return Path(model_path) / WEIGHTS_FILENAME
 
 
-def model_metadata_path(model_path):
+def model_metadata_path(model_path: PathLike) -> Path:
     return Path(model_path) / METADATA_FILENAME
 
 
-def is_native_model_dir(model_path):
+def is_native_model_dir(model_path: PathLike) -> bool:
     model_path = Path(model_path)
     return model_config_path(model_path).is_file() and model_weights_path(model_path).is_file()
 
 
-def load_model_metadata(model_path):
+def load_model_metadata(model_path: PathLike) -> dict[str, object]:
     metadata_path = model_metadata_path(model_path)
     if not metadata_path.is_file():
         return {}
     with open(metadata_path) as f:
-        return json.load(f)
+        return cast("dict[str, object]", json.load(f))
 
 
-def qk_norm_from_metadata(metadata, *, default=True):
+def qk_norm_from_metadata(metadata: object, *, default: bool = True) -> bool:
     if not isinstance(metadata, dict):
         return default
     return bool(metadata.get("qk_norm", default))
 
 
-def tie_word_embeddings_from_metadata(metadata, *, default=False):
+def tie_word_embeddings_from_metadata(
+    metadata: object, *, default: bool = False
+) -> bool:
     if not isinstance(metadata, dict):
         return default
     return bool(metadata.get("tie_word_embeddings", default))
 
 
-def dropout_from_metadata(metadata, *, default=0.0):
+def dropout_from_metadata(metadata: object, *, default: float = 0.0) -> float:
     if not isinstance(metadata, dict):
         return default
     return float(metadata.get("dropout", default))
 
 
-def resolve_model_builder(builder_path: str | None) -> Callable[..., AutoregressiveLM | PlainRNN] | None:
+def resolve_model_builder(builder_path: str | None) -> ModelBuilder | None:
     if builder_path is None:
         return None
     if not isinstance(builder_path, str):
@@ -99,15 +133,17 @@ def resolve_model_builder(builder_path: str | None) -> Callable[..., Autoregress
             "model_builder must look like 'module:function_or_class', "
             f"got {builder_path!r}."
         )
-    resolved: Any = importlib.import_module(module_name)
+    resolved: object = importlib.import_module(module_name)
     for part in qualname.split("."):
         resolved = getattr(resolved, part)
     if not callable(resolved):
         raise TypeError(f"model_builder {builder_path!r} did not resolve to a callable.")
-    return cast("Callable[..., AutoregressiveLM | PlainRNN]", resolved)
+    return cast(ModelBuilder, resolved)
 
 
-def resolve_qk_norm(metadata, requested_qk_norm, model_path):
+def resolve_qk_norm(
+    metadata: object, requested_qk_norm: bool | None, model_path: PathLike
+) -> bool:
     saved_qk_norm = qk_norm_from_metadata(metadata)
     if requested_qk_norm is None:
         return saved_qk_norm
@@ -120,7 +156,11 @@ def resolve_qk_norm(metadata, requested_qk_norm, model_path):
     return requested_qk_norm
 
 
-def resolve_tie_word_embeddings(metadata, requested_tie_word_embeddings, model_path):
+def resolve_tie_word_embeddings(
+    metadata: object,
+    requested_tie_word_embeddings: bool | None,
+    model_path: PathLike,
+) -> bool:
     saved_tie_word_embeddings = tie_word_embeddings_from_metadata(metadata)
     if requested_tie_word_embeddings is None:
         return saved_tie_word_embeddings
@@ -138,7 +178,9 @@ def resolve_tie_word_embeddings(metadata, requested_tie_word_embeddings, model_p
     return requested_tie_word_embeddings
 
 
-def resolve_dropout(metadata, requested_dropout, model_path):
+def resolve_dropout(
+    metadata: object, requested_dropout: float | None, model_path: PathLike
+) -> float:
     saved_dropout = dropout_from_metadata(metadata)
     if requested_dropout is None:
         return saved_dropout
@@ -151,29 +193,33 @@ def resolve_dropout(metadata, requested_dropout, model_path):
     return requested_dropout
 
 
-def save_model(model, model_path, metadata=None):
+def save_model(
+    model: _SavableModel,
+    model_path: PathLike,
+    metadata: Mapping[str, object] | None = None,
+) -> None:
     model_path = Path(model_path)
     model_path.mkdir(parents=True, exist_ok=True)
     config = model.config
     if not isinstance(config, LMConfig):
         config = LMConfig.from_dict(config)
-    metadata = dict(metadata or {})
-    metadata.setdefault("qk_norm", bool(getattr(model, "qk_norm", True)))
-    metadata.setdefault(
+    saved_metadata = dict(metadata or {})
+    saved_metadata.setdefault("qk_norm", bool(getattr(model, "qk_norm", True)))
+    saved_metadata.setdefault(
         "tie_word_embeddings",
         bool(getattr(model, "tie_word_embeddings", False)),
     )
-    metadata.setdefault("dropout", float(getattr(model, "dropout", 0.0)))
-    payload = {
+    saved_metadata.setdefault("dropout", float(getattr(model, "dropout", 0.0)))
+    payload: _ModelWeights = {
         "format_version": MODEL_FORMAT_VERSION,
         "model_state": model.state_dict(),
     }
     _atomic_json_write(config.to_dict(), model_config_path(model_path))
     _atomic_torch_save(payload, model_weights_path(model_path))
-    _atomic_json_write(metadata, model_metadata_path(model_path))
+    _atomic_json_write(saved_metadata, model_metadata_path(model_path))
 
 
-def load_model_config(model_path):
+def load_model_config(model_path: PathLike) -> LMConfig:
     model_path = Path(model_path)
     if model_path.is_file():
         payload = load_training_checkpoint(model_path)
@@ -182,9 +228,12 @@ def load_model_config(model_path):
         return LMConfig.from_dict(json.load(f))
 
 
-def load_training_checkpoint(checkpoint_path):
+def load_training_checkpoint(checkpoint_path: PathLike) -> TrainingCheckpoint:
     checkpoint_path = Path(checkpoint_path)
-    payload = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    payload = cast(
+        "TrainingCheckpoint",
+        torch.load(checkpoint_path, map_location="cpu", weights_only=False),
+    )
     version = payload.get("version")
     if version != TRAINING_CHECKPOINT_VERSION:
         raise ValueError(
@@ -193,7 +242,9 @@ def load_training_checkpoint(checkpoint_path):
     return payload
 
 
-def model_config_from_training_checkpoint(payload, checkpoint_path):
+def model_config_from_training_checkpoint(
+    payload: TrainingCheckpoint, checkpoint_path: PathLike
+) -> LMConfig:
     metadata = payload.get("metadata") or {}
     model_config = metadata.get("model_config")
     if not isinstance(model_config, dict):
@@ -205,13 +256,13 @@ def model_config_from_training_checkpoint(payload, checkpoint_path):
 
 
 def load_model(
-    model_path,
-    device="cpu",
-    precision="mp",
-    qk_norm=None,
-    tie_word_embeddings=None,
-    dropout=None,
-):
+    model_path: PathLike,
+    device: Device = "cpu",
+    precision: str = "mp",
+    qk_norm: bool | None = None,
+    tie_word_embeddings: bool | None = None,
+    dropout: float | None = None,
+) -> LanguageModel:
     model_path = Path(model_path)
     if model_path.is_file():
         payload = load_training_checkpoint(model_path)
@@ -220,15 +271,18 @@ def load_model(
         metadata = payload.get("metadata") or {}
     elif is_native_model_dir(model_path):
         config = load_model_config(model_path)
-        payload = torch.load(
-            model_weights_path(model_path),
-            map_location="cpu",
-            weights_only=False,
+        weights = cast(
+            "_ModelWeights",
+            torch.load(
+                model_weights_path(model_path),
+                map_location="cpu",
+                weights_only=False,
+            ),
         )
-        version = payload.get("format_version")
+        version = weights.get("format_version")
         if version != MODEL_FORMAT_VERSION:
             raise ValueError(f"Unsupported model format version: {version}")
-        state_dict = payload["model_state"]
+        state_dict = weights["model_state"]
         metadata = load_model_metadata(model_path)
     else:
         raise FileNotFoundError(f"No native dl_alchemy model found at {model_path}.")
@@ -241,8 +295,10 @@ def load_model(
     )
     dropout = resolve_dropout(metadata, dropout, model_path)
     dtype = model_dtype_for_precision(precision)
-    model_builder = metadata.get("model_builder")
-    model_builder_kwargs = metadata.get("model_builder_kwargs") or {}
+    model_builder = cast("str | None", metadata.get("model_builder"))
+    model_builder_kwargs = cast(
+        "Mapping[str, object]", metadata.get("model_builder_kwargs") or {}
+    )
     builder = resolve_model_builder(model_builder)
     if builder is None:
         model = AutoregressiveLM(
