@@ -1,121 +1,113 @@
 import argparse
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from dataclasses import replace
 
 from modal_train import launch_training_jobs
 from train import TrainConfig, training_checkpoint_name
 
 
-def _dedupe_runs(configs: Iterable[TrainConfig]) -> list[TrainConfig]:
-    """Deduplicate configs by checkpoint hash while preserving definition order."""
+def _tag_and_dedupe(groups: Mapping[str, Iterable[TrainConfig]]) -> list[TrainConfig]:
+    """Tag configs with metrics_group and deduplicate by checkpoint hash."""
     seen: set[str] = set()
     unique_runs: list[TrainConfig] = []
-    for config in configs:
-        key = training_checkpoint_name(config)
-        if key in seen:
-            continue
-        seen.add(key)
-        unique_runs.append(config)
+    for group_name, configs in groups.items():
+        for config in configs:
+            key = training_checkpoint_name(config)
+            if key in seen:
+                continue
+            seen.add(key)
+            unique_runs.append(
+                replace(config, metrics_group=group_name)
+                if config.metrics_group is None
+                else config
+            )
     return unique_runs
 
 
 # ---------------------------------------------------------------------------
-# Baseline: standard d8 training recipe (compute-matched:
-# num_train_sequences=600_000, num_epochs=1.0).
+# Problem 1 ablation groups (55 unique runs total across all parts)
 # Defaults: lr=0.003, batch_size=64, weight_decay=0.1, warmup_percent=0.01,
 #           lr_schedule="linear", beta1=0.9, beta2=0.95, grad_norm=1.0
 # ---------------------------------------------------------------------------
-BASELINE_RUNS = [
-    TrainConfig(),
-]
-
-
-# ---------------------------------------------------------------------------
-# Problem 1(a): 1D log-scale sweeps (~15 runs; 17 unique runs including baseline)
-# Goal: Vary each core hyperparameter individually along a log axis while
-#       holding the rest at their d8 defaults to map valid ranges and loss shapes.
-# ---------------------------------------------------------------------------
-PART_A_RUNS = _dedupe_runs(
-    [
-        # 1. Learning rate (3x log grid centered at default 0.003)
-        *[TrainConfig(learning_rate=lr) for lr in (0.0003, 0.001, 0.003, 0.009, 0.027)],
-        # 2. Batch size (2x log grid centered at 64; keep <= 256 for num_micro_batches=1)
-        *[TrainConfig(batch_size=bs) for bs in (16, 32, 64, 128, 256)],
-        # 3. Weight decay (~3x log grid centered at 0.1, plus 0.0)
-        *[TrainConfig(weight_decay=wd) for wd in (0.0, 0.03, 0.1, 0.3, 1.0)],
-        # 4. Warmup fraction (~3x log grid centered at 0.01, plus 0.0)
-        *[
-            TrainConfig(warmup_percent=warmup)
-            for warmup in (0.0, 0.003, 0.01, 0.03, 0.1)
-        ],
-    ]
-)
-
-
-# ---------------------------------------------------------------------------
-# Problem 1(b): Paired hyperparameter co-variation sweeps (20 new unique runs)
-# Goal: Identify coupled pairs among (warmup, batch_size, learning_rate,
-#       weight_decay) and understand how changing one shifts the optimum of another.
-# ---------------------------------------------------------------------------
-PART_B_RUNS = _dedupe_runs(
-    [
-        # 1. batch_size x learning_rate: test LR scaling across batch sizes (covers p.6 grid)
-        *[
-            TrainConfig(batch_size=bs, learning_rate=lr)
-            for bs in (16, 64, 128, 256)
-            for lr in (0.001, 0.003, 0.009)
-        ],
-        # 2. learning_rate x weight_decay: test coupling between step size and decay
-        *[
-            TrainConfig(learning_rate=lr, weight_decay=wd)
-            for lr in (0.001, 0.003, 0.009)
-            for wd in (0.03, 0.1, 0.3, 1.0)
-        ],
-        # 3. learning_rate x warmup_percent: test whether higher LR needs longer warmup
-        *[
-            TrainConfig(learning_rate=lr, warmup_percent=warmup)
-            for lr in (0.003, 0.009, 0.027)
-            for warmup in (0.0, 0.01, 0.1)
-        ],
-        # 4. batch_size x weight_decay: test decay sensitivity under different batch noise
-        *[
-            TrainConfig(batch_size=bs, weight_decay=wd)
-            for bs in (16, 256)
-            for wd in (0.03, 0.3)
-        ],
-    ]
-)
-
-
-# ---------------------------------------------------------------------------
-# Problem 1(c): LR scheduler and optimizer interactions (18 new unique runs; target 15-20)
-# Goal: Explore how lr_schedule interacts with learning_rate, warmup, and
-#       weight_decay, plus additional optimizer hyperparameters (beta1, beta2, grad_norm).
-# ---------------------------------------------------------------------------
-PART_C_RUNS = _dedupe_runs(
-    [
-        # 1. lr_schedule x learning_rate: compare cos, constant, and wsd0.2 against linear
-        *[
-            TrainConfig(lr_schedule=schedule, learning_rate=lr)
-            for schedule in ("cos", "constant", "wsd0.2")
-            for lr in (0.001, 0.003, 0.009)
-        ],
-        # 2. WSD schedule interactions with warmup and weight decay
+ABLATION_GROUPS: dict[str, list[TrainConfig]] = {
+    "00_baseline": [TrainConfig()],
+    # Problem 1(a): 1D log-scale sweeps (16 non-default runs; 17 with baseline)
+    "1a_lr": [TrainConfig(learning_rate=lr) for lr in (0.0003, 0.001, 0.009, 0.027)],
+    "1a_batch_size": [TrainConfig(batch_size=bs) for bs in (16, 32, 128, 256)],
+    "1a_weight_decay": [TrainConfig(weight_decay=wd) for wd in (0.0, 0.03, 0.3, 1.0)],
+    "1a_warmup": [
+        TrainConfig(warmup_percent=warmup) for warmup in (0.0, 0.003, 0.03, 0.1)
+    ],
+    # Problem 1(b): Paired hyperparameter co-variation sweeps (20 new unique runs)
+    "1b_bs_x_lr": [
+        TrainConfig(batch_size=bs, learning_rate=lr)
+        for bs in (16, 64, 128, 256)
+        for lr in (0.001, 0.003, 0.009)
+    ],
+    "1b_lr_x_wd": [
+        TrainConfig(learning_rate=lr, weight_decay=wd)
+        for lr in (0.001, 0.003, 0.009)
+        for wd in (0.03, 0.1, 0.3, 1.0)
+    ],
+    "1b_lr_x_warmup": [
+        TrainConfig(learning_rate=lr, warmup_percent=warmup)
+        for lr in (0.003, 0.009, 0.027)
+        for warmup in (0.0, 0.01, 0.1)
+    ],
+    "1b_bs_x_wd": [
+        TrainConfig(batch_size=bs, weight_decay=wd)
+        for bs in (16, 256)
+        for wd in (0.03, 0.3)
+    ],
+    # Problem 1(c): LR scheduler and optimizer interactions (18 new unique runs)
+    "1c_schedule_x_lr": [
+        TrainConfig(lr_schedule=schedule, learning_rate=lr)
+        for schedule in ("cos", "constant", "wsd0.2")
+        for lr in (0.001, 0.003, 0.009)
+    ],
+    "1c_wsd_interactions": [
         TrainConfig(lr_schedule="wsd0.2", warmup_percent=0.0),
         TrainConfig(lr_schedule="wsd0.2", warmup_percent=0.1),
         TrainConfig(lr_schedule="wsd0.2", weight_decay=0.3),
-        # 3. Additional optimizer hyperparameters: AdamW beta1/beta2 and gradient clipping
+    ],
+    "1c_optimizer": [
         TrainConfig(beta1=0.8),
         TrainConfig(beta1=0.95),
         TrainConfig(beta2=0.99),
         TrainConfig(beta2=0.999),
         TrainConfig(grad_norm=0.5),
         TrainConfig(grad_norm=None),
-    ]
+    ],
+}
+
+BASELINE_RUNS = _tag_and_dedupe({"00_baseline": ABLATION_GROUPS["00_baseline"]})
+PART_A_RUNS = _tag_and_dedupe(
+    {
+        name: ABLATION_GROUPS[name]
+        for name in (
+            "00_baseline",
+            "1a_lr",
+            "1a_batch_size",
+            "1a_weight_decay",
+            "1a_warmup",
+        )
+    }
+)
+PART_B_RUNS = _tag_and_dedupe(
+    {
+        name: ABLATION_GROUPS[name]
+        for name in ("1b_bs_x_lr", "1b_lr_x_wd", "1b_lr_x_warmup", "1b_bs_x_wd")
+    }
+)
+PART_C_RUNS = _tag_and_dedupe(
+    {
+        name: ABLATION_GROUPS[name]
+        for name in ("1c_schedule_x_lr", "1c_wsd_interactions", "1c_optimizer")
+    }
 )
 
-
 # Combined deduplicated sweep across all Problem 1 parts (55 unique runs total)
-RUNS = _dedupe_runs([*BASELINE_RUNS, *PART_A_RUNS, *PART_B_RUNS, *PART_C_RUNS])
+RUNS = _tag_and_dedupe(ABLATION_GROUPS)
 
 RUN_GROUPS: dict[str, list[TrainConfig]] = {
     "all": RUNS,

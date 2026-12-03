@@ -173,6 +173,7 @@ def start_metric_tracker(
             metadata=metadata,
             run_id=run_id or _new_metrics_run_id(backend),
             output=output,
+            group=config.metrics_group,
         )
     elif backend == "wandb":
         from metrics.backends.wandb import WandbTracker
@@ -184,6 +185,7 @@ def start_metric_tracker(
             name=name,
             metadata=metadata,
             run_id=run_id,
+            group=config.metrics_group,
         )
     else:
         tracker = _DisabledTracker()

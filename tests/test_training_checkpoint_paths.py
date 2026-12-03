@@ -48,6 +48,7 @@ def test_checkpoint_hash_is_stable_across_dictionary_order_and_output_root():
         model_dir="/root/data/ckpts",
         init_checkpoint_path="initial",
         force_run=True,
+        metrics_group="1a_lr",
     )
     assert train.training_checkpoint_name(config) == train.training_checkpoint_name(
         relocated

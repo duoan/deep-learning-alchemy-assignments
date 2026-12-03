@@ -232,3 +232,81 @@ def test_checkpoint_resume_merges_into_one_trackio_run(tmp_path, monkeypatch):
         assert [step for step, _ in runs[0].series("train_loss")] == [0, 1, 2, 3]
     finally:
         fixture.doCleanups()
+
+
+def test_launch_training_jobs_applies_group_labels(monkeypatch):
+    import pytest
+
+    import modal_train
+
+    spawned_groups: list[str | None] = []
+
+    def fake_spawn(config, **kwargs):
+        spawned_groups.append(config.metrics_group)
+        return SimpleNamespace(object_id=f"fc-{len(spawned_groups)}")
+
+    remote = Mock()
+    remote.spawn.side_effect = fake_spawn
+    start = Mock(with_options=Mock(return_value=remote))
+    monkeypatch.setattr(modal_train, "_run_training", start)
+    monkeypatch.setattr(modal_train, "app", Mock(run=lambda **kwargs: nullcontext()))
+    monkeypatch.setattr(modal_train.modal, "enable_output", nullcontext)
+    monkeypatch.setattr(modal_train, "_completed_model_exists", lambda _: (False, None))
+
+    jobs = modal_train.launch_training_jobs(
+        [
+            TrainConfig(run_name="a"),
+            TrainConfig(run_name="b", metrics_group="explicit"),
+        ],
+        group="exp-a",
+        wait_for_metrics=False,
+    )
+    assert spawned_groups == ["exp-a", "explicit"]
+    assert [job["metrics_group"] for job in jobs] == ["exp-a", "explicit"]
+
+    spawned_groups.clear()
+    grouped_jobs = modal_train.launch_training_jobs(
+        {
+            "g1": [TrainConfig(run_name="c")],
+            "g2": [
+                TrainConfig(run_name="d"),
+                TrainConfig(run_name="e", metrics_group="keep"),
+            ],
+        },
+        wait_for_metrics=False,
+    )
+    assert spawned_groups == ["g1", "g2", "keep"]
+    assert [job["metrics_group"] for job in grouped_jobs] == ["g1", "g2", "keep"]
+
+    with pytest.raises(ValueError, match="not both"):
+        modal_train.launch_training_jobs(
+            {"g1": [TrainConfig()]}, group="exp-a", wait_for_metrics=False
+        )
+
+
+def test_train_persists_metrics_group_to_trackio(tmp_path, monkeypatch):
+    from test_a3_trainer import TrainerTests
+    from trackio.sqlite_storage import SQLiteStorage
+
+    monkeypatch.setattr("trackio.sqlite_storage.TRACKIO_DIR", tmp_path / "trackio")
+    monkeypatch.setattr("torch.cuda.device_count", lambda: 0)
+    fixture = TrainerTests()
+    fixture.setUp()
+    try:
+        config = replace(
+            fixture.config,
+            num_train_sequences=8,
+            save_model=False,
+            wandb_online=None,
+            metrics_project="group-test",
+            metrics_group="1a_lr",
+            run_name="grouped-run",
+        )
+        train(config)
+        configs = SQLiteStorage.get_all_run_configs("group-test")
+        assert len(configs) == 1
+        saved = next(iter(configs.values()))
+        assert saved["metrics_group"] == "1a_lr"
+        assert saved["_Group"] == "1a_lr"
+    finally:
+        fixture.doCleanups()

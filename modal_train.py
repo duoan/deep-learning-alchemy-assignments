@@ -8,7 +8,7 @@ import re
 import sys
 import tempfile
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -56,6 +56,7 @@ class _ModalTrainingJobFields(TypedDict):
 
 class ModalTrainingJob(_ModalTrainingJobFields, total=False):
     run_name: str | None
+    metrics_group: str | None
     skipped: Literal[True]
 
 
@@ -138,9 +139,11 @@ def _print_launched_training_jobs(jobs: Sequence[ModalTrainingJob]) -> None:
         suffix = job["run_name_suffix"]
         if suffix is None:
             suffix = "(none)"
+        group = job.get("metrics_group")
+        group_part = f" group={group!r}" if group else ""
         print(
             f"  job {job['job_index']}: call_id={job['modal_call_id']} "
-            f"run_name_suffix={suffix!r}",
+            f"run_name_suffix={suffix!r}{group_part}",
             flush=True,
         )
 
@@ -436,9 +439,61 @@ def _run_local_training_with_cupti(
         )
 
 
-def launch_training_jobs(
-    configs: list["TrainConfig"],
+def _normalize_launch_configs(
+    configs: Sequence["TrainConfig"] | Mapping[str, Sequence["TrainConfig"]],
     *,
+    group: str | None = None,
+) -> list["TrainConfig"]:
+    """Flatten grouped or flat launch configs and apply default metrics_group labels."""
+    normalized: list[TrainConfig] = []
+    if isinstance(configs, Mapping):
+        if group is not None:
+            raise ValueError(
+                "Pass either a mapping of group -> configs or group=..., not both."
+            )
+        for group_name, group_configs in configs.items():
+            if not isinstance(group_name, str) or not group_name.strip():
+                raise ValueError(
+                    f"Experiment group name must be a non-empty string, got {group_name!r}."
+                )
+            if not isinstance(group_configs, Sequence) or isinstance(
+                group_configs, (str, bytes)
+            ):
+                raise TypeError(
+                    f"Group {group_name!r} must map to a sequence of TrainConfig."
+                )
+            for cfg in group_configs:
+                normalized.append(
+                    replace(cfg, metrics_group=group_name)
+                    if cfg.metrics_group is None
+                    else cfg
+                )
+    elif isinstance(configs, Sequence) and not isinstance(configs, (str, bytes)):
+        if group is not None:
+            if not isinstance(group, str) or not group.strip():
+                raise ValueError(
+                    f"Experiment group name must be a non-empty string, got {group!r}."
+                )
+            normalized = [
+                replace(cfg, metrics_group=group) if cfg.metrics_group is None else cfg
+                for cfg in configs
+            ]
+        else:
+            normalized = list(configs)
+    else:
+        raise TypeError(
+            "launch_training_jobs expects a sequence of TrainConfig or a mapping of group -> configs."
+        )
+
+    if not normalized:
+        raise ValueError("launch_training_jobs requires at least one TrainConfig.")
+    return normalized
+
+
+def launch_training_jobs(
+    configs: Sequence["TrainConfig"] | Mapping[str, Sequence["TrainConfig"]],
+    *,
+    group: str | None = None,
     gpu: str = DEFAULT_MODAL_GPU,
     environment_name: str = MODAL_ENVIRONMENT,
     max_parallel_runs: int | None = None,
@@ -449,11 +504,7 @@ def launch_training_jobs(
 
     The returned list contains Modal job records and is empty for local runs.
     """
-    assert isinstance(configs, list), (
-        "launch_training_jobs expects a list[TrainConfig]; use [config] for one job."
-    )
-    if not configs:
-        raise ValueError("launch_training_jobs requires at least one TrainConfig.")
+    normalized_configs = _normalize_launch_configs(configs, group=group)
     if local:
         import torch
 
@@ -461,21 +512,24 @@ def launch_training_jobs(
 
         if not torch.cuda.is_available():
             raise RuntimeError("No CUDA GPU detected for local training.")
-        for job_index, config in enumerate(configs, start=1):
+        for job_index, config in enumerate(normalized_configs, start=1):
             new_config = replace(config, **{"batch_size": 32})
-            print(f"Running local training job {job_index}/{len(configs)}.", flush=True)
+            print(
+                f"Running local training job {job_index}/{len(normalized_configs)}.",
+                flush=True,
+            )
             if _should_run_local_cupti(new_config):
                 _run_local_training_with_cupti(
                     new_config,
                     job_index=job_index,
-                    total_jobs=len(configs),
+                    total_jobs=len(normalized_configs),
                 )
             else:
                 train(new_config, raise_on_interrupt=True)
         return []
 
     if max_parallel_runs is None:
-        max_parallel_runs = len(configs)
+        max_parallel_runs = len(normalized_configs)
     if max_parallel_runs < 1:
         raise ValueError(
             f"max_parallel_runs must be positive, got {max_parallel_runs}."
@@ -483,7 +537,7 @@ def launch_training_jobs(
 
     jobs: list[ModalTrainingJob] = []
     pending_configs = []
-    for job_index, config in enumerate(configs):
+    for job_index, config in enumerate(normalized_configs):
         exists, run_name = _completed_model_exists(config)
         if exists:
             jobs.append(
@@ -493,6 +547,7 @@ def launch_training_jobs(
                     "modal_app_name": None,
                     "run_name": run_name,
                     "run_name_suffix": config.run_name_suffix,
+                    "metrics_group": config.metrics_group,
                     "gpu": gpu,
                     "environment": environment_name,
                     "detached": False,
@@ -544,6 +599,7 @@ def launch_training_jobs(
                         "modal_call_id": call.object_id,
                         "modal_app_name": modal_app_name,
                         "run_name_suffix": config.run_name_suffix,
+                        "metrics_group": config.metrics_group,
                         "gpu": gpu,
                         "environment": environment_name,
                         "detached": True,

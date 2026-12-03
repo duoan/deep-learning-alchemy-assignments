@@ -172,6 +172,7 @@ class TrainConfig:
     metrics_backend: MetricsBackend | None = None
     metrics_project: str | None = None
     metrics_tags: tuple[str, ...] = ()
+    metrics_group: str | None = None
 
     @property
     def resolved_metrics_backend(self) -> MetricsBackend:
@@ -311,8 +312,8 @@ def training_run_name(config: TrainConfig) -> str:
 def training_checkpoint_name(config: TrainConfig) -> str:
     """Return the directory name for a training config's native checkpoints."""
     identity = asdict(config)
-    # Relocation and forced execution still refer to the same trained model.
-    del identity["model_dir"], identity["force_run"]
+    # Relocation, forced execution, and metric grouping still refer to the same trained model.
+    del identity["model_dir"], identity["force_run"], identity["metrics_group"]
     serialized = json.dumps(
         identity, sort_keys=True, separators=(",", ":"), default=os.fspath
     )
