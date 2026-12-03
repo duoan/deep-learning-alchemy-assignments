@@ -194,12 +194,29 @@ def launch_training_jobs(
     environment_name: str = MODAL_ENVIRONMENT,
     max_parallel_runs: int | None = None,
     wait_for_metrics: bool = True,
+    local: bool = False,
 ):
+    """Submit Modal jobs or run the configs synchronously on local CUDA.
+
+    The returned list contains Modal job records and is empty for local runs.
+    """
     assert isinstance(
         configs, list
     ), "launch_training_jobs expects a list[TrainConfig]; use [config] for one job."
     if not configs:
         raise ValueError("launch_training_jobs requires at least one TrainConfig.")
+    if local:
+        import torch
+
+        from train import train
+
+        if not torch.cuda.is_available():
+            raise RuntimeError("No CUDA GPU detected for local training.")
+        for job_index, config in enumerate(configs, start=1):
+            print(f"Running local training job {job_index}/{len(configs)}.", flush=True)
+            train(config, raise_on_interrupt=True)
+        return []
+
     if max_parallel_runs is None:
         max_parallel_runs = len(configs)
     if max_parallel_runs < 1:

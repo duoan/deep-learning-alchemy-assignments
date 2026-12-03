@@ -670,12 +670,21 @@ def train(
     *,
     optimizer_builder: OptimizerBuilder | None = None,
     metrics_output: Path | None = None,
+    raise_on_interrupt: bool = False,
 ):
     with ExitStack() as cleanup:
-        return _train(config, optimizer_builder, metrics_output, cleanup)
+        return _train(
+            config, optimizer_builder, metrics_output, cleanup, raise_on_interrupt
+        )
 
 
-def _train(config, optimizer_builder: OptimizerBuilder | None, metrics_output, cleanup):
+def _train(
+    config,
+    optimizer_builder: OptimizerBuilder | None,
+    metrics_output,
+    cleanup,
+    raise_on_interrupt: bool,
+):
     train_start_time = time.perf_counter()
     config = checked_train_config(config)
     configure_deterministic_training(config.deterministic)
@@ -1097,4 +1106,6 @@ def _train(config, optimizer_builder: OptimizerBuilder | None, metrics_output, c
         interrupted=interrupted,
     )
 
+    if interrupted and raise_on_interrupt:
+        raise KeyboardInterrupt
     return base_model

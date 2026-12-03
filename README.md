@@ -277,6 +277,14 @@ Experiment launchers usually create one or more `TrainConfig` objects and pass
 them to `launch_training_jobs`. Prefer changing configs in Python over adding
 command-line flags for every experiment.
 
+To run a list of configs sequentially on local CUDA, pass
+`launch_training_jobs(RUNS, local=True)`. The Assignment 1 hyperparameter
+launcher exposes this mode as `--local`:
+
+```bash
+uv run python -m experiments.a1_basics.p1_hyperparameters --local
+```
+
 ## 10. Walk Through LR Tuning
 
 The learning-rate tuning example is a complete experiment template:
