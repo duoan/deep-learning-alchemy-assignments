@@ -7,6 +7,7 @@ Read the results with experiments.a3_optimization.sharpness.
 """
 
 from dataclasses import replace
+from typing import cast
 
 from metrics.diagnostics.hessian_sharpness import SharpnessConfig
 from modal_train import launch_training_jobs
@@ -16,14 +17,16 @@ EXPERIMENT_KEY = "a3-edge-of-stability"
 FRACTION = 0.32  # of an epoch: 3,000 updates, 197M tokens at batch size 64
 
 
-def full_batch(num_sequences, updates, every=25, **changes):
+def full_batch(
+    num_sequences: int, updates: int, every: int = 25, **changes: object
+) -> TrainConfig:
     """Full-batch gradient descent on the first `num_sequences` training sequences.
 
     Every update uses all of them, so one epoch is one update. lambda_max is
     measured on the same sequences every `every` updates. Keyword arguments
     override any setting, e.g. learning_rate=0.02 or optimizer_name="adamw".
     """
-    optimizer_name = changes.get("optimizer_name", "sgd")
+    optimizer_name = cast(str, changes.get("optimizer_name", "sgd"))
     settings = TrainConfig(
         num_train_sequences=num_sequences,
         batch_size=num_sequences,
@@ -42,7 +45,7 @@ def full_batch(num_sequences, updates, every=25, **changes):
     return replace(settings, **changes)
 
 
-def measurement_steps(batch_size):
+def measurement_steps(batch_size: int) -> list[int]:
     """Every 16 updates to update 208, then every 100 to 1,500, then every 300, at
     batch size 64; other batch sizes measure at the same token counts."""
     at_64 = [*range(0, 209, 16), *range(300, 1501, 100), *range(1800, 3001, 300)]
@@ -50,7 +53,7 @@ def measurement_steps(batch_size):
     return sorted({round(u * 64 / batch_size) for u in at_64} & set(range(total)))
 
 
-def minibatch(batch_size=64, **changes):
+def minibatch(batch_size: int = 64, **changes: object) -> TrainConfig:
     """The course recipe with a constant learning rate after warmup, cut at 0.32
     epochs, measuring the preconditioned sharpness on 64 held-out sequences.
 
@@ -90,7 +93,7 @@ RUNS = FULL_BATCH_RUNS + MINIBATCH_RUNS
 # override, e.g. minibatch(batch_size=256) or minibatch(learning_rate=1e-3).
 
 
-def main():
+def main() -> None:
     launch_training_jobs(RUNS)
 
 

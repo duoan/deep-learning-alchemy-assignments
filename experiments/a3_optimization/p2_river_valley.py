@@ -45,7 +45,7 @@ RUNS = SCHEDULE_RUNS + REWARM_RUNS + HORIZON_FREE_RUNS
 # (e.g. linear with a smaller num_train_sequences) at each budget.
 
 
-def main():
+def main() -> None:
     launch_training_jobs(RUNS)
 
 

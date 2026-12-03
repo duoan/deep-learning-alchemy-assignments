@@ -11,7 +11,7 @@ RUNS = [
 # TODO: Design individual sweeps, paired sweeps, and scheduler comparisons.
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description="Run the hyperparameter experiments.")
     parser.add_argument(
         "--local", action="store_true", help="Train sequentially on local CUDA."

@@ -5,6 +5,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import SupportsFloat, SupportsIndex, cast
 
 import matplotlib as mpl
 
@@ -15,6 +16,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 import numpy as np
 from matplotlib.cm import ScalarMappable
+from numpy.typing import NDArray
 
 from experiments.lr_tuning.launch_lr_tuning import EXPERIMENT_KEY, LEARNING_RATES
 from metrics.runs import RunMetrics, find_runs
@@ -43,8 +45,8 @@ class LRTuningRun:
     learning_rate: float
     val_loss: float
     train_loss: float | None
-    val_steps: np.ndarray
-    val_losses: np.ndarray
+    val_steps: NDArray[np.intp | np.float64]
+    val_losses: NDArray[np.float64]
     name: str
     state: str
     created_at: str
@@ -76,9 +78,9 @@ def set_style() -> None:
     )
 
 
-def finite_float(value) -> float | None:
+def finite_float(value: object) -> float | None:
     try:
-        parsed = float(value)
+        parsed = float(cast(str | bytes | SupportsFloat | SupportsIndex, value))
     except (TypeError, ValueError):
         return None
     if not math.isfinite(parsed):
@@ -122,7 +124,7 @@ def created_at_sort_key(created_at: str) -> float:
 
 def metric_trajectory(
     run: RunMetrics, metric_name: str
-) -> tuple[np.ndarray, np.ndarray]:
+) -> tuple[NDArray[np.intp | np.float64], NDArray[np.float64]]:
     points = [
         (step, value)
         for step, raw in run.series(metric_name)

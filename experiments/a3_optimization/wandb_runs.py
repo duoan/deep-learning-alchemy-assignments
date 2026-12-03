@@ -6,14 +6,28 @@
         steps, losses = run["history"]["val_loss"]
 """
 
+from collections.abc import Iterable
+from typing import TypedDict
+
 import numpy as np
+from numpy.typing import NDArray
 
 from metrics.runs import find_runs
 
 DEFAULT_KEYS = ("train_loss", "val_loss", "learning_rate")
 
 
-def load_runs(tag, keys=DEFAULT_KEYS, *, finished_only=False):
+class PlotRun(TypedDict):
+    name: str
+    state: str
+    url: str
+    config: dict[str, object]
+    history: dict[str, tuple[NDArray[np.intp | np.float64], NDArray[np.float64]]]
+
+
+def load_runs(
+    tag: str, keys: Iterable[str] = DEFAULT_KEYS, *, finished_only: bool = False
+) -> list[PlotRun]:
     """Latest run per name with this tag; history maps key -> (steps, values)."""
     runs = find_runs(tag=tag)
     latest = {}
@@ -22,7 +36,7 @@ def load_runs(tag, keys=DEFAULT_KEYS, *, finished_only=False):
             continue
         if run.name not in latest or run.created_at > latest[run.name].created_at:
             latest[run.name] = run
-    loaded = []
+    loaded: list[PlotRun] = []
     for name, run in sorted(latest.items()):
         history = {}
         for key in keys:
@@ -30,6 +44,13 @@ def load_runs(tag, keys=DEFAULT_KEYS, *, finished_only=False):
             steps = np.array([step + 1 for step, _ in points])
             values = np.array([value for _, value in points], dtype=float)
             history[key] = (steps, values)
-        loaded.append(dict(name=name, state=run.state, url=run.url, config=dict(run.config),
-                           history=history))
+        loaded.append(
+            dict(
+                name=name,
+                state=run.state,
+                url=run.url,
+                config=dict(run.config),
+                history=history,
+            )
+        )
     return loaded
