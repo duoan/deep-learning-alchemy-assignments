@@ -20,6 +20,7 @@ repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd -- "$repo_root"
 
 state_dir="$repo_root/cache/trackio"
+export TRACKIO_DIR="${TRACKIO_DIR:-$state_dir}"
 pid_file="$state_dir/dashboard.pid"
 log_file="$state_dir/dashboard.log"
 lock_dir="$state_dir/lock"

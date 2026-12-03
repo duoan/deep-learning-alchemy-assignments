@@ -244,7 +244,7 @@ kernel/operator/module tables, and health/straggler alerts) to the dedicated
 `dl-alchemy-profile` Trackio project by default:
 
 ```bash
-uv run trackio show --project dl-alchemy-profile
+TRACKIO_DIR="$PWD/cache/trackio" uv run trackio show --project dl-alchemy-profile
 ```
 
 Switch to Weights & Biases with `--metrics-backend wandb`, or disable publishing

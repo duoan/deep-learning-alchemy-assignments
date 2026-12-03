@@ -96,7 +96,7 @@ uv run python -m experiments.smoke.modal_smoke_train
 
 This launches a d8 run with 600,000 training sequences on an H100. Open the
 printed Modal log link to follow it. The launcher merges the metrics locally
-after training finishes. View them with `uv run trackio show --project dl-alchemy`.
+after training finishes. View them with `bin/trackio.sh start`.
 The normal training run is approximately ten minutes; initial image building,
 GPU allocation, data materialization, and compilation can add startup time.
 

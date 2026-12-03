@@ -1,5 +1,6 @@
 """Write, import, and query experiment metrics in Trackio."""
 
+import os
 from collections.abc import Iterable
 from datetime import datetime, timezone
 from functools import partial
@@ -8,8 +9,13 @@ from typing import Any
 
 from metrics.runs import MetricSample, RunMetrics
 from metrics.tracker import AlertLevel, MetricTracker
+from utils import REPO_ROOT
 
 BATCH_SIZE = 128
+
+# Trackio resolves its storage directory when it is first imported.
+if not os.environ.get("TRACKIO_DIR"):
+    os.environ["TRACKIO_DIR"] = str(REPO_ROOT / "cache" / "trackio")
 
 
 class TrackioTracker(MetricTracker):

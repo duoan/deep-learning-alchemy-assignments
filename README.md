@@ -175,11 +175,14 @@ The default tracker is [Hugging Face Trackio](https://huggingface.co/docs/tracki
 which is free and open source. Open the local dashboard with:
 
 ```bash
-uv run trackio show --project dl-alchemy
+bin/trackio.sh start
 ```
 
-Local training logs to this project directly. Set `TRACKIO_DIR` to choose a
-different storage directory and use the same value when starting the dashboard.
+Local training, Modal metric imports, and the dashboard share the repository's
+`cache/trackio/` directory. The default project's database is
+`cache/trackio/dl-alchemy.db`. Set `TRACKIO_DIR` to use a different directory.
+When running the Trackio CLI directly from the repository root, use
+`TRACKIO_DIR="$PWD/cache/trackio" uv run trackio list projects`.
 Set `TrainConfig(metrics_project="my-project")` to choose another project, or
 `TrainConfig(metrics_backend="none")` to disable tracking.
 

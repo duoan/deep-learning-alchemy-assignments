@@ -122,8 +122,10 @@ uv run python -m gpu.local_default_train
 View the default Trackio project:
 
 ```bash
-uv run trackio show --project dl-alchemy
+bin/trackio.sh start
 ```
+
+Local runs write to `cache/trackio/dl-alchemy.db` in the repository by default.
 
 If you select `TrainConfig(metrics_backend="wandb")`, sign in locally:
 

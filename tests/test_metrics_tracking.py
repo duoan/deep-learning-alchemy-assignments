@@ -1,12 +1,40 @@
 import json
+import os
 import signal
 import sqlite3
+import subprocess
+import sys
 from contextlib import closing, nullcontext
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 from train import TrainConfig, TrainingTimeline, train
+
+
+def test_trackio_storage_defaults_to_the_checkout(tmp_path):
+    repo = Path(__file__).resolve().parents[1]
+    env = {**os.environ, "PYTHONPATH": str(repo)}
+    env.pop("TRACKIO_DIR", None)
+    command = [
+        sys.executable,
+        "-c",
+        (
+            "import metrics.backends.trackio; "
+            "from trackio.sqlite_storage import SQLiteStorage; "
+            "print(SQLiteStorage.get_project_db_path('dl-alchemy'))"
+        ),
+    ]
+
+    def database_path():
+        return subprocess.check_output(
+            command, cwd=tmp_path, env=env, text=True
+        ).strip()
+
+    assert database_path() == str(repo / "cache" / "trackio" / "dl-alchemy.db")
+    env["TRACKIO_DIR"] = str(tmp_path / "custom-trackio")
+    assert database_path() == str(tmp_path / "custom-trackio" / "dl-alchemy.db")
 
 
 def test_module_rms_samples_only_the_training_forward():
