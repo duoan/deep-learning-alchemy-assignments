@@ -300,8 +300,8 @@ def test_backward_error_cleans_up_graph_hooks_and_correlation(capture_env):
             return value.clone()
 
         @staticmethod
-        def backward(ctx, grad):
-            grad.sin()
+        def backward(ctx, *grad_outputs):
+            grad_outputs[0].sin()
             raise RuntimeError("broken backward")
 
     class Model(torch.nn.Module):

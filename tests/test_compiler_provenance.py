@@ -19,18 +19,21 @@ def test_compiler_symbol_join_retains_multiple_origins_without_claiming_op_owner
             }
         )
     )
+    args: dict[str, object] = {"pid": 1, "raw_name": "triton_fused_0"}
     events = [
         {
             "cat": "kernel",
             "name": "readable",
-            "args": {"pid": 1, "raw_name": "triton_fused_0"},
+            "args": args,
         },
         {"cat": "kernel", "name": "triton_fused_0", "args": {"pid": 2}},
         {"cat": "kernel", "name": "cutlass_gemm", "args": {"pid": 1}},
     ]
     report = enrich_compiler(tmp_path, events)
     assert report["symbol_matched_kernel_count"] == 1
-    assert len(events[0]["args"]["compiler_provenance"]["candidates"]) == 2
+    provenance = events[0]["args"]["compiler_provenance"]
+    assert isinstance(provenance, dict)
+    assert len(provenance["candidates"]) == 2
     assert "operator" not in events[0]["args"]
     assert "compiler_provenance" not in events[1]["args"]
     assert "compiler_provenance" not in events[2]["args"]
@@ -58,10 +61,13 @@ def test_generated_source_links_fused_fx_origins_without_executing_code(tmp_path
     (artifacts / "output_code.py").write_text(
         "raise RuntimeError('must not execute')\n# Topologically Sorted Source Nodes: [linear], Original ATen: [aten.mm]\nk = async_compile.triton('triton_fused_0', 'kernel code')\n"
     )
-    events = [{"cat": "kernel", "name": "triton_fused_0", "args": {"pid": 1}}]
+    args: dict[str, object] = {"pid": 1}
+    events = [{"cat": "kernel", "name": "triton_fused_0", "args": args}]
     report = enrich_compiler(tmp_path, events)
     assert report["symbol_matched_kernel_count"] == 1
-    candidate = events[0]["args"]["compiler_provenance"]["candidates"][0]
+    provenance = events[0]["args"]["compiler_provenance"]
+    assert isinstance(provenance, dict)
+    candidate = provenance["candidates"][0]
     assert candidate["stack_traces"] == ["model.py:20"]
     assert candidate["fx_nodes"][0]["modules"]["x"][0] == "layer.q_proj"
 

@@ -212,7 +212,7 @@ def install_codegen_provenance(directory: Path) -> None:
             return handle
 
         _observer = observer
-        debug.set_kernel_post_grad_provenance_tracing = observer
+        setattr(debug, "set_kernel_post_grad_provenance_tracing", observer)
     if not _registered:
         atexit.register(_close)
         _registered = True

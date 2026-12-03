@@ -23,7 +23,20 @@ import subprocess
 import threading
 import time
 from pathlib import Path
-from typing import Sequence
+from typing import Sequence, TypedDict
+
+
+class _SamplerStatus(TypedDict):
+    pid: int
+    rate_hz: float
+    state: str
+    attempts: int
+    sample_count: int
+    successful_dumps: int
+    error_count: int
+    errors: list[str]
+    clock: str
+    sampler: str
 
 
 def discover_py_spy() -> list[str]:
@@ -77,7 +90,7 @@ class CpuSampler:
         )
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
-        self._status = {
+        self._status: _SamplerStatus = {
             "pid": pid,
             "rate_hz": rate,
             "state": "created",
