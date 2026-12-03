@@ -93,9 +93,13 @@ def export_capture(capture_dir: Path) -> dict[str, Any]:
     events: list[dict[str, Any]] = []
     statuses: list[dict[str, Any]] = []
     paths = sorted(
-        set(capture_dir.glob("events-*.jsonl")) | set(capture_dir.glob("status-*.json"))
+        set(capture_dir.glob("events-*.jsonl"))
+        | set(capture_dir.glob("status-*.json"))
+        | set(capture_dir.glob("aggregate-*.json"))
     )
     pids: set[int] = set()
+    aggregates: list[dict[str, Any]] = []
+    aggregate_by_pid: dict[int, dict[str, Any]] = {}
     for path in paths:
         try:
             pids.add(int(path.stem.split("-", 1)[1]))
@@ -106,9 +110,22 @@ def export_capture(capture_dir: Path) -> dict[str, Any]:
     for pid in sorted(pids):
         event_path = capture_dir / f"events-{pid}.jsonl"
         status_path = capture_dir / f"status-{pid}.json"
+        aggregate_path = capture_dir / f"aggregate-{pid}.json"
+        agg: dict[str, Any] | None = None
+        if aggregate_path.exists():
+            try:
+                loaded_agg = json.loads(aggregate_path.read_text(encoding="utf-8"))
+                if not isinstance(loaded_agg, dict):
+                    raise ValueError("aggregate must be an object")
+                agg = loaded_agg
+                aggregates.append(agg)
+                aggregate_by_pid[pid] = agg
+            except (ValueError, OSError, UnicodeError) as exc:
+                issues.append(f"PID {pid}: invalid aggregate: {exc}")
         record_count = 0
         if not event_path.exists():
-            issues.append(f"PID {pid}: missing events file")
+            if agg is None:
+                issues.append(f"PID {pid}: missing events file")
         else:
             try:
                 with event_path.open(encoding="utf-8") as handle:
@@ -145,7 +162,14 @@ def export_capture(capture_dir: Path) -> dict[str, Any]:
             issues.append(f"PID {pid}: missing or invalid cupti_version")
         if status.get("error") != "":
             issues.append(f"PID {pid}: native error={status.get('error')!r}")
-        if (
+        if agg is not None:
+            if not _integer(status.get("records_written")) or status[
+                "records_written"
+            ] != agg.get("records_seen"):
+                issues.append(
+                    f"PID {pid}: records_written does not match aggregate records_seen"
+                )
+        elif (
             not _integer(status.get("records_written"))
             or status["records_written"] != record_count
         ):
@@ -302,20 +326,64 @@ def export_capture(capture_dir: Path) -> dict[str, Any]:
                 "gpu_scope": "same PID, all captured devices",
             }
         )
+    flight_mode = bool(aggregates)
+    triggers: list[dict[str, Any]] = []
+    for tpath in sorted(capture_dir.glob("triggers-*.jsonl")):
+        try:
+            for line in tpath.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    triggers.append(json.loads(line))
+        except (ValueError, OSError, UnicodeError) as exc:
+            issues.append(f"invalid triggers file {tpath.name}: {exc}")
+
+    online_steps: list[dict[str, Any]] = []
+    for spath in sorted(capture_dir.glob("steps-*.jsonl")):
+        try:
+            for line in spath.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    online_steps.append(json.loads(line))
+        except (ValueError, OSError, UnicodeError) as exc:
+            issues.append(f"invalid steps file {spath.name}: {exc}")
+
+    agg_gpu_present = any(
+        (d.get("busy_ms") or 0) > 0
+        for a in aggregates
+        for d in (a.get("gpu_devices") or [])
+        if isinstance(d, dict)
+    ) or any(int((a.get("counts") or {}).get("kernel") or 0) > 0 for a in aggregates)
+    gpu_present = bool(gpu) or agg_gpu_present
+
+    if flight_mode:
+        merged_devices: list[dict[str, Any]] = []
+        merged_kernels: list[dict[str, Any]] = []
+        for agg in aggregates:
+            merged_devices.extend(agg.get("gpu_devices") or [])
+            merged_kernels.extend(agg.get("kernel_stats") or [])
+        devices = merged_devices
+        kernel_stats = sorted(
+            merged_kernels,
+            key=lambda k: float(k.get("total_ms") or 0.0),
+            reverse=True,
+        )[:200]
+        event_count = sum(int(a.get("records_seen") or 0) for a in aggregates)
+    else:
+        event_count = len(events)
+
     summary: dict[str, Any] = {
-        "valid_complete": not issues and bool(gpu),
+        "mode": "flight" if flight_mode else "full",
+        "valid_complete": not issues and gpu_present,
         "native_complete": native_complete,
         "workload_returncode": workload_returncode,
         "capture_manifest_present": manifest_path.exists(),
-        "gpu_activity_present": bool(gpu),
+        "gpu_activity_present": gpu_present,
         "capture_state": "incomplete"
         if issues
         else "complete"
-        if gpu
+        if gpu_present
         else "no_gpu_activity",
         "health_issues": issues,
         "native_status": statuses,
-        "event_count": len(events),
+        "event_count": event_count,
         "timestamp_origin_ns": origin,
         "gpu_devices": devices,
         "kernel_stats": kernel_stats,
@@ -329,6 +397,36 @@ def export_capture(capture_dir: Path) -> dict[str, Any]:
             "Kernel KDE and temporal drift are bounded local estimates, not the ARGUS cross-rank production detector.",
         ],
     }
+    if flight_mode:
+        summary["dumps_written"] = sum(
+            int(a.get("dumps_written") or 0) for a in aggregates
+        )
+        summary["triggers"] = triggers
+        summary["sync_wait_ms"] = sum(
+            float(a.get("sync_wait_ms") or 0.0) for a in aggregates
+        )
+        if online_steps:
+            import statistics
+
+            durations = [
+                float(s["duration_ms"])
+                for s in online_steps
+                if isinstance(s.get("duration_ms"), (int, float))
+            ]
+            stragglers = [s for s in online_steps if s.get("is_straggler")]
+            med = float(statistics.median(durations)) if durations else 0.0
+            mad = (
+                float(statistics.median([abs(x - med) for x in durations]))
+                if durations
+                else 0.0
+            )
+            summary["online_steps"] = {
+                "count": len(online_steps),
+                "median_ms": med,
+                "mad_ms": mad,
+                "straggler_count": len(stragglers),
+                "straggler_steps": stragglers[:50],
+            }
     from profile.aligned import align_capture
 
     aligned_events, layer_summary = align_capture(capture_dir, origin)
@@ -372,7 +470,7 @@ def export_capture(capture_dir: Path) -> dict[str, Any]:
     layer_summary["cpu_stacks_present"] = any(
         e.get("cat") == "cpu_stack" for e in aligned_events
     )
-    if layer_summary["requested"]:
+    if layer_summary["requested"] and not flight_mode:
         for field in ("semantic_intervals_present", "cpu_stacks_present"):
             if not layer_summary[field]:
                 layer_summary["health_issues"].append(
@@ -381,8 +479,15 @@ def export_capture(capture_dir: Path) -> dict[str, Any]:
     layer_summary["complete"] = bool(
         layer_summary["requested"]
         and not layer_summary["health_issues"]
-        and bool(layer_summary["cpu_sampling"])
-        and all(s.get("state") == "complete" for s in layer_summary["cpu_sampling"])
+        and (
+            flight_mode
+            or (
+                bool(layer_summary["cpu_sampling"])
+                and all(
+                    s.get("state") == "complete" for s in layer_summary["cpu_sampling"]
+                )
+            )
+        )
     )
     from profile.attribution import enrich_capture
     from profile.compiler import enrich_compiler

@@ -113,12 +113,36 @@ def test_local_launcher_skips_auto_cupti_when_exceeding_max_steps(monkeypatch, c
     train_fn = Mock()
     monkeypatch.setattr("train.train", train_fn)
 
-    cfg = TrainConfig(run_name="long-run", num_train_sequences=600_000)
+    cfg = TrainConfig(
+        run_name="long-run", num_train_sequences=600_000, cupti_mode="full"
+    )
     modal_train.launch_training_jobs([cfg], local=True)
 
     capture_fn.assert_not_called()
     train_fn.assert_called_once()
-    assert "Skipping auto CUPTI capture" in capsys.readouterr().err
+    assert "Skipping auto full CUPTI capture" in capsys.readouterr().err
+
+
+def test_local_launcher_default_flight_mode_runs_for_long_run(tmp_path, monkeypatch):
+    import modal_train
+
+    monkeypatch.setattr("torch.cuda.is_available", lambda: True)
+    monkeypatch.setattr("torch.cuda.device_count", lambda: 1)
+    capture_fn = Mock(return_value=0)
+    monkeypatch.setattr("profile.cupti.capture", capture_fn)
+    train_fn = Mock()
+    monkeypatch.setattr("train.train", train_fn)
+
+    cfg = TrainConfig(
+        run_name="long-flight",
+        num_train_sequences=600_000,
+        cupti_output_dir=tmp_path / "flight",
+    )
+    modal_train.launch_training_jobs([cfg], local=True)
+
+    train_fn.assert_not_called()
+    capture_fn.assert_called_once()
+    assert capture_fn.call_args.kwargs["mode"] == "flight"
 
 
 def test_local_launcher_cupti_profile_false_disables_capture(monkeypatch):
@@ -154,13 +178,14 @@ def test_local_launcher_cupti_profile_true_forces_long_run(
         run_name="forced-cupti",
         num_train_sequences=600_000,
         cupti_profile=True,
+        cupti_mode="full",
         cupti_output_dir=tmp_path / "forced",
     )
     modal_train.launch_training_jobs([cfg], local=True)
 
     train_fn.assert_not_called()
     capture_fn.assert_called_once()
-    assert "Warning: forcing continuous CUPTI capture" in capsys.readouterr().err
+    assert "Warning: forcing continuous full CUPTI capture" in capsys.readouterr().err
 
 
 def test_checked_train_config_rejects_cupti_and_torch_profiler():

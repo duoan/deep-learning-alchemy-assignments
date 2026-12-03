@@ -231,9 +231,13 @@ def _should_run_local_cupti(config: "TrainConfig") -> bool:
         return False
     steps = _estimated_optimizer_steps(config)
     if config.cupti_profile is True:
-        if config.cupti_max_steps is not None and steps > config.cupti_max_steps:
+        if (
+            config.cupti_mode == "full"
+            and config.cupti_max_steps is not None
+            and steps > config.cupti_max_steps
+        ):
             print(
-                f"Warning: forcing continuous CUPTI capture for ~{steps} steps "
+                f"Warning: forcing continuous full CUPTI capture for ~{steps} steps "
                 f"(exceeds cupti_max_steps={config.cupti_max_steps}); raw trace files "
                 "may grow large.",
                 file=sys.stderr,
@@ -241,12 +245,16 @@ def _should_run_local_cupti(config: "TrainConfig") -> bool:
         return True
     if torch.cuda.device_count() < 1:
         return False
-    if config.cupti_max_steps is not None and steps > config.cupti_max_steps:
+    if (
+        config.cupti_mode == "full"
+        and config.cupti_max_steps is not None
+        and steps > config.cupti_max_steps
+    ):
         print(
-            f"Skipping auto CUPTI capture for ~{steps} steps "
+            f"Skipping auto full CUPTI capture for ~{steps} steps "
             f"(exceeds cupti_max_steps={config.cupti_max_steps}). Set "
-            f"stop_at_step<={config.cupti_max_steps} or cupti_profile=True "
-            "(with cupti_max_steps=None) to force.",
+            "cupti_mode='flight', stop_at_step<=cupti_max_steps, or "
+            "cupti_profile=True to force.",
             file=sys.stderr,
         )
         return False
@@ -298,6 +306,116 @@ def _run_local_training_with_cupti(
             operators=checked.cupti_operators,
             provenance=checked.cupti_provenance,
             metrics=metrics_options,
+            mode=checked.cupti_mode,
+        )
+    if returncode in (130, 143, -2, -15):
+        raise KeyboardInterrupt
+    summary_path = output_dir / "summary.json"
+    if returncode in (3, 4) and summary_path.is_file():
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        if summary.get("workload_returncode") == 0:
+            print(
+                f"Warning: training completed, but CUPTI capture reported status "
+                f"{returncode} (inspect {summary_path}).",
+                file=sys.stderr,
+            )
+            return
+    if returncode != 0:
+        raise RuntimeError(
+            f"Local CUPTI training job failed with exit code {returncode} "
+            f"(capture: {output_dir})."
+        )
+
+
+def _estimated_optimizer_steps(config: "TrainConfig") -> int:
+    if config.stop_at_step is not None:
+        return config.stop_at_step
+    return max(1, config.num_train_sequences // max(1, config.batch_size))
+
+
+def _should_run_local_cupti(config: "TrainConfig") -> bool:
+    import torch
+
+    if config.cupti_profile is False or config.profile:
+        return False
+    steps = _estimated_optimizer_steps(config)
+    if config.cupti_profile is True:
+        if (
+            config.cupti_mode == "full"
+            and config.cupti_max_steps is not None
+            and steps > config.cupti_max_steps
+        ):
+            print(
+                f"Warning: forcing continuous full CUPTI capture for ~{steps} steps "
+                f"(exceeds cupti_max_steps={config.cupti_max_steps}); raw trace files "
+                "may grow large.",
+                file=sys.stderr,
+            )
+        return True
+    if torch.cuda.device_count() < 1:
+        return False
+    if (
+        config.cupti_mode == "full"
+        and config.cupti_max_steps is not None
+        and steps > config.cupti_max_steps
+    ):
+        print(
+            f"Skipping auto full CUPTI capture for ~{steps} steps "
+            f"(exceeds cupti_max_steps={config.cupti_max_steps}). Set "
+            "cupti_mode='flight', stop_at_step<=cupti_max_steps, or "
+            "cupti_profile=True to force.",
+            file=sys.stderr,
+        )
+        return False
+    return True
+
+
+def _run_local_training_with_cupti(
+    config: "TrainConfig",
+    *,
+    job_index: int,
+    total_jobs: int,
+) -> None:
+    from metrics.tracker import PROFILE_TRACKIO_PROJECT
+    from profile.cupti import capture
+    from profile.tracking import ProfileMetricsOptions
+    from train import checked_train_config, training_run_name
+    from utils import REPO_ROOT
+
+    checked = checked_train_config(config)
+    run_name = training_run_name(checked)
+    if checked.cupti_output_dir is not None:
+        base_dir = Path(checked.cupti_output_dir)
+        output_dir = (
+            base_dir / f"{job_index:02d}-{run_name}" if total_jobs > 1 else base_dir
+        )
+    else:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        output_dir = (
+            REPO_ROOT / "results" / "profiling" / "cupti" / f"{run_name}-{stamp}"
+        )
+
+    metrics_options = ProfileMetricsOptions(
+        backend=checked.resolved_metrics_backend,
+        project=PROFILE_TRACKIO_PROJECT,
+        name=run_name,
+        group="cupti",
+        tags=checked.metrics_tags or checked.wandb_tags,
+        wandb_entity=checked.wandb_entity,
+    )
+    child_config = replace(checked, profile=False)
+    with tempfile.TemporaryDirectory(prefix="cupti-train-") as tmpdir:
+        config_path = Path(tmpdir) / "config.pkl"
+        config_path.write_bytes(pickle.dumps(child_config))
+        returncode = capture(
+            [sys.executable, "-m", "profile.cupti_train", str(config_path)],
+            output_dir,
+            layers=checked.cupti_layers,
+            cpu_rate=checked.cupti_cpu_rate,
+            operators=checked.cupti_operators,
+            provenance=checked.cupti_provenance,
+            metrics=metrics_options,
+            mode=checked.cupti_mode,
         )
     if returncode in (130, 143, -2, -15):
         raise KeyboardInterrupt

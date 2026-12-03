@@ -256,9 +256,11 @@ uv run python -m profile.cupti publish results/profiling/compiled-d8-final
 ```
 
 For `launch_training_jobs(..., local=True)` (e.g. `experiments/a1_basics/p1_hyperparameters.py --local`),
-`TrainConfig.cupti_profile` defaults to `None`: local CUDA runs within `cupti_max_steps` (default `500`)
-automatically run through `profile.cupti.capture` and publish to Trackio/W&B; longer runs skip auto-capture
-with a warning unless `cupti_profile=True` is set explicitly. Remote Modal runs keep CUPTI disabled.
+`TrainConfig.cupti_profile` defaults to `None` and `TrainConfig.cupti_mode` defaults to `"flight"`
+(online aggregation + bounded ring-buffer flight recorder with anomaly-triggered trace dumps and live
+Trackio streaming), so local CUDA runs of any length are profiled safely without unbounded raw trace
+growth. Set `cupti_mode="full"` for exhaustive capture (bounded by `cupti_max_steps=500` unless
+forced with `cupti_profile=True`), or `cupti_profile=False` to disable. Remote Modal runs keep CUPTI disabled.
 
 The package name `profile` is also used by Python's standard library. The small
 `__init__.py` compatibility entry re-exports the installed standard profiler API,

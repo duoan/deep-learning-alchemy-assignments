@@ -19,7 +19,7 @@ import sysconfig
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 if TYPE_CHECKING:
     from profile.tracking import ProfileMetricsOptions
@@ -119,6 +119,11 @@ def capture(
     operators: bool = False,
     provenance: bool = False,
     metrics: ProfileMetricsOptions | None = None,
+    mode: Literal["full", "flight"] = "full",
+    ring_events: int = 100_000,
+    max_dumps: int = 5,
+    baseline_step: int = 10,
+    live_flush_s: float = 10.0,
 ) -> int:
     """Run one process with environment-only injection and validate its capture."""
     if operators and provenance:
@@ -136,6 +141,12 @@ def capture(
         raise ValueError("buffer-mb must be 1..64, with buffers * buffer-mb <= 512.")
     if not 20 <= flush_ms <= 60000:
         raise ValueError("flush-ms must be between 20 and 60000.")
+    if mode not in ("full", "flight"):
+        raise ValueError(f"mode must be 'full' or 'flight', got {mode!r}.")
+    if not 1000 <= ring_events <= 2_000_000:
+        raise ValueError("ring-events must be between 1000 and 2000000.")
+    if not 0 <= max_dumps <= 100:
+        raise ValueError("max-dumps must be between 0 and 100.")
     output = output.resolve()
     if output.exists():
         raise FileExistsError(f"Capture output already exists: {output}")
@@ -153,7 +164,12 @@ def capture(
         "DL_ALCHEMY_PROFILE_LAYERS": "1" if layers else "0",
         "DL_ALCHEMY_PROFILE_OPERATORS": "1" if operators else "0",
         "DL_ALCHEMY_PROFILE_PROVENANCE": "1" if provenance else "0",
+        "DL_ALCHEMY_CUPTI_MODE": mode,
     }
+    if mode == "flight":
+        env["DL_ALCHEMY_CUPTI_RING_EVENTS"] = str(ring_events)
+        env["DL_ALCHEMY_CUPTI_MAX_DUMPS"] = str(max_dumps)
+        env["DL_ALCHEMY_CUPTI_BASELINE_STEP"] = str(baseline_step)
     # The shim execs in place; children inherit the target PID and skip injection.
     shim = (
         "import os,sys,ctypes; "
@@ -174,6 +190,7 @@ def capture(
         "buffer_mb": buffer_mb,
         "buffers": buffers,
         "flush_ms": flush_ms,
+        "mode": mode,
         "layers": layers,
         "operators": operators,
         "provenance": provenance,
@@ -188,6 +205,7 @@ def capture(
     started = time.perf_counter()
     process: subprocess.Popen[bytes] | None = None
     sampler = None
+    live_publisher = None
     cancelled: int | None = None
     cancel_started = 0.0
 
@@ -210,12 +228,34 @@ def capture(
             env=env,
             start_new_session=True,
         )
-        if layers:
+        if layers and mode != "flight":
             from profile.cpu import CpuSampler
 
             sampler = CpuSampler(process.pid, output, rate=cpu_rate).start()
         manifest["target_pid"] = process.pid
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+        if mode == "flight" and metrics is not None and metrics.backend != "none":
+            try:
+                from profile.tracking import LiveProfilePublisher
+
+                live_publisher = LiveProfilePublisher(
+                    output,
+                    metrics,
+                    run_name=metrics.name or output.name,
+                    config={
+                        "source": "cupti",
+                        "mode": "flight",
+                        "capture_dir": str(output),
+                        "command": command,
+                        "metrics_tags": list(metrics.tags),
+                    },
+                )
+            except Exception as exc:
+                print(
+                    f"Warning: failed to start live metrics publisher ({metrics.backend}): {exc}",
+                    file=sys.stderr,
+                )
+        next_live_flush = time.monotonic() + live_flush_s
         if cancelled is not None:
             forward(cancelled, None)
         while True:
@@ -223,6 +263,15 @@ def capture(
                 returncode = process.wait(timeout=0.2)
                 break
             except subprocess.TimeoutExpired:
+                if live_publisher is not None and time.monotonic() >= next_live_flush:
+                    try:
+                        live_publisher.poll()
+                    except Exception as exc:
+                        print(
+                            f"Warning: live metrics poll failed: {exc}",
+                            file=sys.stderr,
+                        )
+                    next_live_flush = time.monotonic() + live_flush_s
                 if cancelled is not None and time.monotonic() - cancel_started >= 5:
                     try:
                         os.killpg(process.pid, signal.SIGKILL)
@@ -252,6 +301,14 @@ def capture(
                 pass
         if sampler is not None:
             sampler.stop()
+        if live_publisher is not None:
+            try:
+                live_publisher.close()
+            except Exception as exc:
+                print(
+                    f"Warning: live metrics close failed: {exc}",
+                    file=sys.stderr,
+                )
         for sig, handler in previous.items():
             signal.signal(sig, handler)
     manifest["returncode"] = returncode
@@ -338,6 +395,17 @@ def main() -> None:
         action="store_true",
         help="Compiled FX/Inductor source provenance; diagnostic recompilation, implies --layers",
     )
+    run.add_argument(
+        "--flight",
+        action="store_const",
+        const="flight",
+        dest="mode",
+        default="full",
+        help="Use bounded online aggregation + anomaly-triggered flight recorder",
+    )
+    run.add_argument("--ring-events", type=int, default=100_000)
+    run.add_argument("--max-dumps", type=int, default=5)
+    run.add_argument("--baseline-step", type=int, default=10)
     add_metrics_cli_args(run, default_backend="trackio")
     run.add_argument("command", nargs=argparse.REMAINDER)
     export = actions.add_parser("export", help="Re-export an existing raw capture")
@@ -378,6 +446,10 @@ def main() -> None:
                     operators=args.operators,
                     provenance=args.provenance,
                     metrics=options_from_args(args),
+                    mode=args.mode,
+                    ring_events=args.ring_events,
+                    max_dumps=args.max_dumps,
+                    baseline_step=args.baseline_step,
                 )
             )
         elif args.action == "publish":

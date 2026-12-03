@@ -174,6 +174,37 @@ def _collect_step_series(
     return series
 
 
+def _step_metrics_from_online_record(item: dict[str, Any]) -> dict[str, float | int]:
+    metrics: dict[str, float | int] = {
+        "step/duration_ms": float(item.get("duration_ms") or 0.0),
+        "step/is_straggler": 1 if item.get("is_straggler") else 0,
+    }
+    phases = item.get("phases")
+    if isinstance(phases, dict):
+        for phase_name, dur in phases.items():
+            if isinstance(dur, (int, float)):
+                metrics[f"step/phase/{phase_name}_ms"] = float(dur)
+    return metrics
+
+
+def _collect_online_step_series(
+    capture_dir: Path,
+) -> list[tuple[int, dict[str, float | int]]]:
+    by_step: dict[int, dict[str, float | int]] = {}
+    for path in sorted(capture_dir.glob("steps-*.jsonl")):
+        try:
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                item = json.loads(line)
+                step_num = item.get("step")
+                if isinstance(step_num, int):
+                    by_step[step_num] = _step_metrics_from_online_record(item)
+        except (OSError, ValueError):
+            continue
+    return [(step_num, by_step[step_num]) for step_num in sorted(by_step)]
+
+
 def _cupti_config(
     resolved_dir: Path,
     summary: dict[str, Any],
@@ -182,6 +213,7 @@ def _cupti_config(
 ) -> dict[str, Any]:
     config: dict[str, Any] = {
         "source": "cupti",
+        "mode": summary.get("mode", "full"),
         "capture_dir": str(resolved_dir),
         "summary_json": str(resolved_dir / "summary.json"),
         "valid_complete": bool(summary.get("valid_complete", False)),
@@ -234,22 +266,39 @@ def _cupti_summary_scalars(
     if gpu_devices:
         busy_ms = sum(float(d.get("busy_ms") or 0.0) for d in gpu_devices)
         span_ms = max(float(d.get("activity_span_ms") or 0.0) for d in gpu_devices)
-        gaps = sorted(
-            float(g["duration_ms"])
-            for d in gpu_devices
-            for g in (d.get("gaps") or [])
-            if isinstance(g, dict) and isinstance(g.get("duration_ms"), (int, float))
-        )
         scalars["profile/gpu_busy_ms"] = busy_ms
         scalars["profile/gpu_span_ms"] = span_ms
         if span_ms > 0:
             scalars["profile/gpu_busy_pct"] = 100.0 * busy_ms / span_ms
-        scalars["profile/gpu_gap_count"] = len(gaps)
-        scalars["profile/gpu_gap_total_ms"] = sum(gaps)
-        if gaps:
-            scalars["profile/gpu_gap_p50_ms"] = _percentile(gaps, 50.0)
-            scalars["profile/gpu_gap_p99_ms"] = _percentile(gaps, 99.0)
-            scalars["profile/gpu_gap_max_ms"] = gaps[-1]
+        if any("gaps" in d for d in gpu_devices if isinstance(d, dict)):
+            gaps = sorted(
+                float(g["duration_ms"])
+                for d in gpu_devices
+                for g in (d.get("gaps") or [])
+                if isinstance(g, dict)
+                and isinstance(g.get("duration_ms"), (int, float))
+            )
+            scalars["profile/gpu_gap_count"] = len(gaps)
+            scalars["profile/gpu_gap_total_ms"] = sum(gaps)
+            if gaps:
+                scalars["profile/gpu_gap_p50_ms"] = _percentile(gaps, 50.0)
+                scalars["profile/gpu_gap_p99_ms"] = _percentile(gaps, 99.0)
+                scalars["profile/gpu_gap_max_ms"] = gaps[-1]
+        else:
+            gap_count = sum(int(d.get("gap_count") or 0) for d in gpu_devices)
+            gap_total = sum(float(d.get("gap_total_ms") or 0.0) for d in gpu_devices)
+            scalars["profile/gpu_gap_count"] = gap_count
+            scalars["profile/gpu_gap_total_ms"] = gap_total
+            if gap_count > 0:
+                scalars["profile/gpu_gap_p50_ms"] = max(
+                    float(d.get("gap_p50_ms") or 0.0) for d in gpu_devices
+                )
+                scalars["profile/gpu_gap_p99_ms"] = max(
+                    float(d.get("gap_p99_ms") or 0.0) for d in gpu_devices
+                )
+                scalars["profile/gpu_gap_max_ms"] = max(
+                    float(d.get("gap_max_ms") or 0.0) for d in gpu_devices
+                )
 
     native_status = summary.get("native_status") or []
     kernel_count = 0
@@ -293,6 +342,11 @@ def _cupti_summary_scalars(
             float(s.get("without_gpu_overlap_ms") or s.get("wait_ms") or 0.0)
             for s in sync_source
         )
+    elif isinstance(summary.get("sync_wait_ms"), (int, float)):
+        scalars["profile/sync_wait_ms"] = float(summary["sync_wait_ms"])
+
+    if isinstance(summary.get("dumps_written"), int):
+        scalars["profile/dumps_written"] = summary["dumps_written"]
 
     if step_diag:
         if isinstance(step_diag.get("median_ms"), (int, float)):
@@ -301,6 +355,14 @@ def _cupti_summary_scalars(
             scalars["profile/step_mad_ms"] = float(step_diag["mad_ms"])
         outliers = step_diag.get("outliers") or []
         scalars["profile/step_outlier_count"] = len(outliers)
+    elif isinstance(summary.get("online_steps"), dict):
+        online_steps = summary["online_steps"]
+        if isinstance(online_steps.get("median_ms"), (int, float)):
+            scalars["profile/step_median_ms"] = float(online_steps["median_ms"])
+        if isinstance(online_steps.get("mad_ms"), (int, float)):
+            scalars["profile/step_mad_ms"] = float(online_steps["mad_ms"])
+        if isinstance(online_steps.get("straggler_count"), int):
+            scalars["profile/step_outlier_count"] = online_steps["straggler_count"]
 
     attribution = summary.get("attribution")
     if isinstance(attribution, dict):
@@ -520,6 +582,8 @@ def publish_cupti_capture(
         if isinstance(o, dict) and isinstance(o.get("step"), int)
     }
     step_series = _collect_step_series(layers, outlier_steps)
+    if not step_series:
+        step_series = _collect_online_step_series(resolved)
     final_step = step_series[-1][0] if step_series else 0
 
     run_name = options.name or resolved.name
@@ -697,3 +761,141 @@ def publish_profile_dir(
         f"Unrecognized profile summary format in {summary_path}; "
         "expected CUPTI capture or benchmark summary.json."
     )
+
+
+class LiveProfilePublisher:
+    """Incrementally stream flight-mode steps, aggregates, and alerts to Trackio/W&B."""
+
+    def __init__(
+        self,
+        output_dir: Path,
+        options: ProfileMetricsOptions,
+        *,
+        run_name: str,
+        config: dict[str, Any],
+    ):
+        self.output_dir = output_dir.resolve()
+        self.options = options
+        self.tracker = open_metric_tracker(
+            backend=options.backend,
+            project=options.project,
+            name=run_name,
+            metadata=config,
+            tags=options.tags,
+            group=options.group if options.group is not None else "cupti",
+            wandb_entity=options.wandb_entity,
+            run_id=_deterministic_run_id(options.backend, self.output_dir),
+        )
+        self._offsets: dict[Path, int] = {}
+        self._last_records_seen = -1
+        self._last_step = 0
+        self._agg_seq = 0
+
+    def _read_new_jsonl(self, path: Path) -> list[dict[str, Any]]:
+        offset = self._offsets.get(path, 0)
+        try:
+            with path.open("rb") as handle:
+                handle.seek(offset)
+                chunk = handle.read()
+        except OSError:
+            return []
+        if not chunk:
+            return []
+        last_nl = chunk.rfind(b"\n")
+        if last_nl < 0:
+            return []
+        complete_bytes = chunk[: last_nl + 1]
+        self._offsets[path] = offset + len(complete_bytes)
+        records: list[dict[str, Any]] = []
+        for line in complete_bytes.decode("utf-8", errors="replace").splitlines():
+            if not line.strip():
+                continue
+            try:
+                parsed = json.loads(line)
+                if isinstance(parsed, dict):
+                    records.append(parsed)
+            except ValueError:
+                continue
+        return records
+
+    def poll(self) -> None:
+        if self.options.backend == "none":
+            return
+        dirty = False
+        for spath in sorted(self.output_dir.glob("steps-*.jsonl")):
+            for item in self._read_new_jsonl(spath):
+                step_num = item.get("step")
+                if not isinstance(step_num, int):
+                    continue
+                self.tracker.log(
+                    _step_metrics_from_online_record(item),
+                    step=step_num,
+                    event="profile_step",
+                )
+                self._last_step = max(self._last_step, step_num)
+                dirty = True
+
+        for tpath in sorted(self.output_dir.glob("triggers-*.jsonl")):
+            for trig in self._read_new_jsonl(tpath):
+                if trig.get("reason") != "straggler":
+                    continue
+                step_val = trig.get("step")
+                dump_idx = trig.get("dump_index")
+                self.tracker.alert(
+                    title="Steady-state step straggler (live)",
+                    text=f"Triggered dump #{dump_idx} at step {step_val} ({trig.get('events', 0)} events)",
+                    level="warn",
+                    step=step_val if isinstance(step_val, int) else self._last_step,
+                    alert_id=f"live_straggler_{dump_idx}",
+                )
+                dirty = True
+
+        for apath in sorted(self.output_dir.glob("aggregate-*.json")):
+            try:
+                agg = _read_json(apath)
+            except (OSError, ValueError):
+                continue
+            seen = int(agg.get("records_seen") or 0)
+            if seen <= self._last_records_seen:
+                continue
+            self._last_records_seen = seen
+            self._agg_seq += 1
+            gpu_devices = agg.get("gpu_devices") or []
+            busy_ms = sum(float(d.get("busy_ms") or 0.0) for d in gpu_devices)
+            span_ms = max(
+                (float(d.get("activity_span_ms") or 0.0) for d in gpu_devices),
+                default=0.0,
+            )
+            online_metrics: dict[str, float | int] = {
+                "online/gpu_busy_ms": busy_ms,
+                "online/sync_wait_ms": float(agg.get("sync_wait_ms") or 0.0),
+                "online/kernel_count": int(
+                    (agg.get("counts") or {}).get("kernel") or 0
+                ),
+                "online/dumps_written": int(agg.get("dumps_written") or 0),
+            }
+            if span_ms > 0:
+                online_metrics["online/gpu_busy_pct"] = 100.0 * busy_ms / span_ms
+            if gpu_devices:
+                online_metrics["online/gpu_gap_p99_ms"] = max(
+                    float(d.get("gap_p99_ms") or 0.0) for d in gpu_devices
+                )
+            self.tracker.log(
+                online_metrics,
+                step=self._last_step,
+                event=f"online_agg_{self._agg_seq}",
+            )
+            dirty = True
+
+        if dirty:
+            flush = getattr(self.tracker, "flush", None)
+            if callable(flush):
+                flush()
+
+    def close(self) -> None:
+        try:
+            self.poll()
+        finally:
+            flush = getattr(self.tracker, "flush", None)
+            if callable(flush):
+                flush()

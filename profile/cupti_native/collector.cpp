@@ -2,9 +2,11 @@
 // Buffer callbacks only transfer ownership of preallocated storage. In particular,
 // neither callback calls CUPTI, allocates, parses records, or performs disk I/O.
 #include <cupti.h>
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -13,6 +15,7 @@
 #include <string>
 #include <stdexcept>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 #include <unistd.h>
 #include <time.h>
@@ -20,12 +23,35 @@
 namespace {
 thread_local std::vector<uint64_t> external_stack;
 struct Buffer { uint8_t* data = nullptr; size_t valid = 0; };
+struct RingEvent {
+  uint8_t kind_idx = 0;
+  uint16_t copy_kind = 0;
+  uint32_t name_id = 0, device = 0, context = 0, stream = 0, correlation = 0, tid = 0;
+  uint64_t start_ns = 0, end_ns = 0, bytes = 0;
+};
+struct KernelAgg {
+  uint32_t device = 0, stream = 0, name_id = 0;
+  uint64_t count = 0, total_ns = 0, min_ns = UINT64_MAX, max_ns = 0;
+  uint64_t reservoir[256] = {};
+  uint32_t reservoir_n = 0;
+};
+struct DeviceAgg {
+  uint32_t device = 0;
+  uint64_t first_start_ns = 0, last_end_ns = 0, busy_ns = 0;
+  uint64_t gap_count = 0, gap_total_ns = 0, gap_max_ns = 0;
+  uint64_t gap_reservoir[256] = {};
+  uint32_t gap_reservoir_n = 0;
+  uint64_t tail_start_ns = 0, tail_end_ns = 0;
+  bool has_tail = false;
+  std::vector<std::pair<uint64_t, uint64_t>> batch_intervals;
+};
 struct Collector {
   pid_t pid = getpid();
   std::string directory, error;
   size_t buffer_size = 0;
   unsigned flush_ms = 100;
-  bool layers = false, provenance = false, graph_subscribed = false;
+  bool layers = false, provenance = false, graph_subscribed = false, flight_mode = false;
+  size_t ring_capacity = 100000, marker_ring_capacity = 50000, max_dumps = 5;
   CUpti_SubscriberHandle graph_subscriber{};
   FILE* graph_nodes = nullptr;
   std::mutex graph_mutex;
@@ -33,16 +59,29 @@ struct Collector {
   // Fixed-capacity rings; each buffer is free, owned by CUPTI, ready, or parsing.
   std::vector<size_t> free_ring, ready_ring;
   size_t free_head = 0, free_count = 0, ready_head = 0, ready_count = 0;
-  std::mutex queue_mutex, error_mutex, control_mutex;
+  std::mutex queue_mutex, error_mutex, control_mutex, dump_mutex;
   std::condition_variable ready_cv, control_cv;
   std::atomic<bool> stop_control{false}, stop_worker{false}, initialized{false};
   std::atomic<uint64_t> starvation{0}, parse_errors{0}, dropped{0};
-  uint64_t records = 0, counts[6] = {};
+  uint64_t records = 0, counts[6] = {}, dumps_written = 0;
+  uint64_t sync_wait_ns = 0, memcpy_bytes = 0, memset_bytes = 0;
+  uint64_t rng_state = 0x9e3779b97f4a7c15ULL;
   uint32_t version = 0;
   FILE* events = nullptr;
   FILE* markers = nullptr;
+  FILE* triggers = nullptr;
   std::thread worker, control;
   std::vector<CUpti_ActivityKind> enabled;
+  // Flight-mode worker-owned state (no extra locks in emit()).
+  std::unordered_map<std::string, uint32_t> name_to_id;
+  std::vector<std::string> id_to_name;
+  std::vector<RingEvent> event_ring;
+  size_t event_ring_head = 0, event_ring_count = 0;
+  std::vector<std::string> marker_ring;
+  size_t marker_ring_head = 0, marker_ring_count = 0;
+  std::unordered_map<uint64_t, KernelAgg> kernel_aggs;
+  std::unordered_map<uint32_t, DeviceAgg> device_aggs;
+  std::vector<std::pair<std::string, int64_t>> pending_dumps;
 
   void fail(const std::string& message) {
     std::lock_guard<std::mutex> lock(error_mutex);
@@ -85,8 +124,225 @@ struct Collector {
     if (std::fclose(output) != 0) bad = true;
     if (bad || std::rename(temporary.c_str(), path.c_str()) != 0) fail("cannot write status output");
   }
+  uint64_t next_rand() {
+    rng_state ^= rng_state >> 12;
+    rng_state ^= rng_state << 25;
+    rng_state ^= rng_state >> 27;
+    return rng_state * 0x2545F4914F6CDD1DULL;
+  }
+  uint32_t intern_name(const char* raw) {
+    std::string key = raw ? raw : "";
+    auto it = name_to_id.find(key);
+    if (it != name_to_id.end()) return it->second;
+    if (id_to_name.size() >= 65535) {
+      auto other = name_to_id.find("<other>");
+      if (other != name_to_id.end()) return other->second;
+      uint32_t id = static_cast<uint32_t>(id_to_name.size());
+      id_to_name.push_back("<other>");
+      name_to_id.emplace("<other>", id);
+      return id;
+    }
+    uint32_t id = static_cast<uint32_t>(id_to_name.size());
+    id_to_name.push_back(key);
+    name_to_id.emplace(std::move(key), id);
+    return id;
+  }
+  template <size_t Cap>
+  void reservoir_push(uint64_t (&samples)[Cap], uint32_t& seen, uint64_t value) {
+    if (seen < Cap) {
+      samples[seen] = value;
+    } else {
+      uint64_t idx = next_rand() % (static_cast<uint64_t>(seen) + 1);
+      if (idx < Cap) samples[idx] = value;
+    }
+    ++seen;
+  }
+  static double reservoir_pct_ms(const uint64_t* samples, uint32_t seen, size_t cap, double pct) {
+    uint32_t n = seen < cap ? seen : static_cast<uint32_t>(cap);
+    if (n == 0) return 0.0;
+    std::vector<uint64_t> sorted(samples, samples + n);
+    std::sort(sorted.begin(), sorted.end());
+    double pos = (pct / 100.0) * static_cast<double>(n - 1);
+    size_t lo = static_cast<size_t>(pos);
+    size_t hi = lo + 1 < n ? lo + 1 : lo;
+    double frac = pos - static_cast<double>(lo);
+    double val = static_cast<double>(sorted[lo]) * (1.0 - frac) + static_cast<double>(sorted[hi]) * frac;
+    return val / 1e6;
+  }
+  void flush_device_intervals(DeviceAgg& d) {
+    if (d.batch_intervals.empty()) return;
+    std::sort(d.batch_intervals.begin(), d.batch_intervals.end());
+    for (const auto& iv : d.batch_intervals) {
+      if (d.first_start_ns == 0 || iv.first < d.first_start_ns) d.first_start_ns = iv.first;
+      if (iv.second > d.last_end_ns) d.last_end_ns = iv.second;
+      if (!d.has_tail) {
+        d.tail_start_ns = iv.first;
+        d.tail_end_ns = iv.second;
+        d.has_tail = true;
+      } else if (iv.first <= d.tail_end_ns) {
+        if (iv.second > d.tail_end_ns) d.tail_end_ns = iv.second;
+      } else {
+        d.busy_ns += d.tail_end_ns - d.tail_start_ns;
+        uint64_t gap = iv.first - d.tail_end_ns;
+        ++d.gap_count;
+        d.gap_total_ns += gap;
+        if (gap > d.gap_max_ns) d.gap_max_ns = gap;
+        reservoir_push(d.gap_reservoir, d.gap_reservoir_n, gap);
+        d.tail_start_ns = iv.first;
+        d.tail_end_ns = iv.second;
+      }
+    }
+    d.batch_intervals.clear();
+  }
+  void finalize_device_intervals() {
+    for (auto& kv : device_aggs) flush_device_intervals(kv.second);
+  }
+  void write_aggregate(bool finished) {
+    if (!flight_mode) return;
+    finalize_device_intervals();
+    std::string path = directory + "/aggregate-" + std::to_string(pid) + ".json";
+    std::string temporary = path + ".tmp";
+    FILE* output = std::fopen(temporary.c_str(), "w");
+    if (!output) { fail("cannot open aggregate output"); return; }
+    std::fprintf(output,
+      "{\"pid\":%d,\"finished\":%s,\"mode\":\"flight\",\"records_seen\":%llu,"
+      "\"dumps_written\":%llu,\"max_dumps\":%zu,\"sync_wait_ms\":%.6f,"
+      "\"memcpy_bytes\":%llu,\"memset_bytes\":%llu,"
+      "\"counts\":{\"kernel\":%llu,\"memcpy\":%llu,\"memset\":%llu,"
+      "\"driver\":%llu,\"synchronization\":%llu,\"runtime\":%llu},"
+      "\"gpu_devices\":[",
+      pid, finished ? "true" : "false", (unsigned long long)records,
+      (unsigned long long)dumps_written, max_dumps,
+      static_cast<double>(sync_wait_ns) / 1e6,
+      (unsigned long long)memcpy_bytes, (unsigned long long)memset_bytes,
+      (unsigned long long)counts[0], (unsigned long long)counts[1], (unsigned long long)counts[2],
+      (unsigned long long)counts[3], (unsigned long long)counts[4], (unsigned long long)counts[5]);
+    bool first_dev = true;
+    for (const auto& kv : device_aggs) {
+      const DeviceAgg& d = kv.second;
+      uint64_t total_busy = d.busy_ns + (d.has_tail ? (d.tail_end_ns - d.tail_start_ns) : 0);
+      double span_ms = d.last_end_ns > d.first_start_ns ? static_cast<double>(d.last_end_ns - d.first_start_ns) / 1e6 : 0.0;
+      double gap_p50 = reservoir_pct_ms(d.gap_reservoir, d.gap_reservoir_n, 256, 50.0);
+      double gap_p99 = reservoir_pct_ms(d.gap_reservoir, d.gap_reservoir_n, 256, 99.0);
+      if (!first_dev) std::fputc(',', output);
+      first_dev = false;
+      std::fprintf(output,
+        "{\"pid\":%d,\"device\":%u,\"start_ns\":%llu,\"end_ns\":%llu,"
+        "\"busy_ms\":%.6f,\"activity_span_ms\":%.6f,"
+        "\"gap_count\":%llu,\"gap_total_ms\":%.6f,\"gap_p50_ms\":%.6f,"
+        "\"gap_p99_ms\":%.6f,\"gap_max_ms\":%.6f}",
+        pid, d.device, (unsigned long long)d.first_start_ns, (unsigned long long)d.last_end_ns,
+        static_cast<double>(total_busy) / 1e6, span_ms,
+        (unsigned long long)d.gap_count, static_cast<double>(d.gap_total_ns) / 1e6,
+        gap_p50, gap_p99, static_cast<double>(d.gap_max_ns) / 1e6);
+    }
+    std::fputs("],\"kernel_stats\":[", output);
+    std::vector<const KernelAgg*> sorted_kernels;
+    sorted_kernels.reserve(kernel_aggs.size());
+    for (const auto& kv : kernel_aggs) sorted_kernels.push_back(&kv.second);
+    size_t limit = sorted_kernels.size() < 200 ? sorted_kernels.size() : 200;
+    std::partial_sort(sorted_kernels.begin(), sorted_kernels.begin() + limit, sorted_kernels.end(),
+      [](const KernelAgg* a, const KernelAgg* b) { return a->total_ns > b->total_ns; });
+    for (size_t i = 0; i < limit; ++i) {
+      const KernelAgg* k = sorted_kernels[i];
+      if (i > 0) std::fputc(',', output);
+      const char* kname = k->name_id < id_to_name.size() ? id_to_name[k->name_id].c_str() : "";
+      double p50 = reservoir_pct_ms(k->reservoir, k->reservoir_n, 256, 50.0);
+      double p99 = reservoir_pct_ms(k->reservoir, k->reservoir_n, 256, 99.0);
+      std::fprintf(output,
+        "{\"pid\":%d,\"device\":%u,\"stream\":%u,\"name\":%s,\"count\":%llu,"
+        "\"total_ms\":%.6f,\"min_ms\":%.6f,\"max_ms\":%.6f,\"p50_ms\":%.6f,\"p99_ms\":%.6f}",
+        pid, k->device, k->stream, quote(kname).c_str(), (unsigned long long)k->count,
+        static_cast<double>(k->total_ns) / 1e6,
+        static_cast<double>(k->min_ns == UINT64_MAX ? 0 : k->min_ns) / 1e6,
+        static_cast<double>(k->max_ns) / 1e6, p50, p99);
+    }
+    std::fputs("]}\n", output);
+    bool bad = std::ferror(output);
+    if (std::fclose(output) != 0) bad = true;
+    if (bad || std::rename(temporary.c_str(), path.c_str()) != 0) fail("cannot write aggregate output");
+  }
+  void format_event_line(const RingEvent& ev, std::string& line) {
+    static const char* kKinds[6] = {"kernel", "memcpy", "memset", "driver", "synchronization", "runtime"};
+    const char* kind = ev.kind_idx < 6 ? kKinds[ev.kind_idx] : "kernel";
+    const char* name = ev.name_id < id_to_name.size() ? id_to_name[ev.name_id].c_str() : "";
+    bool gpu = ev.kind_idx == 0 || ev.kind_idx == 1 || ev.kind_idx == 2 || ev.kind_idx == 4;
+    line = "{\"kind\":" + quote(kind) + ",\"name\":" + quote(name) +
+      ",\"start_ns\":" + std::to_string(ev.start_ns) + ",\"end_ns\":" + std::to_string(ev.end_ns) +
+      ",\"pid\":" + std::to_string(pid) + ",\"correlation\":" + std::to_string(ev.correlation);
+    if (gpu) {
+      line += ",\"context\":" + std::to_string(ev.context) + ",\"stream\":" + std::to_string(ev.stream);
+      if (ev.kind_idx != 4) line += ",\"device\":" + std::to_string(ev.device);
+    } else {
+      line += ",\"tid\":" + std::to_string(ev.tid);
+    }
+    if (ev.kind_idx == 1 || ev.kind_idx == 2) line += ",\"bytes\":" + std::to_string(ev.bytes);
+    if (ev.kind_idx == 1) line += ",\"copy_kind\":" + std::to_string(ev.copy_kind);
+    line += "}\n";
+  }
+  void process_pending_dumps() {
+    if (!flight_mode) return;
+    std::vector<std::pair<std::string, int64_t>> batch;
+    {
+      std::lock_guard<std::mutex> lock(dump_mutex);
+      batch.swap(pending_dumps);
+    }
+    for (const auto& req : batch) {
+      if (dumps_written >= max_dumps) break;
+      std::string line;
+      size_t dumped_events = 0;
+      if (events && event_ring_count > 0) {
+        size_t start_idx = (event_ring_head + ring_capacity - event_ring_count) % ring_capacity;
+        for (size_t i = 0; i < event_ring_count; ++i) {
+          const RingEvent& ev = event_ring[(start_idx + i) % ring_capacity];
+          format_event_line(ev, line);
+          if (std::fwrite(line.data(), 1, line.size(), events) != line.size()) {
+            fail("cannot write dumped events"); break;
+          }
+          ++dumped_events;
+        }
+        std::fflush(events);
+        event_ring_count = 0;
+        event_ring_head = 0;
+      }
+      if (markers && marker_ring_count > 0) {
+        size_t start_idx = (marker_ring_head + marker_ring_capacity - marker_ring_count) % marker_ring_capacity;
+        for (size_t i = 0; i < marker_ring_count; ++i) {
+          const std::string& m = marker_ring[(start_idx + i) % marker_ring_capacity];
+          if (std::fwrite(m.data(), 1, m.size(), markers) != m.size()) {
+            fail("cannot write dumped markers"); break;
+          }
+        }
+        std::fflush(markers);
+        marker_ring_count = 0;
+        marker_ring_head = 0;
+      }
+      if (triggers) {
+        timespec ts{}; clock_gettime(CLOCK_REALTIME, &ts);
+        uint64_t now_ns = uint64_t(ts.tv_sec) * 1000000000ULL + ts.tv_nsec;
+        std::string tline = "{\"dump_index\":" + std::to_string(dumps_written) +
+          ",\"reason\":" + quote(req.first.c_str()) +
+          ",\"step\":" + std::to_string(req.second) +
+          ",\"events\":" + std::to_string(dumped_events) +
+          ",\"pid\":" + std::to_string(pid) +
+          ",\"timestamp_ns\":" + std::to_string(now_ns) + "}\n";
+        if (std::fwrite(tline.data(), 1, tline.size(), triggers) != tline.size()) fail("cannot write trigger output");
+        std::fflush(triggers);
+      }
+      ++dumps_written;
+      write_aggregate(false);
+    }
+  }
   void marker(const std::string& fields) {
     std::string line = fields + ",\"pid\":" + std::to_string(pid) + "}\n";
+    if (flight_mode) {
+      if (marker_ring_capacity > 0) {
+        marker_ring[marker_ring_head] = std::move(line);
+        marker_ring_head = (marker_ring_head + 1) % marker_ring_capacity;
+        if (marker_ring_count < marker_ring_capacity) ++marker_ring_count;
+      }
+      return;
+    }
     if (std::fwrite(line.data(), 1, line.size(), markers) != line.size()) fail("cannot write markers output");
   }
   void calibrate_clock() {
@@ -171,6 +427,54 @@ struct Collector {
     }
     // Forced flush can return incomplete records. Explicitly flag missing timings.
     if (start == 0 || end < start || end == 0) { ++parse_errors; return; }
+    if (flight_mode) {
+      ++records;
+      ++counts[index];
+      uint64_t dur = end - start;
+      uint32_t name_id = intern_name(name);
+      if (index == 0) {
+        uint64_t key = (static_cast<uint64_t>(device) << 48) ^
+                       (static_cast<uint64_t>(stream & 0xFFFFU) << 32) ^
+                       static_cast<uint64_t>(name_id);
+        KernelAgg& k = kernel_aggs[key];
+        if (k.count == 0) {
+          k.device = device;
+          k.stream = stream;
+          k.name_id = name_id;
+        }
+        ++k.count;
+        k.total_ns += dur;
+        if (dur < k.min_ns) k.min_ns = dur;
+        if (dur > k.max_ns) k.max_ns = dur;
+        reservoir_push(k.reservoir, k.reservoir_n, dur);
+      }
+      if (index == 0 || index == 1 || index == 2) {
+        DeviceAgg& d = device_aggs[device];
+        d.device = device;
+        d.batch_intervals.emplace_back(start, end);
+      }
+      if (index == 1) memcpy_bytes += bytes;
+      else if (index == 2) memset_bytes += bytes;
+      else if (index == 4) sync_wait_ns += dur;
+
+      if (ring_capacity > 0) {
+        RingEvent& ev = event_ring[event_ring_head];
+        ev.kind_idx = static_cast<uint8_t>(index);
+        ev.copy_kind = static_cast<uint16_t>(copy_kind);
+        ev.name_id = name_id;
+        ev.device = device;
+        ev.context = context;
+        ev.stream = stream;
+        ev.correlation = correlation;
+        ev.tid = tid;
+        ev.start_ns = start;
+        ev.end_ns = end;
+        ev.bytes = bytes;
+        event_ring_head = (event_ring_head + 1) % ring_capacity;
+        if (event_ring_count < ring_capacity) ++event_ring_count;
+      }
+      return;
+    }
     std::string line = "{\"kind\":" + quote(kind) + ",\"name\":" + quote(name) +
       ",\"start_ns\":" + std::to_string(start) + ",\"end_ns\":" + std::to_string(end) +
       ",\"pid\":" + std::to_string(pid) + ",\"correlation\":" + std::to_string(correlation);
@@ -196,6 +500,7 @@ struct Collector {
     // CUDA 6+ buffers and the dropped-record counter are global, not per context.
     size_t lost = 0;
     if (check(cuptiActivityGetNumDroppedRecords(nullptr, 0, &lost), "query dropped records")) dropped += lost;
+    if (flight_mode) finalize_device_intervals();
     { std::lock_guard<std::mutex> lock(queue_mutex);
       free_ring[(free_head + free_count) % buffers.size()] = index; ++free_count;
     }
@@ -212,22 +517,32 @@ struct Collector {
         else if (stop_worker) break;
       }
       if (have) parse(index);
+      if (flight_mode) process_pending_dumps();
       if (std::chrono::steady_clock::now() >= next_clock) {
         calibrate_clock(); next_clock = std::chrono::steady_clock::now() + std::chrono::seconds(1);
       }
       if (std::chrono::steady_clock::now() >= next_status) {
         if (std::fflush(markers) != 0) fail("cannot flush markers output");
         if (std::fflush(events) != 0) fail("cannot flush events output");
+        if (triggers && std::fflush(triggers) != 0) fail("cannot flush trigger output");
+        if (flight_mode) write_aggregate(false);
         status(false); next_status = std::chrono::steady_clock::now() + std::chrono::milliseconds(flush_ms);
       }
     }
+    if (flight_mode) process_pending_dumps();
     size_t lost = 0;
     if (check(cuptiActivityGetNumDroppedRecords(nullptr, 0, &lost), "query final dropped records")) dropped += lost;
     calibrate_clock();
+    if (flight_mode) write_aggregate(true);
     if (std::fclose(markers) != 0) fail("cannot close markers output");
     markers = nullptr;
     if (std::fclose(events) != 0) fail("cannot close events output");
-    events = nullptr; status(true);
+    events = nullptr;
+    if (triggers) {
+      if (std::fclose(triggers) != 0) fail("cannot close trigger output");
+      triggers = nullptr;
+    }
+    status(true);
   }
   void finish() {
     if (getpid() != pid) return; // A forked child must not touch inherited threads/locks.
@@ -334,6 +649,15 @@ extern "C" int InitializeInjection() {
       c.layers = layers && std::strcmp(layers, "1") == 0;
       const char* provenance = std::getenv("DL_ALCHEMY_PROFILE_PROVENANCE");
       c.provenance = provenance && std::strcmp(provenance, "1") == 0;
+      const char* mode_env = std::getenv("DL_ALCHEMY_CUPTI_MODE");
+      c.flight_mode = mode_env && std::strcmp(mode_env, "flight") == 0;
+      if (c.flight_mode) {
+        c.ring_capacity = env_number("DL_ALCHEMY_CUPTI_RING_EVENTS", 100000, 1000, 2000000);
+        c.marker_ring_capacity = c.ring_capacity < 50000 ? c.ring_capacity : 50000;
+        c.max_dumps = env_number("DL_ALCHEMY_CUPTI_MAX_DUMPS", 5, 0, 100);
+        c.event_ring.resize(c.ring_capacity);
+        c.marker_ring.resize(c.marker_ring_capacity);
+      }
       std::filesystem::create_directories(c.directory);
       c.buffer_size = env_number("DL_ALCHEMY_CUPTI_BUFFER_MB", 2, 1, 256) * 1024 * 1024;
       size_t pool = env_number("DL_ALCHEMY_CUPTI_POOL_BUFFERS", 8, 1, 1024);
@@ -352,6 +676,14 @@ extern "C" int InitializeInjection() {
       if (!c.events) throw std::runtime_error("cannot open events output");
       c.markers = std::fopen((c.directory + "/markers-" + std::to_string(c.pid) + ".jsonl").c_str(), "w");
       if (!c.markers) { std::fclose(c.events); c.events = nullptr; throw std::runtime_error("cannot open markers output"); }
+      if (c.flight_mode) {
+        c.triggers = std::fopen((c.directory + "/triggers-" + std::to_string(c.pid) + ".jsonl").c_str(), "w");
+        if (!c.triggers) {
+          std::fclose(c.markers); c.markers = nullptr;
+          std::fclose(c.events); c.events = nullptr;
+          throw std::runtime_error("cannot open triggers output");
+        }
+      }
       std::atexit(finish_capture);
       if (!c.check(cuptiGetVersion(&c.version), "get version")) { result = 0; c.status(false); return; }
       uint8_t per_thread = 0; size_t attribute_size = sizeof per_thread; // Global buffers avoid one held buffer per application thread.
@@ -429,4 +761,17 @@ extern "C" int dl_alchemy_pop() {
     } else external_stack.pop_back();
   }
   return static_cast<int>(result);
+}
+
+extern "C" int dl_alchemy_trigger_dump(const char* reason, int64_t step) {
+  Collector* c = collector;
+  if (!c || getpid() != c->pid || !c->initialized || !c->flight_mode || c->stop_worker) return -1;
+  {
+    std::lock_guard<std::mutex> lock(c->dump_mutex);
+    if (c->pending_dumps.size() < 16) {
+      c->pending_dumps.emplace_back(reason ? reason : "manual", step);
+    }
+  }
+  c->ready_cv.notify_one();
+  return 0;
 }

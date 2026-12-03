@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterable, Sequence
 from contextlib import ExitStack, nullcontext
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol, cast
+from typing import TYPE_CHECKING, Any, Literal, Protocol, cast
 
 import torch
 from torch.nn import DataParallel
@@ -155,6 +155,7 @@ class TrainConfig:
     # None enables CUPTI automatically on local CUDA runs within cupti_max_steps
     # (and keeps it disabled on remote Modal runs). Set True/False to force on/off.
     cupti_profile: bool | None = None
+    cupti_mode: Literal["flight", "full"] = "flight"
     cupti_layers: bool = True
     cupti_cpu_rate: float = 10.0
     cupti_operators: bool = False
@@ -620,6 +621,10 @@ def checked_train_config(config: TrainConfig) -> TrainConfig:
             value = getattr(config, name)
             if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
                 raise ValueError(f"{name} must be an integer >= {minimum}.")
+    if config.cupti_mode not in ("flight", "full"):
+        raise ValueError(
+            f"cupti_mode must be 'flight' or 'full', got {config.cupti_mode!r}."
+        )
     if config.cupti_profile is True and config.profile:
         raise ValueError(
             "cupti_profile=True cannot be combined with profile=True (torch.profiler)."
