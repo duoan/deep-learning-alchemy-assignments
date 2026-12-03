@@ -1,10 +1,9 @@
-.metric-tree-grid > .plot-container,
-.metric-tree-grid > .metric-branch-toggle {
+.metrics-page .plot-grid > .plot-container,
+.metric-branch-toggle {
   order: var(--metric-tree-order);
 }
 
-.metric-tree-grid > [data-metric-branch-hidden],
-.metric-tree-grid > .metric-branch-toggle[hidden] {
+.metric-branch-toggle[hidden] {
   display: none;
 }
 

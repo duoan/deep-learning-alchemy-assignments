@@ -180,7 +180,7 @@ bin/trackio.sh start
 
 Expand metric groups to browse one branch at a time. RMS groups follow the
 model hierarchy, so expanding a layer shows its own metrics and collapsible
-submodules.
+submodules. Only expanded branches create charts.
 
 Local training, Modal metric imports, and the dashboard share the repository's
 `cache/trackio/` directory. The default project's database is
