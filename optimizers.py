@@ -40,7 +40,9 @@ def build_masked_weight_decay_parameter_groups(model, weight_decay):
 
     parameter_groups = []
     if decayed_parameters:
-        parameter_groups.append({"params": decayed_parameters, "weight_decay": weight_decay})
+        parameter_groups.append(
+            {"params": decayed_parameters, "weight_decay": weight_decay}
+        )
     if non_decayed_parameters:
         parameter_groups.append({"params": non_decayed_parameters, "weight_decay": 0.0})
 
@@ -56,26 +58,28 @@ def build_optimizer(
     beta2,
 ) -> torch.optim.Optimizer:
     if optimizer_name not in {"adamw", "sgd"}:
-        raise ValueError(f"Unsupported optimizer {optimizer_name!r}; expected 'adamw' or 'sgd'.")
+        raise ValueError(
+            f"Unsupported optimizer {optimizer_name!r}; expected 'adamw' or 'sgd'."
+        )
 
     optimizer_parameters = build_masked_weight_decay_parameter_groups(
         model,
         weight_decay,
     )
     if optimizer_name == "adamw":
-        optimizer_kwargs = {
-            "lr": learning_rate,
-            "weight_decay": 0.0,
-            "betas": (beta1, beta2),
-            "eps": ADAMW_EPSILON,
-        }
-        if any(
+        has_cuda_parameters = any(
             parameter.is_cuda
             for group in optimizer_parameters
             for parameter in group["params"]
-        ):
-            optimizer_kwargs["fused"] = True
-        return torch.optim.AdamW(optimizer_parameters, **optimizer_kwargs)
+        )
+        return torch.optim.AdamW(
+            optimizer_parameters,
+            lr=learning_rate,
+            weight_decay=0.0,
+            betas=(beta1, beta2),
+            eps=ADAMW_EPSILON,
+            fused=True if has_cuda_parameters else None,
+        )
 
     if optimizer_name == "sgd":
         return torch.optim.SGD(

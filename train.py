@@ -70,6 +70,9 @@ _foreach_lerp_ = cast(
     Callable[[Sequence[torch.Tensor], Sequence[torch.Tensor], float], None],
     getattr(torch, "_foreach_lerp_"),
 )
+OptimizerBuilder = Callable[
+    [torch.nn.Module, str, float, float, float, float], torch.optim.Optimizer
+]
 
 
 @dataclass(frozen=True)
@@ -665,13 +668,14 @@ def select_train_sequences(train_dataset, config):
 def train(
     config,
     *,
+    optimizer_builder: OptimizerBuilder | None = None,
     metrics_output: Path | None = None,
 ):
     with ExitStack() as cleanup:
-        return _train(config, metrics_output, cleanup)
+        return _train(config, optimizer_builder, metrics_output, cleanup)
 
 
-def _train(config, metrics_output, cleanup):
+def _train(config, optimizer_builder: OptimizerBuilder | None, metrics_output, cleanup):
     train_start_time = time.perf_counter()
     config = checked_train_config(config)
     configure_deterministic_training(config.deterministic)
@@ -747,13 +751,15 @@ def _train(config, metrics_output, cleanup):
         print(f"Using DataParallel across {num_cuda_devices} CUDA devices")
         model = DataParallel(base_model, device_ids=list(range(num_cuda_devices)))
 
-    optimizer = build_optimizer(
+    if optimizer_builder is None:
+        optimizer_builder = build_optimizer
+    optimizer = optimizer_builder(
         base_model,
-        optimizer_name=config.optimizer_name,
-        learning_rate=config.learning_rate,
-        weight_decay=config.weight_decay,
-        beta1=config.beta1,
-        beta2=config.beta2,
+        config.optimizer_name,
+        config.learning_rate,
+        config.weight_decay,
+        config.beta1,
+        config.beta2,
     )
 
     micro_batch_size = config.batch_size // config.num_micro_batches
