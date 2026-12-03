@@ -1,7 +1,9 @@
 import math
+from collections.abc import Iterator, Mapping
+from typing import TYPE_CHECKING, Protocol, cast
 
 import torch
-from torch import nn
+from torch import Tensor, nn
 from torch.nn import functional as F
 
 from model_config import LMConfig
@@ -10,25 +12,34 @@ RMS_NORM_EPS = 1e-5
 QK_NORM_EPS = 1e-5
 ROPE_THETA = 500_000.0
 
+RotaryPositionEmbeddings = tuple[Tensor, Tensor]
+
+# The __call__ declarations expose forward signatures to type checkers while
+# leaving PyTorch's runtime dispatch and hooks in place.
+
 
 class LlamaRMSNorm(nn.Module):
-    def __init__(self, hidden_size, eps):
+    def __init__(self, hidden_size: int, eps: float) -> None:
         super().__init__()
         self.weight = nn.Parameter(torch.ones(hidden_size))
         self.variance_epsilon = eps
 
-    def forward(self, hidden_states):
+    def forward(self, hidden_states: Tensor) -> Tensor:
         input_dtype = hidden_states.dtype
         hidden_states = hidden_states.to(torch.float32)
         variance = hidden_states.pow(2).mean(dim=-1, keepdim=True)
         hidden_states = hidden_states * torch.rsqrt(variance + self.variance_epsilon)
         return self.weight * hidden_states.to(input_dtype)
 
+    if TYPE_CHECKING:
+
+        def __call__(self, hidden_states: Tensor) -> Tensor: ...
+
 
 class LlamaRotaryEmbedding(nn.Module):
-    inv_freq: torch.Tensor
+    inv_freq: Tensor
 
-    def __init__(self, config):
+    def __init__(self, config: LMConfig) -> None:
         super().__init__()
         self.head_dim = config.head_dim
         self.max_position_embeddings = config.max_position_embeddings
@@ -39,7 +50,9 @@ class LlamaRotaryEmbedding(nn.Module):
         self.register_buffer("inv_freq", inv_freq, persistent=False)
 
     @torch.no_grad()
-    def forward(self, hidden_states, position_ids):
+    def forward(
+        self, hidden_states: Tensor, position_ids: Tensor
+    ) -> RotaryPositionEmbeddings:
         inv_freq = (
             self.inv_freq[None, :, None]
             .float()
@@ -57,14 +70,22 @@ class LlamaRotaryEmbedding(nn.Module):
             sin = emb.sin()
         return cos.to(hidden_states.dtype), sin.to(hidden_states.dtype)
 
+    if TYPE_CHECKING:
 
-def rotate_half(hidden_states):
+        def __call__(
+            self, hidden_states: Tensor, position_ids: Tensor
+        ) -> RotaryPositionEmbeddings: ...
+
+
+def rotate_half(hidden_states: Tensor) -> Tensor:
     first_half = hidden_states[..., : hidden_states.shape[-1] // 2]
     second_half = hidden_states[..., hidden_states.shape[-1] // 2 :]
     return torch.cat((-second_half, first_half), dim=-1)
 
 
-def apply_rotary_pos_emb(query_states, key_states, cos, sin):
+def apply_rotary_pos_emb(
+    query_states: Tensor, key_states: Tensor, cos: Tensor, sin: Tensor
+) -> tuple[Tensor, Tensor]:
     cos = cos.unsqueeze(1)
     sin = sin.unsqueeze(1)
     query_states = (query_states * cos) + (rotate_half(query_states) * sin)
@@ -72,7 +93,7 @@ def apply_rotary_pos_emb(query_states, key_states, cos, sin):
     return query_states, key_states
 
 
-def repeat_kv(hidden_states, num_repeats):
+def repeat_kv(hidden_states: Tensor, num_repeats: int) -> Tensor:
     if num_repeats == 1:
         return hidden_states
     batch_size, num_key_value_heads, seq_len, head_dim = hidden_states.shape
@@ -86,7 +107,12 @@ def repeat_kv(hidden_states, num_repeats):
     return hidden_states.reshape(batch_size, num_key_value_heads * num_repeats, seq_len, head_dim)
 
 
-def causal_attention_mask(seq_len, attention_mask, device, dtype):
+def causal_attention_mask(
+    seq_len: int,
+    attention_mask: Tensor | None,
+    device: torch.device | str | int | None,
+    dtype: torch.dtype,
+) -> Tensor:
     min_dtype = torch.finfo(dtype).min
     mask = torch.full((seq_len, seq_len), min_dtype, device=device, dtype=dtype)
     mask = torch.triu(mask, diagonal=1)
@@ -101,7 +127,12 @@ def causal_attention_mask(seq_len, attention_mask, device, dtype):
 
 
 class LlamaAttention(nn.Module):
-    def __init__(self, config, qk_norm=True, dropout=0.0):
+    q_norm: LlamaRMSNorm | nn.Identity
+    k_norm: LlamaRMSNorm | nn.Identity
+
+    def __init__(
+        self, config: LMConfig, qk_norm: bool = True, dropout: float = 0.0
+    ) -> None:
         super().__init__()
         self.config = config
         self.hidden_size = config.hidden_size
@@ -136,7 +167,12 @@ class LlamaAttention(nn.Module):
             self.q_norm = LlamaRMSNorm(self.head_dim, eps=QK_NORM_EPS)
             self.k_norm = LlamaRMSNorm(self.head_dim, eps=QK_NORM_EPS)
 
-    def forward(self, hidden_states, position_embeddings, attention_mask=None):
+    def forward(
+        self,
+        hidden_states: Tensor,
+        position_embeddings: RotaryPositionEmbeddings,
+        attention_mask: Tensor | None = None,
+    ) -> Tensor:
         batch_size, seq_len, _ = hidden_states.shape
         query_states = self.q_proj(hidden_states)
         key_states = self.k_proj(hidden_states)
@@ -196,24 +232,43 @@ class LlamaAttention(nn.Module):
         attn_output = attn_output.reshape(batch_size, seq_len, self.num_heads * self.head_dim)
         return self.o_proj(attn_output)
 
+    if TYPE_CHECKING:
+
+        def __call__(
+            self,
+            hidden_states: Tensor,
+            position_embeddings: RotaryPositionEmbeddings,
+            attention_mask: Tensor | None = None,
+        ) -> Tensor: ...
+
 
 class LlamaMLP(nn.Module):
-    def __init__(self, config):
+    def __init__(self, config: LMConfig) -> None:
         super().__init__()
         self.gate_proj = nn.Linear(config.hidden_size, config.intermediate_size, bias=False)
         self.up_proj = nn.Linear(config.hidden_size, config.intermediate_size, bias=False)
         self.down_proj = nn.Linear(config.intermediate_size, config.hidden_size, bias=False)
 
-    def forward(self, hidden_states):
+    def forward(self, hidden_states: Tensor) -> Tensor:
         hidden_states = F.silu(self.gate_proj(hidden_states)) * self.up_proj(hidden_states)
         return self.down_proj(hidden_states)
+
+    if TYPE_CHECKING:
+
+        def __call__(self, hidden_states: Tensor) -> Tensor: ...
 
 
 class LlamaDecoderLayer(nn.Module):
     self_attn: LlamaAttention
     mlp: nn.Module
 
-    def __init__(self, config, layer_idx, qk_norm=True, dropout=0.0):
+    def __init__(
+        self,
+        config: LMConfig,
+        layer_idx: int,
+        qk_norm: bool = True,
+        dropout: float = 0.0,
+    ) -> None:
         super().__init__()
         self.config = config
         self.layer_idx = layer_idx
@@ -223,7 +278,12 @@ class LlamaDecoderLayer(nn.Module):
         self.input_layernorm = LlamaRMSNorm(config.hidden_size, eps=RMS_NORM_EPS)
         self.post_attention_layernorm = LlamaRMSNorm(config.hidden_size, eps=RMS_NORM_EPS)
 
-    def forward(self, hidden_states, position_embeddings, attention_mask=None):
+    def forward(
+        self,
+        hidden_states: Tensor,
+        position_embeddings: RotaryPositionEmbeddings,
+        attention_mask: Tensor | None = None,
+    ) -> Tensor:
         residual = hidden_states
         hidden_states = self.input_layernorm(hidden_states)
         hidden_states = self.self_attn(
@@ -240,11 +300,22 @@ class LlamaDecoderLayer(nn.Module):
         hidden_states = F.dropout(hidden_states, p=self.dropout, training=self.training)
         return residual + hidden_states
 
+    if TYPE_CHECKING:
+
+        def __call__(
+            self,
+            hidden_states: Tensor,
+            position_embeddings: RotaryPositionEmbeddings,
+            attention_mask: Tensor | None = None,
+        ) -> Tensor: ...
+
 
 class LlamaModel(nn.Module):
     norm: nn.Module
 
-    def __init__(self, config, qk_norm=True, dropout=0.0):
+    def __init__(
+        self, config: LMConfig, qk_norm: bool = True, dropout: float = 0.0
+    ) -> None:
         super().__init__()
         self.config = config
         self.qk_norm = bool(qk_norm)
@@ -267,7 +338,12 @@ class LlamaModel(nn.Module):
         self.rotary_emb = LlamaRotaryEmbedding(config)
         self.gradient_checkpointing = False
 
-    def forward(self, input_ids, attention_mask=None, position_ids=None):
+    def forward(
+        self,
+        input_ids: Tensor,
+        attention_mask: Tensor | None = None,
+        position_ids: Tensor | None = None,
+    ) -> Tensor:
         if input_ids.ndim != 2:
             raise ValueError(f"input_ids must have shape [batch, seq], got {input_ids.shape}.")
         batch_size, seq_len = input_ids.shape
@@ -282,7 +358,7 @@ class LlamaModel(nn.Module):
             position_ids = torch.arange(seq_len, device=input_ids.device)
             position_ids = position_ids.unsqueeze(0).expand(batch_size, -1)
 
-        hidden_states = self.embed_tokens(input_ids)
+        hidden_states: Tensor = self.embed_tokens(input_ids)
         position_embeddings = self.rotary_emb(
             hidden_states,
             position_ids,
@@ -296,18 +372,27 @@ class LlamaModel(nn.Module):
             )
         return self.norm(hidden_states)
 
+    if TYPE_CHECKING:
+
+        def __call__(
+            self,
+            input_ids: Tensor,
+            attention_mask: Tensor | None = None,
+            position_ids: Tensor | None = None,
+        ) -> Tensor: ...
+
 
 class AutoregressiveLM(nn.Module):
     lm_head: nn.Module
 
     def __init__(
         self,
-        config,
-        dtype=torch.float32,
-        qk_norm=True,
-        tie_word_embeddings=False,
-        dropout=0.0,
-    ):
+        config: LMConfig | Mapping[str, object],
+        dtype: torch.dtype = torch.float32,
+        qk_norm: bool = True,
+        tie_word_embeddings: bool = False,
+        dropout: float = 0.0,
+    ) -> None:
         super().__init__()
         if not isinstance(config, LMConfig):
             config = LMConfig.from_dict(config)
@@ -317,12 +402,18 @@ class AutoregressiveLM(nn.Module):
         self.dropout = float(dropout)
         self.model = LlamaModel(config, qk_norm=self.qk_norm, dropout=self.dropout)
         self.vocab_size = config.vocab_size
-        self.lm_head = nn.Linear(config.hidden_size, config.vocab_size, bias=False)
+        lm_head = nn.Linear(config.hidden_size, config.vocab_size, bias=False)
+        self.lm_head = lm_head
         if self.tie_word_embeddings:
-            self.lm_head.weight = self.model.embed_tokens.weight
+            lm_head.weight = self.model.embed_tokens.weight
         self.to(dtype=dtype)
 
-    def forward(self, input_ids=None, attention_mask=None, position_ids=None):
+    def forward(
+        self,
+        input_ids: Tensor | None = None,
+        attention_mask: Tensor | None = None,
+        position_ids: Tensor | None = None,
+    ) -> Tensor:
         if input_ids is None:
             raise ValueError("input_ids must be provided.")
         hidden_states = self.model(
@@ -332,18 +423,35 @@ class AutoregressiveLM(nn.Module):
         )
         return self.lm_head(hidden_states)
 
-    def get_input_embeddings(self):
+    if TYPE_CHECKING:
+
+        def __call__(
+            self,
+            input_ids: Tensor | None = None,
+            attention_mask: Tensor | None = None,
+            position_ids: Tensor | None = None,
+        ) -> Tensor: ...
+
+    def get_input_embeddings(self) -> nn.Embedding:
         return self.model.embed_tokens
 
-    def get_output_embeddings(self):
-        return self.lm_head
+    def get_output_embeddings(self) -> nn.Linear:
+        return cast(nn.Linear, self.lm_head)
 
 
-def _truncated_normal_(tensor, scale):
+def _truncated_normal_(tensor: Tensor, scale: float) -> None:
     nn.init.trunc_normal_(tensor, mean=0.0, std=scale, a=-3.0 * scale, b=3.0 * scale)
 
 
-def initialize_model(model):
+class _InitializableModel(Protocol):
+    def modules(self) -> Iterator[nn.Module]: ...
+
+    def get_input_embeddings(self) -> nn.Embedding: ...
+
+    def get_output_embeddings(self) -> nn.Linear: ...
+
+
+def initialize_model(model: _InitializableModel) -> None:
     input_embeddings = model.get_input_embeddings()
     output_embeddings = model.get_output_embeddings()
 

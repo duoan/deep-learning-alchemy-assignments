@@ -69,12 +69,20 @@ class CPLM(HeadLM):
         self.sink_key = nn.Parameter(torch.empty(d))
         nn.init.normal_(self.sink_key, std=d**-.5)
 
-    def forward(self, input_ids=None, attention_mask=None, position_ids=None):
-        h = self.model(input_ids, attention_mask=attention_mask, position_ids=position_ids)
+    def forward(
+        self,
+        input_ids: torch.Tensor | None = None,
+        attention_mask: torch.Tensor | None = None,
+        position_ids: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        if input_ids is None:
+            raise ValueError("input_ids must be provided.")
+        h = self.model(
+            input_ids, attention_mask=attention_mask, position_ids=position_ids
+        )
         logits = self.lm_head(h).float()
         q, k = self.copy_q(h), self.copy_k(h)
         scores = (q @ k.transpose(-1, -2)).float()/math.sqrt(q.shape[-1])
-        assert input_ids is not None
         t = input_ids.shape[1]
         mask = torch.ones(t, t, device=h.device, dtype=torch.bool).tril()
         if attention_mask is not None:
