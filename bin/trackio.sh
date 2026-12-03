@@ -57,7 +57,7 @@ start() {
         return
     fi
 
-    nohup uv run trackio show --host 127.0.0.1 --project dl-alchemy \
+    nohup uv run python -u -m metrics.dashboard "$state_dir/frontend" \
         >> "$log_file" 2>&1 < /dev/null &
     pid=$!
     local started

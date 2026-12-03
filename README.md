@@ -178,6 +178,10 @@ which is free and open source. Open the local dashboard with:
 bin/trackio.sh start
 ```
 
+Expand metric groups to browse one branch at a time. RMS groups follow the
+model hierarchy, so expanding a layer shows its own metrics and collapsible
+submodules.
+
 Local training, Modal metric imports, and the dashboard share the repository's
 `cache/trackio/` directory. The default project's database is
 `cache/trackio/dl-alchemy.db`. Set `TRACKIO_DIR` to use a different directory.

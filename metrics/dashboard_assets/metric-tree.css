@@ -1,0 +1,39 @@
+.metric-tree-grid > .plot-container,
+.metric-tree-grid > .metric-branch-toggle {
+  order: var(--metric-tree-order);
+}
+
+.metric-tree-grid > [data-metric-branch-hidden],
+.metric-tree-grid > .metric-branch-toggle[hidden] {
+  display: none;
+}
+
+.metric-branch-toggle {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-inline-start: calc(16px * min(var(--metric-tree-depth), 6));
+  padding: 6px 10px;
+  text-align: start;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: var(--background-fill-primary, transparent);
+  border: 1px solid var(--border-color-primary, currentColor);
+  border-radius: var(--radius-lg, 8px);
+  cursor: pointer;
+}
+
+.metric-branch-toggle:hover {
+  background: var(--background-fill-secondary, transparent);
+}
+
+.metric-branch-toggle::before {
+  content: "▸";
+}
+
+.metric-branch-toggle[aria-expanded="true"]::before {
+  content: "▾";
+}
