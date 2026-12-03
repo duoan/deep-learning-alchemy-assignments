@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 
 import modal
 
-from metric_logging import importable_metric_loggers
 from modal_utils import (
     DEFAULT_WANDB_SECRET_NAME,
     MODAL_DATA_DIR,
@@ -23,6 +22,7 @@ from modal_utils import (
     timestamped_modal_app_name,
     user_volume,
 )
+from training_metrics.hooks import importable_metric_loggers
 
 if TYPE_CHECKING:
     from train import TrainConfig

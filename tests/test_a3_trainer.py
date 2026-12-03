@@ -193,8 +193,8 @@ class TrainerTests(unittest.TestCase):
                 torch.testing.assert_close(a, b, rtol=0, atol=0)
 
     def test_sharpness_logger_runs_in_training_loop(self):
-        from metric_logging import AFTER_BACKWARD, MetricLogger
-        from sharpness_logging import SharpnessLogger
+        from training_metrics.hooks import AFTER_BACKWARD, MetricLogger
+        from training_metrics.sharpness import SharpnessLogger
 
         logger = SharpnessLogger(every=1, cold_steps=8, warm_steps=4)
         config = replace(self.config, num_train_sequences=8, batch_size=8, num_epochs=4.0,

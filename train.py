@@ -26,14 +26,6 @@ from data import (
     load_token_dataset,
 )
 from lr_schedules import build_scheduler, set_scheduler_to_completed_steps
-from metric_logging import (
-    AFTER_BACKWARD,
-    AFTER_EVAL,
-    AFTER_TRAIN_STEP,
-    LoggerContext,
-    LoggerManager,
-    MetricLogger,
-)
 from model_config import (
     LMConfig,
     model_dtype_for_precision,
@@ -42,11 +34,19 @@ from model_config import (
 )
 from model_io import load_model, load_model_config, resolve_model_builder
 from modeling import AutoregressiveLM, initialize_model
-from module_rms_logging import log_module_rms
 from optimizers import build_optimizer
 from profile.operators import OperatorCapture
 from profile.pytorch import training_profiler
 from profile.semantics import TrainingTimeline
+from training_metrics.hooks import (
+    AFTER_BACKWARD,
+    AFTER_EVAL,
+    AFTER_TRAIN_STEP,
+    LoggerContext,
+    LoggerManager,
+    MetricLogger,
+)
+from training_metrics.module_rms import log_module_rms
 from utils import (
     MODEL_DIR,
     WANDB_ENTITY,

@@ -6,7 +6,7 @@ and cell.step(); state is never detached between chunks. Probes run eagerly.
 import torch
 from torch import nn
 
-from module_rms_logging import log_module_rms
+from training_metrics.module_rms import log_module_rms
 
 CHUNK_SIZE = 16
 

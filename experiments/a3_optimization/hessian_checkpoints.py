@@ -22,8 +22,8 @@ import torch
 
 import train as train_module
 from model_config import LMConfig
-from sharpness_logging import heldout_rows
 from train import TrainConfig, build_model, training_run_name
+from training_metrics.sharpness import heldout_rows
 from utils import MODEL_DIR
 
 SHIPPED = {
@@ -112,7 +112,7 @@ def _probe_rows():
 
 def probe(device="cuda"):
     """The fixed probe: the 64 held-out training-source sequences of Problem 3
-    (sharpness_logging.heldout_rows), which no run in this assignment trains on.
+    (training_metrics.sharpness.heldout_rows), which no run in this assignment trains on.
     Every measurement uses all 64 rows."""
     return _probe_rows().to(device)
 

@@ -2,16 +2,16 @@
 
     uv run python -m experiments.a3_optimization.p3_edge_of_stability
 
-Both helpers attach sharpness_logging.SharpnessLogger, which logs to W&B under
+Both helpers attach `training_metrics.sharpness.SharpnessLogger`, which logs under
 logging/sharpness/*. Read the results back with experiments.a3_optimization.sharpness.
 """
 
 from dataclasses import replace
 
-from metric_logging import AFTER_BACKWARD, MetricLogger
 from modal_train import launch_training_jobs
-from sharpness_logging import SharpnessLogger
 from train import TrainConfig
+from training_metrics.hooks import AFTER_BACKWARD, MetricLogger
+from training_metrics.sharpness import SharpnessLogger
 
 EXPERIMENT_KEY = "a3-edge-of-stability"
 FRACTION = 0.32  # of an epoch: 3,000 updates, 197M tokens at batch size 64

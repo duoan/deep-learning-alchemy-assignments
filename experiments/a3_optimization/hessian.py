@@ -14,7 +14,7 @@ and TF32 off. Decoupled weight decay is not part of the loss, so it is not part 
 * block_energy      Hutchinson estimate of ||H_cb||_F^2 for every pair of blocks.
 * hutchinson        tr(H)/d and tr(H^2)/d.
 
-sharpness_logging.ProbeHessian (Problem 3) computes the same products during training;
+training_metrics.sharpness.ProbeHessian (Problem 3) computes the same products during training;
 this version also keeps the probe gradient, the parameter layout and (optionally) the
 double-backward graphs, which the block and spectrum measurements need. Its six
 families split the QK-norm gains from the other RMSNorm gains.
