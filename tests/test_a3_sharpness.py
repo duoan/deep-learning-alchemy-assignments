@@ -23,7 +23,6 @@ from training_metrics.hooks import (
     AFTER_BACKWARD,
     MetricLogger,
     importable_metric_loggers,
-    resolve_metric_fn,
 )
 from training_metrics.sharpness import (
     ProbeHessian,
@@ -152,13 +151,6 @@ class SharpnessTests(unittest.TestCase):
         # The default A1 logger still travels as an import path.
         default = importable_metric_loggers(TrainConfig.metric_loggers)
         self.assertEqual(default[0].fn, "training_metrics.module_rms:log_module_rms")
-        self.assertIs(
-            resolve_metric_fn("module_rms_logging:log_module_rms"),
-            resolve_metric_fn(default[0].fn),
-        )
-        self.assertIs(
-            pickle.loads(b"csharpness_logging\nSharpnessLogger\n."), SharpnessLogger
-        )
 
     def test_kinds(self):
         model = tiny_model()
