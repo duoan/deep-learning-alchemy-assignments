@@ -1,10 +1,12 @@
 {
   "python.defaultInterpreterPath": "${workspaceFolder}/.venv",
-  "python.analysis.diagnosticMode": "workspace",
+  "python.languageServer": "None",
   "python.testing.pytestEnabled": true,
   "python.testing.unittestEnabled": false,
   "python.testing.pytestArgs": ["tests"],
   "python.testing.cwd": "${workspaceFolder}",
+  "ty.diagnosticMode": "workspace",
+  "ruff.lint.enable": true,
   "[python]": {
     "editor.defaultFormatter": "charliermarsh.ruff",
     "editor.formatOnSave": true,
@@ -27,12 +29,5 @@
     }
   },
   "terminal.integrated.defaultProfile.linux": "zsh",
-  "python.analysis.include": [
-    "*.py"
-  ],
-  "python.analysis.exclude": [
-    "*"
-  ],
-  "python.languageServer": "None",
   "git.ignoreLimitWarning": true
 }

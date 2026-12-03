@@ -7,8 +7,8 @@
     {
       "label": "Python: lint",
       "type": "process",
-      "command": "uvx",
-      "args": ["ruff", "check", ".", "--output-format", "concise"],
+      "command": "uv",
+      "args": ["run", "ruff", "check", ".", "--output-format", "concise"],
       "problemMatcher": {
         "owner": "ruff",
         "fileLocation": ["relative", "${workspaceFolder}"],
@@ -25,23 +25,42 @@
     {
       "label": "Python: fix lint",
       "type": "process",
-      "command": "uvx",
-      "args": ["ruff", "check", "--fix", "."],
+      "command": "uv",
+      "args": ["run", "ruff", "check", "--fix", "."],
       "problemMatcher": []
     },
     {
       "label": "Python: format",
       "type": "process",
-      "command": "uvx",
-      "args": ["ruff", "format", "."],
+      "command": "uv",
+      "args": ["run", "ruff", "format", "."],
       "problemMatcher": []
     },
     {
       "label": "Python: check formatting",
       "type": "process",
-      "command": "uvx",
-      "args": ["ruff", "format", "--check", "."],
+      "command": "uv",
+      "args": ["run", "ruff", "format", "--check", "."],
       "problemMatcher": []
+    },
+    {
+      "label": "Python: type check",
+      "type": "process",
+      "command": "uv",
+      "args": ["run", "ty", "check", "--output-format", "concise", "--color", "never"],
+      "problemMatcher": {
+        "owner": "ty",
+        "fileLocation": ["relative", "${workspaceFolder}"],
+        "pattern": {
+          "regexp": "^(.+):(\\d+):(\\d+): (error|warning|info)\\[([^\\]]+)\\] (.+)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "code": 5,
+          "message": 6
+        }
+      }
     },
     {
       "label": "Python: tests",

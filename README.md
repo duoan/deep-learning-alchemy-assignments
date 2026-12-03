@@ -123,23 +123,26 @@ from the Extensions panel (`@recommended`). After `uv sync`, the workspace uses
 different interpreter, run **Python: Select Interpreter** and choose `.venv`.
 
 Python files are formatted, imports sorted, and safe lint fixes applied on save
-using [Ruff](https://docs.astral.sh/ruff/editors/setup/). Shared rules live in
-`pyproject.toml`; Pylance also provides basic type checking.
+using [Ruff](https://docs.astral.sh/ruff/editors/setup/). Ruff reports lint
+diagnostics as you edit. The ty extension provides Python completions and
+navigation and automatically reports type diagnostics across the workspace.
+Use the **Python: type check** task to run the check on demand.
 
 Use **Tasks: Run Task** for linting, fixing lint, formatting, checking formatting,
-or running tests. The Ruff tasks use `uvx`, which downloads Ruff on first use;
-the editor extension includes its own Ruff executable. Command-line equivalents:
+or running tests. The tasks and editor use the Ruff and ty versions installed by
+`uv sync`. The equivalent commands are below.
 
 ```bash
-uvx ruff check .
-uvx ruff check --fix .
-uvx ruff format .
-uvx ruff format --check .
+uv run ruff check .
+uv run ruff check --fix .
+uv run ruff format .
+uv run ruff format --check .
+uv run ty check
 uv run pytest tests
 ```
 
-Lint and formatting checks may report existing issues; the setup does not
-reformat the repository. The fix and format tasks apply changes across the repo.
+Lint, formatting, and type checks may report existing issues. The fix and format
+tasks apply changes across the repo.
 
 ## 6. Configure Modal
 
