@@ -35,7 +35,13 @@ containing `include/cupti.h`, `include/cuda.h`, and `lib/libcupti.so.*` or `lib6
 uv run python -m profile.cupti build
 uv run python -m profile.cupti capture --sdk /path/to/sdk --output results/my-capture -- COMMAND
 uv run python -m profile.cupti export results/my-capture
+uv run python -m profile.cupti publish results/my-capture
 ```
+
+By default, `capture` and `publish` send a lightweight summary (config with local
+artifact paths, GPU/sync scalars, per-step series, top kernel/operator tables, and
+health/straggler alerts) to the `dl-alchemy-profile` Trackio project. Use
+`--metrics-backend wandb` for W&B or `--metrics-backend none` to disable.
 
 Output directories must be new. Builds are content-addressed under
 `results/profiling/cupti-build/` and are reused when source/SDK inputs match.

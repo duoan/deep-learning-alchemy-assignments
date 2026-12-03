@@ -208,6 +208,13 @@ def main() -> None:
         help="Collect tensor shapes and memory events (higher overhead)",
     )
     parser.add_argument("--output", type=Path)
+    from profile.tracking import (
+        add_metrics_cli_args,
+        options_from_args,
+        publish_benchmark,
+    )
+
+    add_metrics_cli_args(parser, default_backend="trackio")
     args = parser.parse_args()
     output = args.output or Path("results/profiling") / datetime.now(
         timezone.utc
@@ -237,6 +244,21 @@ def main() -> None:
     print(f"Mean step: {summary['mean_step_ms']:.3f} ms")
     print(f"Throughput: {summary['tokens_per_second']:,.0f} tokens/s")
     print(f"Artifacts: {output.resolve()}")
+    metrics_options = options_from_args(args)
+    if metrics_options.backend != "none":
+        try:
+            run_id = publish_benchmark(output, metrics_options)
+            print(
+                f"Metrics published ({metrics_options.backend}): "
+                f"project={metrics_options.project} run_id={run_id}"
+            )
+        except Exception as exc:
+            import sys
+
+            print(
+                f"Warning: failed to publish benchmark metrics ({metrics_options.backend}): {exc}",
+                file=sys.stderr,
+            )
 
 
 if __name__ == "__main__":

@@ -234,6 +234,26 @@ Reproduce with `OMP_NUM_THREADS=4 MKL_NUM_THREADS=4`, `--warmup 5`, and optional
 - `perfetto_export.py`: compact Perfetto binary protobuf (`.pftrace.gz`) exporter with flows, counters, and native `PerfSample` stacks.
 - `timeline.py`, `flamegraph_ui.py`, `timeline_theme.py`: offline multi-flamegraph, step-straggler, timeline, and Perfetto handoff workbench.
 - `benchmark.py`: standalone synthetic compute benchmark.
+- `tracking.py`: lightweight multi-backend (`trackio` / `wandb`) summary, per-step, table, and alert publisher.
+
+## Metrics tracking (Trackio & W&B)
+
+`profile.cupti capture` and `profile.benchmark` publish lightweight summaries
+(config with local artifact paths, summary scalars, per-step time series, top
+kernel/operator/module tables, and health/straggler alerts) to the dedicated
+`dl-alchemy-profile` Trackio project by default:
+
+```bash
+uv run trackio show --project dl-alchemy-profile
+```
+
+Switch to Weights & Biases with `--metrics-backend wandb`, or disable publishing
+with `--metrics-backend none`. Backfill existing capture or benchmark
+directories at any time (idempotent for Trackio):
+
+```bash
+uv run python -m profile.cupti publish results/profiling/compiled-d8-final
+```
 
 The package name `profile` is also used by Python's standard library. The small
 `__init__.py` compatibility entry re-exports the installed standard profiler API,

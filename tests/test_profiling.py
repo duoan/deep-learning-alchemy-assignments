@@ -35,6 +35,8 @@ def run_profile(output: Path, *extra: str) -> subprocess.CompletedProcess[str]:
             "1",
             "--output",
             str(output),
+            "--metrics-backend",
+            "none",
             *extra,
         ],
         cwd=ROOT,

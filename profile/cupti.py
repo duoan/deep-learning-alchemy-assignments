@@ -19,7 +19,10 @@ import sysconfig
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from profile.tracking import ProfileMetricsOptions
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = Path(__file__).with_name("cupti_native") / "collector.cpp"
@@ -115,6 +118,7 @@ def capture(
     cpu_rate: float = 10,
     operators: bool = False,
     provenance: bool = False,
+    metrics: ProfileMetricsOptions | None = None,
 ) -> int:
     """Run one process with environment-only injection and validate its capture."""
     if operators and provenance:
@@ -271,6 +275,20 @@ def capture(
             "Requested detailed analysis is incomplete; inspect attribution/compiler_provenance health_issues.",
             file=sys.stderr,
         )
+    if metrics is not None and metrics.backend != "none":
+        try:
+            from profile.tracking import publish_cupti_capture
+
+            run_id = publish_cupti_capture(output, metrics)
+            print(
+                f"Metrics published ({metrics.backend}): project={metrics.project} run_id={run_id}",
+                flush=True,
+            )
+        except Exception as exc:
+            print(
+                f"Warning: failed to publish CUPTI metrics ({metrics.backend}): {exc}",
+                file=sys.stderr,
+            )
     return returncode or (
         3
         if not summary["valid_complete"]
@@ -281,6 +299,12 @@ def capture(
 
 
 def main() -> None:
+    from profile.tracking import (
+        add_metrics_cli_args,
+        options_from_args,
+        publish_profile_dir,
+    )
+
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
     build = actions.add_parser("build", help="Build the native injection library")
@@ -314,9 +338,16 @@ def main() -> None:
         action="store_true",
         help="Compiled FX/Inductor source provenance; diagnostic recompilation, implies --layers",
     )
+    add_metrics_cli_args(run, default_backend="trackio")
     run.add_argument("command", nargs=argparse.REMAINDER)
     export = actions.add_parser("export", help="Re-export an existing raw capture")
     export.add_argument("capture_dir", type=Path)
+    publish = actions.add_parser(
+        "publish",
+        help="Publish existing CUPTI capture or benchmark directories to Trackio/W&B",
+    )
+    publish.add_argument("directories", nargs="+", type=Path)
+    add_metrics_cli_args(publish, default_backend="trackio")
     serve = actions.add_parser(
         "serve",
         help="Serve a capture directory locally for the flamegraph UI and 1-click Perfetto",
@@ -346,8 +377,21 @@ def main() -> None:
                     cpu_rate=args.cpu_rate,
                     operators=args.operators,
                     provenance=args.provenance,
+                    metrics=options_from_args(args),
                 )
             )
+        elif args.action == "publish":
+            options = options_from_args(args)
+            if options.backend == "none":
+                print("Metrics backend is 'none'; nothing to publish.", flush=True)
+                return
+            for directory in args.directories:
+                run_id = publish_profile_dir(directory, options)
+                print(
+                    f"Published {directory} ({options.backend}): "
+                    f"project={options.project} run_id={run_id}",
+                    flush=True,
+                )
         elif args.action == "serve":
             import functools
             import http.server
@@ -356,9 +400,10 @@ def main() -> None:
             directory = args.capture_dir.resolve()
             if not directory.is_dir():
                 raise RuntimeError(f"Capture directory not found: {directory}")
-            if not (directory / "timeline.html").exists() and (
-                directory / "trace.json"
-            ).exists():
+            if (
+                not (directory / "timeline.html").exists()
+                and (directory / "trace.json").exists()
+            ):
                 from profile.perfetto_export import write_perfetto_trace
                 from profile.timeline import write_timeline
 

@@ -1,9 +1,10 @@
 """Write and query experiment metrics in Weights & Biases."""
 
 from functools import partial
+from typing import Any
 
 from metrics.runs import MetricSample, RunMetrics
-from metrics.tracker import MetricTracker
+from metrics.tracker import AlertLevel, MetricTracker
 
 
 class WandbTracker(MetricTracker):
@@ -16,10 +17,11 @@ class WandbTracker(MetricTracker):
         name: str,
         metadata: dict,
         run_id: str | None,
+        group: str | None = None,
     ):
         import wandb
 
-        self.wandb = wandb
+        self.wandb: Any = wandb
         self.run = wandb.init(
             entity=entity,
             project=project,
@@ -28,6 +30,7 @@ class WandbTracker(MetricTracker):
             tags=list(tags),
             id=run_id,
             resume="allow" if run_id else None,
+            group=group,
         )
         self.run_id = self.run.id
         self.closed = False
@@ -37,6 +40,36 @@ class WandbTracker(MetricTracker):
 
     def log(self, metrics: dict, *, step: int, event: str) -> None:
         self.wandb.log({**metrics, "optimizer_step": step})
+
+    def log_table(
+        self,
+        name: str,
+        columns: list[str],
+        rows: list[list[Any]],
+        *,
+        step: int,
+        event: str,
+    ) -> None:
+        self.log(
+            {name: self.wandb.Table(columns=columns, data=rows)},
+            step=step,
+            event=event,
+        )
+
+    def alert(
+        self,
+        title: str,
+        text: str,
+        *,
+        level: AlertLevel = "warn",
+        step: int | None = None,
+        alert_id: str | None = None,
+    ) -> None:
+        self.wandb.alert(
+            title=title,
+            text=text,
+            level=getattr(self.wandb.AlertLevel, level.upper()),
+        )
 
     def finish(self, stats: dict, *, step: int, interrupted: bool) -> None:
         self.run.summary.update(stats)

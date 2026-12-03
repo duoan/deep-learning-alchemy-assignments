@@ -6,15 +6,19 @@ from abc import ABC, abstractmethod
 from contextlib import ExitStack
 from contextvars import ContextVar
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
+
+from utils import WANDB_ENTITY
 
 if TYPE_CHECKING:
     from checkpointing import TrainingCheckpointer
     from train import TrainConfig
 
 MetricsBackend = Literal["trackio", "wandb", "none"]
+AlertLevel = Literal["info", "warn", "error"]
 TRACKIO_PROJECT = "dl-alchemy"
+PROFILE_TRACKIO_PROJECT = "dl-alchemy-profile"
 
 
 class MetricTracker(ABC):
@@ -24,6 +28,30 @@ class MetricTracker(ABC):
     @abstractmethod
     def log(self, metrics: dict, *, step: int, event: str) -> None:
         """Record the metrics measured at an optimizer step."""
+
+    def log_table(
+        self,
+        name: str,
+        columns: list[str],
+        rows: list[list[Any]],
+        *,
+        step: int,
+        event: str,
+    ) -> None:
+        """Record a structured table at a given step."""
+        raise NotImplementedError
+
+    def alert(
+        self,
+        title: str,
+        text: str,
+        *,
+        level: AlertLevel = "warn",
+        step: int | None = None,
+        alert_id: str | None = None,
+    ) -> None:
+        """Emit a structured diagnostic alert for this run."""
+        raise NotImplementedError
 
     @abstractmethod
     def finish(self, stats: dict, *, step: int, interrupted: bool) -> None:
@@ -36,6 +64,28 @@ class MetricTracker(ABC):
 
 class _DisabledTracker(MetricTracker):
     def log(self, metrics: dict, *, step: int, event: str) -> None:
+        pass
+
+    def log_table(
+        self,
+        name: str,
+        columns: list[str],
+        rows: list[list[Any]],
+        *,
+        step: int,
+        event: str,
+    ) -> None:
+        pass
+
+    def alert(
+        self,
+        title: str,
+        text: str,
+        *,
+        level: AlertLevel = "warn",
+        step: int | None = None,
+        alert_id: str | None = None,
+    ) -> None:
         pass
 
     def finish(self, stats: dict, *, step: int, interrupted: bool) -> None:
@@ -53,6 +103,45 @@ def _new_metrics_run_id(backend: MetricsBackend) -> str:
 _active_tracker: ContextVar[MetricTracker | None] = ContextVar(
     "active_metric_tracker", default=None
 )
+
+
+def open_metric_tracker(
+    *,
+    backend: MetricsBackend,
+    project: str,
+    name: str,
+    metadata: dict[str, Any],
+    tags: tuple[str, ...] = (),
+    group: str | None = None,
+    wandb_entity: str = WANDB_ENTITY,
+    run_id: str | None = None,
+    output: Path | None = None,
+) -> MetricTracker:
+    """Create a standalone MetricTracker for non-training callers such as profiling."""
+    if backend == "trackio":
+        from metrics.backends.trackio import TrackioTracker
+
+        return TrackioTracker(
+            project=project,
+            name=name,
+            metadata=metadata,
+            run_id=run_id or _new_metrics_run_id(backend),
+            output=output,
+            group=group,
+        )
+    if backend == "wandb":
+        from metrics.backends.wandb import WandbTracker
+
+        return WandbTracker(
+            project=project,
+            entity=wandb_entity,
+            tags=tags,
+            name=name,
+            metadata=metadata,
+            run_id=run_id,
+            group=group,
+        )
+    return _DisabledTracker()
 
 
 def start_metric_tracker(

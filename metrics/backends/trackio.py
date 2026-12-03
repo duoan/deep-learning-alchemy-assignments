@@ -4,9 +4,10 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 from metrics.runs import MetricSample, RunMetrics
-from metrics.tracker import MetricTracker
+from metrics.tracker import AlertLevel, MetricTracker
 
 BATCH_SIZE = 128
 
@@ -20,6 +21,7 @@ class TrackioTracker(MetricTracker):
         metadata: dict,
         run_id: str,
         output: Path | None,
+        group: str | None = None,
     ):
         from trackio.sqlite_storage import SQLiteStorage
         from trackio.utils import to_json_safe
@@ -29,6 +31,8 @@ class TrackioTracker(MetricTracker):
         self.name = name
         self.run_id = run_id
         self.metadata = to_json_safe(metadata)
+        if group is not None and "_Group" not in self.metadata:
+            self.metadata["_Group"] = group
         self.output = output
         self.records: list[dict] = []
         self.log_config = True
@@ -51,6 +55,54 @@ class TrackioTracker(MetricTracker):
             )
         )
         self.log_config = False
+        if len(self.records) >= BATCH_SIZE:
+            self.flush()
+
+    def log_table(
+        self,
+        name: str,
+        columns: list[str],
+        rows: list[list[Any]],
+        *,
+        step: int,
+        event: str,
+    ) -> None:
+        from trackio.table import Table
+        from trackio.utils import to_json_safe
+
+        table = Table(columns=columns, data=rows)
+        self.log(
+            {name: to_json_safe(table._to_dict(self.project, self.name, step))},
+            step=step,
+            event=event,
+        )
+
+    def alert(
+        self,
+        title: str,
+        text: str,
+        *,
+        level: AlertLevel = "warn",
+        step: int | None = None,
+        alert_id: str | None = None,
+    ) -> None:
+        from trackio.fragments import alert_record
+
+        self.records.append(
+            alert_record(
+                {
+                    "project": self.project,
+                    "run": self.name,
+                    "run_id": self.run_id,
+                    "title": title,
+                    "text": text,
+                    "level": level,
+                    "step": step,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "alert_id": f"{self.run_id}:{alert_id}" if alert_id else None,
+                }
+            )
+        )
         if len(self.records) >= BATCH_SIZE:
             self.flush()
 

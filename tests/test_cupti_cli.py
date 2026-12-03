@@ -16,8 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
+    cli_args = list(args)
+    if cli_args and cli_args[0] == "capture" and "--metrics-backend" not in cli_args:
+        cli_args = ["capture", "--metrics-backend", "none", *cli_args[1:]]
     return subprocess.run(
-        [sys.executable, "-m", "profile.cupti", *args],
+        [sys.executable, "-m", "profile.cupti", *cli_args],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -134,6 +137,8 @@ torch.cuda.synchronize()
             "-m",
             "profile.cupti",
             "capture",
+            "--metrics-backend",
+            "none",
             "--flush-ms",
             "100",
             "--output",
@@ -186,6 +191,8 @@ def test_capture_forwards_sigterm_and_reaps_its_workload(tmp_path, native_sdk):
             "-m",
             "profile.cupti",
             "capture",
+            "--metrics-backend",
+            "none",
             "--output",
             str(output),
             "--",
