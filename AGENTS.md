@@ -12,6 +12,11 @@ for previous implementations.
 Write all new and changed code to follow the project's Ruff lint and formatting
 rules and pass ty from the first draft.
 
+## Write code comments in English
+
+Write all code comments and docstrings in English; do not write Chinese comments
+in code.
+
 ## Check every code change
 
 From the repository root, automatically run all three checks after completing a
