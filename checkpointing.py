@@ -3,10 +3,11 @@ from __future__ import annotations
 import json
 import os
 import random
+import shutil
 import signal
 import time
 import uuid
-from collections.abc import Generator, Iterable, Mapping
+from collections.abc import Generator, Iterable, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -76,7 +77,8 @@ class TrainingCheckpoint(_OptionalCheckpointState):
 
 def _to_cpu_snapshot(obj: object) -> object:
     if torch.is_tensor(obj):
-        return obj.detach().cpu().clone()
+        detached = obj.detach()
+        return detached.cpu() if detached.is_cuda else detached.clone()
     if isinstance(obj, dict):
         return {key: _to_cpu_snapshot(value) for key, value in obj.items()}
     if isinstance(obj, list):
@@ -84,6 +86,66 @@ def _to_cpu_snapshot(obj: object) -> object:
     if isinstance(obj, tuple):
         return tuple(_to_cpu_snapshot(value) for value in obj)
     return obj
+
+
+def _snapshot_to_pinned_cpu(
+    obj: object,
+    pinned_buffers: dict[tuple[object, ...], Tensor],
+    path: tuple[object, ...] = (),
+    cuda_devices: set[torch.device] | None = None,
+) -> tuple[object, list[torch.cuda.Event]]:
+    devices = set() if cuda_devices is None else cuda_devices
+    if torch.is_tensor(obj):
+        detached = obj.detach()
+        if detached.is_cuda:
+            devices.add(detached.device)
+            buf = pinned_buffers.get(path)
+            if (
+                buf is None
+                or buf.shape != detached.shape
+                or buf.dtype != detached.dtype
+            ):
+                buf = torch.empty(
+                    detached.shape,
+                    dtype=detached.dtype,
+                    device="cpu",
+                    pin_memory=True,
+                )
+                pinned_buffers[path] = buf
+            buf.copy_(detached, non_blocking=True)
+            snapshot_obj: object = buf
+        else:
+            snapshot_obj = detached.clone()
+    elif isinstance(obj, dict):
+        snapshot_obj = {
+            key: _snapshot_to_pinned_cpu(value, pinned_buffers, (*path, key), devices)[
+                0
+            ]
+            for key, value in obj.items()
+        }
+    elif isinstance(obj, list):
+        snapshot_obj = [
+            _snapshot_to_pinned_cpu(value, pinned_buffers, (*path, idx), devices)[0]
+            for idx, value in enumerate(obj)
+        ]
+    elif isinstance(obj, tuple):
+        snapshot_obj = tuple(
+            _snapshot_to_pinned_cpu(value, pinned_buffers, (*path, idx), devices)[0]
+            for idx, value in enumerate(obj)
+        )
+    else:
+        snapshot_obj = obj
+
+    if cuda_devices is not None:
+        return snapshot_obj, []
+
+    events: list[torch.cuda.Event] = []
+    for device in devices:
+        with torch.cuda.device(device):
+            event = torch.cuda.Event()
+            event.record()
+            events.append(event)
+    return snapshot_obj, events
 
 
 def capture_rng_state() -> RNGState:
@@ -108,15 +170,30 @@ def restore_rng_state(state: RNGState | None) -> None:
         torch.set_rng_state(state["torch"])
     if "cuda" in state and torch.cuda.is_available():
         cuda_states = state["cuda"]
-        for device_idx, device_state in enumerate(cuda_states[: torch.cuda.device_count()]):
+        for device_idx, device_state in enumerate(
+            cuda_states[: torch.cuda.device_count()]
+        ):
             torch.cuda.set_rng_state(device_state, device=device_idx)
 
 
 def _atomic_torch_save(
-    payload: TrainingCheckpoint, tmp_path: Path, final_path: Path
+    payload: TrainingCheckpoint,
+    targets: Sequence[tuple[Path, Path]],
+    events: Sequence[torch.cuda.Event] = (),
 ) -> None:
-    torch.save(payload, tmp_path)
-    os.replace(tmp_path, final_path)
+    for event in events:
+        event.synchronize()
+    if not targets:
+        return
+    first_tmp, _ = targets[0]
+    torch.save(payload, first_tmp)
+    for extra_tmp, _ in targets[1:]:
+        try:
+            os.link(first_tmp, extra_tmp)
+        except OSError:
+            shutil.copy2(first_tmp, extra_tmp)
+    for tmp_path, final_path in targets:
+        os.replace(tmp_path, final_path)
 
 
 def _atomic_json_write(payload: _RunState, tmp_path: Path, final_path: Path) -> None:
@@ -134,12 +211,14 @@ class AsyncCheckpointManager:
         self.run_state_path = self.run_dir / "run_state.json"
         self._executor = ThreadPoolExecutor(max_workers=1) if enabled else None
         self._pending_future: Future[None] | None = None
+        self._pinned_buffers: dict[tuple[object, ...], Tensor] = {}
 
     def close(self) -> None:
         self.wait()
         if self._executor is not None:
             self._executor.shutdown(wait=True)
             self._executor = None
+        self._pinned_buffers.clear()
 
     def wait(self) -> None:
         if self._pending_future is not None:
@@ -198,12 +277,15 @@ class AsyncCheckpointManager:
         tmp_path = self.run_dir / f"run_state.tmp.{os.getpid()}.{uuid.uuid4().hex}.json"
         _atomic_json_write(state, tmp_path, self.run_state_path)
 
-    def _save_async(
-        self, payload: TrainingCheckpoint, final_path: PathLike, force: bool = False
+    def save_targets_async(
+        self,
+        payload: TrainingCheckpoint,
+        final_paths: Sequence[PathLike],
+        force: bool = False,
     ) -> bool:
-        if not self.enabled:
+        if not self.enabled or not final_paths:
             return False
-        final_path = Path(final_path)
+        resolved_paths = [Path(path) for path in final_paths]
         self.run_dir.mkdir(parents=True, exist_ok=True)
         if self.has_pending_write():
             completed_steps = payload.get("completed_steps", "unknown")
@@ -214,28 +296,41 @@ class AsyncCheckpointManager:
                 )
                 return False
             self.wait()
-        snapshot = cast(TrainingCheckpoint, _to_cpu_snapshot(payload))
-        tmp_path = final_path.with_name(
-            f"{final_path.stem}.tmp.{os.getpid()}.{uuid.uuid4().hex}"
-            f"{final_path.suffix}"
-        )
+        snapshot_obj, events = _snapshot_to_pinned_cpu(payload, self._pinned_buffers)
+        snapshot = cast(TrainingCheckpoint, snapshot_obj)
+        targets = [
+            (
+                final_path.with_name(
+                    f"{final_path.stem}.tmp.{os.getpid()}.{uuid.uuid4().hex}"
+                    f"{final_path.suffix}"
+                ),
+                final_path,
+            )
+            for final_path in resolved_paths
+        ]
+        target_desc = ", ".join(str(path) for path in resolved_paths)
         print(
             f"Saving async checkpoint for step {snapshot['completed_steps']} "
-            f"to {final_path}"
+            f"to {target_desc}"
         )
         assert self._executor is not None
         self._pending_future = self._executor.submit(
             _atomic_torch_save,
             snapshot,
-            tmp_path,
-            final_path,
+            targets,
+            events,
         )
         return True
+
+    def _save_async(
+        self, payload: TrainingCheckpoint, final_path: PathLike, force: bool = False
+    ) -> bool:
+        return self.save_targets_async(payload, [final_path], force=force)
 
     def save_latest_async(
         self, payload: TrainingCheckpoint, force: bool = False
     ) -> bool:
-        return self._save_async(payload, self.latest_path, force=force)
+        return self.save_targets_async(payload, [self.latest_path], force=force)
 
     def step_checkpoint_path(self, completed_steps: int) -> Path:
         return self.run_dir / f"step_{completed_steps}.pt"
@@ -243,9 +338,9 @@ class AsyncCheckpointManager:
     def save_step_async(
         self, payload: TrainingCheckpoint, completed_steps: int
     ) -> bool:
-        return self._save_async(
+        return self.save_targets_async(
             payload,
-            self.step_checkpoint_path(completed_steps),
+            [self.step_checkpoint_path(completed_steps)],
             force=True,
         )
 
@@ -261,9 +356,7 @@ def normalize_checkpoint_steps(checkpoint_steps: Iterable[object]) -> tuple[int,
     seen = set()
     for step in checkpoint_steps:
         if not isinstance(step, int) or isinstance(step, bool):
-            raise TypeError(
-                f"keep_checkpoint_steps must contain ints, got {step!r}."
-            )
+            raise TypeError(f"keep_checkpoint_steps must contain ints, got {step!r}.")
         if step <= 0:
             raise ValueError(f"keep_checkpoint_steps must be positive, got {step}.")
         if step in seen:
@@ -473,15 +566,16 @@ class TrainingCheckpointer:
             "metadata": self.metadata,
             **(extra_state or {}),
         }
-        saved = False
+        targets: list[Path] = []
         if should_save_latest:
-            saved = self.manager.save_latest_async(
-                payload,
-                force=completed_training or force,
-            )
+            targets.append(self.manager.latest_path)
         if should_save_step:
-            saved = self.manager.save_step_async(payload, completed_steps) or saved
-        return saved
+            targets.append(self.manager.step_checkpoint_path(completed_steps))
+        return self.manager.save_targets_async(
+            payload,
+            targets,
+            force=completed_training or force or should_save_step,
+        )
 
     def save_final_model(
         self,
