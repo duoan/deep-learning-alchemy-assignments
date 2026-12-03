@@ -255,6 +255,11 @@ directories at any time (idempotent for Trackio):
 uv run python -m profile.cupti publish results/profiling/compiled-d8-final
 ```
 
+For `launch_training_jobs(..., local=True)` (e.g. `experiments/a1_basics/p1_hyperparameters.py --local`),
+`TrainConfig.cupti_profile` defaults to `None`: local CUDA runs within `cupti_max_steps` (default `500`)
+automatically run through `profile.cupti.capture` and publish to Trackio/W&B; longer runs skip auto-capture
+with a warning unless `cupti_profile=True` is set explicitly. Remote Modal runs keep CUPTI disabled.
+
 The package name `profile` is also used by Python's standard library. The small
 `__init__.py` compatibility entry re-exports the installed standard profiler API,
 so `cProfile`, PyTorch compilation, and `python -m profile` continue working.

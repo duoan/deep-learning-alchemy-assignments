@@ -63,3 +63,129 @@ def test_local_launcher_does_not_start_next_config_after_interrupt(monkeypatch):
             modal_train.launch_training_jobs([first, second], local=True)
     finally:
         fixture.doCleanups()
+
+
+def test_local_launcher_auto_cupti_for_short_run(tmp_path, monkeypatch):
+    import pickle
+    from pathlib import Path
+
+    import modal_train
+
+    captured: dict = {}
+
+    def fake_capture(command, output, **kwargs):
+        captured["command"] = command
+        captured["output"] = output
+        captured["kwargs"] = kwargs
+        captured["config"] = pickle.loads(Path(command[-1]).read_bytes())
+        return 0
+
+    monkeypatch.setattr("torch.cuda.is_available", lambda: True)
+    monkeypatch.setattr("torch.cuda.device_count", lambda: 1)
+    monkeypatch.setattr("profile.cupti.capture", fake_capture)
+    train_fn = Mock()
+    monkeypatch.setattr("train.train", train_fn)
+
+    cfg = TrainConfig(
+        run_name="short-cupti",
+        stop_at_step=10,
+        cupti_output_dir=tmp_path / "cap",
+        metrics_backend="none",
+    )
+    modal_train.launch_training_jobs([cfg], local=True)
+
+    train_fn.assert_not_called()
+    assert captured["output"] == tmp_path / "cap"
+    assert captured["command"][1:3] == ["-m", "profile.cupti_train"]
+    assert captured["config"].run_name == "short-cupti"
+    assert captured["config"].batch_size == 32
+    assert captured["kwargs"]["layers"] is True
+    assert captured["kwargs"]["metrics"].backend == "none"
+
+
+def test_local_launcher_skips_auto_cupti_when_exceeding_max_steps(monkeypatch, capsys):
+    import modal_train
+
+    monkeypatch.setattr("torch.cuda.is_available", lambda: True)
+    monkeypatch.setattr("torch.cuda.device_count", lambda: 1)
+    capture_fn = Mock()
+    monkeypatch.setattr("profile.cupti.capture", capture_fn)
+    train_fn = Mock()
+    monkeypatch.setattr("train.train", train_fn)
+
+    cfg = TrainConfig(run_name="long-run", num_train_sequences=600_000)
+    modal_train.launch_training_jobs([cfg], local=True)
+
+    capture_fn.assert_not_called()
+    train_fn.assert_called_once()
+    assert "Skipping auto CUPTI capture" in capsys.readouterr().err
+
+
+def test_local_launcher_cupti_profile_false_disables_capture(monkeypatch):
+    import modal_train
+
+    monkeypatch.setattr("torch.cuda.is_available", lambda: True)
+    monkeypatch.setattr("torch.cuda.device_count", lambda: 1)
+    capture_fn = Mock()
+    monkeypatch.setattr("profile.cupti.capture", capture_fn)
+    train_fn = Mock()
+    monkeypatch.setattr("train.train", train_fn)
+
+    cfg = TrainConfig(run_name="no-cupti", stop_at_step=5, cupti_profile=False)
+    modal_train.launch_training_jobs([cfg], local=True)
+
+    capture_fn.assert_not_called()
+    train_fn.assert_called_once()
+
+
+def test_local_launcher_cupti_profile_true_forces_long_run(
+    tmp_path, monkeypatch, capsys
+):
+    import modal_train
+
+    monkeypatch.setattr("torch.cuda.is_available", lambda: True)
+    monkeypatch.setattr("torch.cuda.device_count", lambda: 1)
+    capture_fn = Mock(return_value=0)
+    monkeypatch.setattr("profile.cupti.capture", capture_fn)
+    train_fn = Mock()
+    monkeypatch.setattr("train.train", train_fn)
+
+    cfg = TrainConfig(
+        run_name="forced-cupti",
+        num_train_sequences=600_000,
+        cupti_profile=True,
+        cupti_output_dir=tmp_path / "forced",
+    )
+    modal_train.launch_training_jobs([cfg], local=True)
+
+    train_fn.assert_not_called()
+    capture_fn.assert_called_once()
+    assert "Warning: forcing continuous CUPTI capture" in capsys.readouterr().err
+
+
+def test_checked_train_config_rejects_cupti_and_torch_profiler():
+    from train import checked_train_config
+
+    with pytest.raises(ValueError, match="cupti_profile=True"):
+        checked_train_config(TrainConfig(cupti_profile=True, profile=True))
+
+    with pytest.raises(ValueError, match="cupti_max_steps"):
+        checked_train_config(TrainConfig(cupti_max_steps=0))
+
+
+def test_local_launcher_stops_on_cupti_keyboard_interrupt(tmp_path, monkeypatch):
+    import modal_train
+
+    monkeypatch.setattr("torch.cuda.is_available", lambda: True)
+    monkeypatch.setattr("torch.cuda.device_count", lambda: 1)
+    capture_fn = Mock(return_value=130)
+    monkeypatch.setattr("profile.cupti.capture", capture_fn)
+
+    configs = [
+        TrainConfig(run_name="first", stop_at_step=5, cupti_output_dir=tmp_path / "c"),
+        TrainConfig(run_name="second", stop_at_step=5, cupti_output_dir=tmp_path / "c"),
+    ]
+    with pytest.raises(KeyboardInterrupt):
+        modal_train.launch_training_jobs(configs, local=True)
+
+    capture_fn.assert_called_once()

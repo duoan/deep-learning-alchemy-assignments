@@ -151,6 +151,16 @@ class TrainConfig:
     profile_active_steps: int = 3
     profile_detailed: bool = False
     profile_with_stack: bool = False
+    # Optional external CUPTI capture for local CUDA launches.
+    # None enables CUPTI automatically on local CUDA runs within cupti_max_steps
+    # (and keeps it disabled on remote Modal runs). Set True/False to force on/off.
+    cupti_profile: bool | None = None
+    cupti_layers: bool = True
+    cupti_cpu_rate: float = 10.0
+    cupti_operators: bool = False
+    cupti_provenance: bool = False
+    cupti_output_dir: str | Path | None = None
+    cupti_max_steps: int | None = 500
     model_dir: str | Path = MODEL_DIR
     wandb_entity: str = WANDB_ENTITY
     wandb_project: str = WANDB_PROJECT
@@ -610,6 +620,16 @@ def checked_train_config(config: TrainConfig) -> TrainConfig:
             value = getattr(config, name)
             if not isinstance(value, int) or isinstance(value, bool) or value < minimum:
                 raise ValueError(f"{name} must be an integer >= {minimum}.")
+    if config.cupti_profile is True and config.profile:
+        raise ValueError(
+            "cupti_profile=True cannot be combined with profile=True (torch.profiler)."
+        )
+    if config.cupti_max_steps is not None and (
+        not isinstance(config.cupti_max_steps, int)
+        or isinstance(config.cupti_max_steps, bool)
+        or config.cupti_max_steps < 1
+    ):
+        raise ValueError("cupti_max_steps must be positive or None.")
     if config.optimizer_name not in {"adamw", "sgd"}:
         raise ValueError(
             f"optimizer_name must be 'adamw' or 'sgd', got {config.optimizer_name!r}."

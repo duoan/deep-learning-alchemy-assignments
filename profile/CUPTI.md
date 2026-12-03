@@ -43,6 +43,14 @@ artifact paths, GPU/sync scalars, per-step series, top kernel/operator tables, a
 health/straggler alerts) to the `dl-alchemy-profile` Trackio project. Use
 `--metrics-backend wandb` for W&B or `--metrics-backend none` to disable.
 
+For local experiment launchers (`launch_training_jobs(..., local=True)`),
+`TrainConfig` exposes `cupti_profile: bool | None = None`, `cupti_layers: bool = True`,
+`cupti_cpu_rate: float = 10.0`, `cupti_operators: bool = False`,
+`cupti_provenance: bool = False`, `cupti_output_dir: str | Path | None = None`,
+and `cupti_max_steps: int | None = 500`. With `cupti_profile=None`, short local
+runs (`<= cupti_max_steps`) automatically capture and publish; longer runs skip
+auto-capture with a warning unless `cupti_profile=True` is set explicitly.
+
 Output directories must be new. Builds are content-addressed under
 `results/profiling/cupti-build/` and are reused when source/SDK inputs match.
 
