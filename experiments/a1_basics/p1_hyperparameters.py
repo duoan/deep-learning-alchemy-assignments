@@ -55,7 +55,12 @@ ABLATION_GROUPS: dict[str, list[TrainConfig]] = {
         for warmup in (0.0, 0.01, 0.1)
     ],
     "1b_bs_x_wd": [
-        TrainConfig(batch_size=bs, weight_decay=wd)
+        TrainConfig(
+            batch_size=bs,
+            weight_decay=wd,
+            num_micro_batches=2 if bs == 256 else 1,
+            torch_compile_mode="default" if bs == 256 else "reduce-overhead",
+        )
         for bs in (16, 256)
         for wd in (0.03, 0.3)
     ],
