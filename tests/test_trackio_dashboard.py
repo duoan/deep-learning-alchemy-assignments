@@ -31,3 +31,18 @@ def test_trackio_frontend_defaults_to_latest_run_without_overriding_run_links(tm
     dashboard = (frontend / entry.group(1)).read_text()
     assert "if(r.length===0&&s.length===0)return EM(i);" in dashboard
     assert 'Ue=Q(!l().length&&Jn("run_ids")==null&&!Jn("runs"))' in dashboard
+
+
+def test_trackio_frontend_includes_metric_comparison(tmp_path):
+    from trackio.frontend_config import BUNDLED_FRONTEND_DIR
+
+    frontend = prepare_frontend(BUNDLED_FRONTEND_DIR, tmp_path / "frontend")
+    html = (frontend / "index.html").read_text()
+    entry = re.search(r'src="/(assets/[^\"]+\.js)"', html)
+    assert entry is not None
+    dashboard = (frontend / entry.group(1)).read_text()
+    assert 'from "/metric-comparison.js?v=' in dashboard
+    assert 'class="metric-comparison"><summary>Compare metrics</summary>' in dashboard
+    assert (frontend / "metric-comparison.js").is_file()
+    assert (frontend / "metric-comparison.css").is_file()
+    assert 'href="/metric-comparison.css"' in html

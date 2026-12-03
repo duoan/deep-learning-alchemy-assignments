@@ -1,0 +1,52 @@
+.metric-comparison {
+  margin-block-end: 16px;
+  border: 1px solid var(--border-color-primary, currentColor);
+  border-radius: var(--radius-lg, 8px);
+  background: var(--background-fill-primary, transparent);
+}
+
+.metric-comparison > summary {
+  padding: 10px 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.metric-comparison-picker {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.metric-comparison-picker input[type="search"] {
+  width: min(100%, 28rem);
+  padding: 6px 8px;
+  font: inherit;
+  color: inherit;
+  background: var(--background-fill-secondary, transparent);
+  border: 1px solid var(--border-color-primary, currentColor);
+  border-radius: var(--radius-md, 6px);
+}
+
+.metric-comparison-options {
+  max-height: 10rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.metric-comparison-options > label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.metric-comparison-picker > p {
+  margin: 0;
+  color: var(--body-text-color-subdued, inherit);
+}
+
+.metric-comparison > .plot-container {
+  margin: 0 12px 12px;
+}

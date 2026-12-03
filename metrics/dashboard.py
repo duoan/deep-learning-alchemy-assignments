@@ -1,4 +1,4 @@
-"""Launch the local Trackio dashboard with collapsible metric branches."""
+"""Launch the local Trackio dashboard with project metric controls."""
 
 import re
 import shutil
@@ -8,6 +8,46 @@ from pathlib import Path
 
 DASHBOARD_ASSETS = Path(__file__).with_name("dashboard_assets")
 ENTRY_PATTERN = re.compile(r'src="/(assets/[^"]+\.js)"')
+
+
+# Wire the comparison controls into the Metrics page's existing Svelte state.
+METRIC_COMPARISON_COMPONENT = """
+function setupMetricComparison(panel) {
+  const open = Q(false);
+  const selected = Q([]);
+  const availableSelection = le(() => h(selected).filter(metric => h(x).includes(metric)));
+  const plot = le(() => {
+    if (!h(open) || h(availableSelection).length < 2) return null;
+    return buildMetricComparison(h(availableSelection), h(_), r().length > 1, ie, s0);
+  });
+  const updatePicker = createMetricPicker(panel.querySelector(".metric-comparison-picker"),
+    (metric, checked) => {
+      const next = checked ? [...h(selected), metric] : h(selected).filter(name => name !== metric);
+      C(selected, next);
+    }
+  );
+  panel.addEventListener("toggle", () => C(open, panel.open));
+  ee(() => {
+    if (h(open)) updatePicker(h(x), h(availableSelection));
+  });
+  const renderChart = chart => Sb(chart, {
+    get data() { return h(plot).data; },
+    get colorMap() { return h(plot).colorMap; },
+    get yExtent() { return h(plot).yExtent; },
+    get xLabel() { return h(_); },
+    get xLim() { return h($); },
+    get logScaleX() { return u(); },
+    get logScaleY() { return c(); },
+    get colorLabel() { return r().length > 1 ? "Metric · Run" : "Metric"; },
+    x: "x", y: "value", yLabel: "Value",
+    colorField: "series", colorDisplayField: "label",
+    onSelect: ft, onResetZoom: xe,
+  });
+  K(panel.lastChild, show => {
+    if (h(plot)?.data.length) show(renderChart);
+  });
+}
+"""
 
 
 def patch_dashboard(bundle: str) -> str:
@@ -39,6 +79,24 @@ def patch_dashboard(bundle: str) -> str:
             'ea(()=>DG("metrics",',
             'ea(()=>metricTree.mount(h(B)));ea(()=>DG("metrics",',
         ),
+        (
+            'JFe=O("<!> <!> <!>",1),',
+            "JFe=O('<details "
+            'class="metric-comparison"><summary>Compare metrics</summary><div '
+            'class="metric-comparison-picker"></div><!></details> <!> <!> <!>\',1),',
+        ),
+        (
+            "var je=ZFe(),nt=w(je);",
+            METRIC_COMPARISON_COMPONENT + "var je=ZFe(),nt=w(je);",
+        ),
+        (
+            "ce=W=>{var ae=JFe(),ue=ot(ae);",
+            "ce=W=>{var ae=JFe(),panel=ot(ae),ue=A(panel,2);setupMetricComparison(panel);",
+        ),
+        (
+            'h(B).querySelectorAll(".plot-container[data-metric]")',
+            'h(B).querySelectorAll(".plot-container[data-metric]:not(.metric-comparison *)")',
+        ),
         # Pass the scale settings to both chart layouts on each metrics page.
         (
             "Sb(de,{get data(){return h(We)},",
@@ -62,12 +120,13 @@ def patch_dashboard(bundle: str) -> str:
         ),
         (
             'c=ne(t,"yLabel",3,""),',
-            'c=ne(t,"yLabel",3,""),logScaleX=ne(t,"logScaleX",3,!1),'
+            'c=ne(t,"yLabel",3,""),xLabel=ne(t,"xLabel",3,""),'
+            'logScaleX=ne(t,"logScaleX",3,!1),'
             'logScaleY=ne(t,"logScaleY",3,!1),',
         ),
         (
             "St=h(T),Ct=[];",
-            "xTitle=logScaleX()?`log(${r()})`:r(),"
+            "xTitle=logScaleX()?`log(${xLabel()||r()})`:xLabel()||r(),"
             "St=logScaleY()?`log(${h(T)})`:h(T),Ct=[];",
         ),
         (
@@ -76,17 +135,23 @@ def patch_dashboard(bundle: str) -> str:
         ),
         (
             "encoding:{y:{title:St}}",
-            "encoding:{...logScaleX()?{x:{title:xTitle}}:{},y:{title:St}}",
+            "encoding:{...logScaleX()||xLabel()?{x:{title:xTitle}}:{},y:{title:St}}",
         ),
         # Rebuild the line plot even when the numeric domains are unchanged.
         (
             r"${!!m()}\0${Ee}\0${De}`}",
-            r"${!!m()}\0${logScaleX()}\0${logScaleY()}\0${Ee}\0${De}`}",
+            r"${!!m()}\0${xLabel()}\0${logScaleX()}\0${logScaleY()}\0${Ee}\0${De}`}",
         ),
         (
             "Lt(()=>{n(),i(),r(),h(q),h(he),p(),g(),d(),h($),h(E),h(F),Ie()})",
             "Lt(()=>{n(),i(),r(),h(q),h(he),p(),g(),d(),h($),h(E),h(F),"
-            "logScaleX(),logScaleY(),Ie()})",
+            "xLabel(),logScaleX(),logScaleY(),Ie()})",
+        ),
+        # Keep a marker visible for a metric with only one sample in its series.
+        (
+            'tooltip:Ct,opacity:{condition:{param:"hover",empty:!1,value:1},value:0}',
+            'tooltip:Ct,opacity:{condition:[{param:"hover",empty:!1,value:1},'
+            '{test:"datum.singlePoint",value:1}],value:0}',
         ),
         # Single-point bar charts have a numeric Y axis and a categorical X axis.
         (
@@ -121,7 +186,7 @@ def patch_dashboard(bundle: str) -> str:
 
 
 def prepare_frontend(bundled: Path, destination: Path) -> Path:
-    """Layer metric navigation over the dashboard shipped with Trackio."""
+    """Layer project controls over the dashboard shipped with Trackio."""
     html = (bundled / "index.html").read_text(encoding="utf-8")
     html, closing_head, body = html.partition("</head>")
     if not closing_head:
@@ -131,13 +196,16 @@ def prepare_frontend(bundled: Path, destination: Path) -> Path:
     if entry is None:
         raise ValueError("The bundled Trackio dashboard has no JavaScript entry.")
     bundle = (bundled / entry.group(1)).read_text(encoding="utf-8")
-    tree_version = sha256(
-        (DASHBOARD_ASSETS / "metric-tree.js").read_bytes()
-    ).hexdigest()[:12]
-    patched_bundle = (
-        f'import {{createMetricTree}} from "/metric-tree.js?v={tree_version}";\n'
-        + patch_dashboard(bundle)
-    )
+    imports = []
+    for filename, names in (
+        ("metric-tree.js", "createMetricTree"),
+        ("metric-comparison.js", "createMetricPicker, buildMetricComparison"),
+    ):
+        asset_version = sha256((DASHBOARD_ASSETS / filename).read_bytes()).hexdigest()[
+            :12
+        ]
+        imports.append(f'import {{{names}}} from "/{filename}?v={asset_version}";\n')
+    patched_bundle = "".join(imports) + patch_dashboard(bundle)
     version = sha256(patched_bundle.encode()).hexdigest()[:12]
     patched_entry = f"assets/metric-dashboard-{version}.js"
     html = html[: entry.start(1)] + patched_entry + html[entry.end(1) :]
@@ -148,6 +216,7 @@ def prepare_frontend(bundled: Path, destination: Path) -> Path:
     (destination / "index.html").write_text(
         html
         + '<link rel="stylesheet" href="/metric-tree.css">\n'
+        + '<link rel="stylesheet" href="/metric-comparison.css">\n'
         + closing_head
         + body,
         encoding="utf-8",

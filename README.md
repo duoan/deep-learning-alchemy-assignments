@@ -181,6 +181,11 @@ bin/trackio.sh start
 The dashboard defaults to the latest run. Select runs in the sidebar to compare
 them, or open a link that specifies the runs to display.
 
+Open **Compare metrics** at the top of the Metrics page and search for the
+metrics to plot together. For example, search for `loss` and select `train_loss`
+and a validation loss, or search for `rms activation` and select multiple layers.
+The chart uses the selected runs and the Metrics page's display settings.
+
 Expand metric groups to browse one branch at a time. RMS groups follow the
 model hierarchy, so expanding a layer shows its own metrics and collapsible
 submodules. Only expanded branches create charts.
