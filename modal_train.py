@@ -115,11 +115,11 @@ def _print_launched_training_jobs(jobs):
         )
 
 
-def _model_volume_path(run_name: str) -> str:
+def _model_volume_path(checkpoint_name: str) -> str:
     relative_model_dir = PurePosixPath(MODAL_MODEL_DIR).relative_to(
         PurePosixPath(MODAL_DATA_DIR)
     )
-    return str(PurePosixPath("/") / relative_model_dir / run_name)
+    return str(PurePosixPath("/") / relative_model_dir / checkpoint_name)
 
 
 def _completed_model_exists(config: "TrainConfig") -> tuple[bool, str | None]:
@@ -127,12 +127,13 @@ def _completed_model_exists(config: "TrainConfig") -> tuple[bool, str | None]:
         return False, None
 
     from model_io import CONFIG_FILENAME, WEIGHTS_FILENAME
-    from train import checked_train_config, training_run_name
+    from train import checked_train_config, training_checkpoint_name, training_run_name
 
     try:
         config = checked_train_config(config)
         run_name = training_run_name(config)
-        entries = user_volume.listdir(_model_volume_path(run_name))
+        checkpoint_name = training_checkpoint_name(config)
+        entries = user_volume.listdir(_model_volume_path(checkpoint_name))
     except Exception as exc:
         print(f"Could not preflight completed model check locally: {exc}")
         return False, None

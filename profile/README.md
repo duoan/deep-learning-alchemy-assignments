@@ -125,7 +125,7 @@ model operations (five steps for the complete default window). If training reuse
 completed model and skips the loop, it also skips profiling; choose a new run
 or `force_run=True` when appropriate.
 
-Outputs go to `<model_dir>/<run_name>/profiler/<timestamp>/`:
+Outputs go to `<model_dir>/<run_name>-<config_hash>/profiler/<timestamp>/`:
 
 - `step-N.trace.json`: Chrome/Perfetto trace with native CPU/CUDA operator activity
   from actual training, data transfer, and any evaluation in the capture window.

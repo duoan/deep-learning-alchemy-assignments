@@ -1,11 +1,12 @@
 import json
+import signal
 import sqlite3
 from contextlib import closing, nullcontext
 from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from train import TrainConfig, train
+from train import TrainConfig, TrainingTimeline, train
 
 
 def test_module_rms_samples_only_the_training_forward():
@@ -183,7 +184,16 @@ def test_checkpoint_resume_merges_into_one_trackio_run(tmp_path, monkeypatch):
             force_run=True,
         )
         prefix = tmp_path / "prefix.jsonl"
-        train(replace(config, stop_at_step=2), metrics_output=prefix)
+        original_begin_step = TrainingTimeline.begin_step
+
+        def interrupt_after_two_steps(timeline: TrainingTimeline, step: int) -> None:
+            original_begin_step(timeline, step)
+            if step == 1:
+                signal.raise_signal(signal.SIGINT)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(TrainingTimeline, "begin_step", interrupt_after_two_steps)
+            train(config, metrics_output=prefix)
         train(config)
         with prefix.open("rb") as stream:
             import_metrics(stream)

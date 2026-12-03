@@ -160,7 +160,7 @@ def train(config, *, metrics_output=None):
                 )
                 path = (
                     Path(config.model_dir)
-                    / native.training_run_name(config)
+                    / native.training_checkpoint_name(config)
                     / "switch_metrics.json"
                 )
 
@@ -206,6 +206,7 @@ def run(config):
     """Modal worker; regenerate SpamLang because host caches are not uploaded."""
     from modal_train import modal_metrics_output
     from modal_utils import MODAL_MODEL_DIR, user_volume
+    from train import training_checkpoint_name
 
     if config.train_dataset.tag == "spam":
         from .p2_readout import training_config
@@ -224,7 +225,8 @@ def run(config):
             metrics_output=modal_metrics_output(config),
         )
         return dict(
-            run_name=config.run_name, checkpoint=str(MODAL_MODEL_DIR / config.run_name)
+            run_name=config.run_name,
+            checkpoint=str(MODAL_MODEL_DIR / training_checkpoint_name(config)),
         )
     finally:
         user_volume.commit()

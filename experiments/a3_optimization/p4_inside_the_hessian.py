@@ -22,7 +22,7 @@ import argparse
 
 from experiments.a3_optimization.hessian_checkpoints import FINAL_STEP, STEPS
 from experiments.a3_optimization.hessian_jobs import fetch, launch
-from train import training_run_name
+from train import training_checkpoint_name
 
 # Part (a): the shipped AdamW checkpoints (no training). Each checkpoint costs about 13
 # H100-minutes with these options; a density adds about 13 more.
@@ -56,9 +56,11 @@ RUNS = [
 ]
 
 FINAL_JOBS = [
-    {"name": f"b-final-{training_run_name(config)}",
-     "measure": {"run": training_run_name(config), "step": FINAL_STEP, **FINAL}}
-    for config in RUNS
+    {
+        "name": f"b-final-{checkpoint}",
+        "measure": {"run": checkpoint, "step": FINAL_STEP, **FINAL},
+    }
+    for checkpoint in map(training_checkpoint_name, RUNS)
 ]
 
 # Part (c): continue the shipped SGDM run from 100M tokens with the full update, the

@@ -12,7 +12,7 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
-from train import TrainConfig, training_run_name
+from train import TrainConfig, training_checkpoint_name
 
 EXPERIMENT_KEY = "a3-mode-connectivity"
 PREFIX_STEPS = (0, 50, 100, 250, 500, 1000)  # x
@@ -45,7 +45,9 @@ def branch(x, order_seed, base=BASE):
     """
     fork = {}
     if x > 0:
-        fork = dict(fork_from_run=training_run_name(prefix_for(base)), fork_from_step=x)
+        fork = dict(
+            fork_from_run=training_checkpoint_name(prefix_for(base)), fork_from_step=x
+        )
     return replace(
         base,
         batch_order_seed=order_seed,
@@ -65,7 +67,12 @@ def pairs():
     cells = []
     for x, (a, b) in BRANCHES.items():
         for y in BRANCH_STEPS:
-            cells.append(((training_run_name(a), x + y), (training_run_name(b), x + y)))
+            cells.append(
+                (
+                    (training_checkpoint_name(a), x + y),
+                    (training_checkpoint_name(b), x + y),
+                )
+            )
     return cells
 
 
@@ -79,14 +86,16 @@ def check_prefix_checkpoints(prefix=PREFIX):
     from modal_utils import user_volume
 
     try:
-        entries = user_volume.listdir(_model_volume_path(training_run_name(prefix)))
+        entries = user_volume.listdir(
+            _model_volume_path(training_checkpoint_name(prefix))
+        )
     except NotFoundError:
         entries = []
     names = {PurePosixPath(entry.path).name for entry in entries}
     missing = [step for step in prefix.keep_checkpoint_steps if f"step_{step}.pt" not in names]
     if missing:
         raise SystemExit(
-            f"Prefix {training_run_name(prefix)!r} has no checkpoints for steps {missing}. "
+            f"Prefix {training_checkpoint_name(prefix)!r} has no checkpoints for steps {missing}. "
             "Run the prefix stage and wait for it to finish."
         )
 

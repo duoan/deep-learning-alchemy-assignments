@@ -30,6 +30,7 @@ from train import (
     build_model,
     checked_train_config,
     train,
+    training_checkpoint_name,
     training_run_name,
 )
 
@@ -311,7 +312,7 @@ class AlgorithmTests(unittest.TestCase):
                     patch("torch.cuda.device_count", return_value=0),
                 ):
                     model = train(cfg)
-                run = root/'models'/training_run_name(cfg)
+                run = root / "models" / training_checkpoint_name(cfg)
                 self.assertRegex(wandb.init.call_args.kwargs['id'], r'^[0-9a-f]{8}$')
                 self.assertFalse((run/'diagnostics').exists())
                 self.assertEqual(torch.load(run/'step_2.pt', weights_only=False)['completed_steps'], 2)

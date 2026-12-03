@@ -242,7 +242,7 @@ If everything is working normally, expect this default run to take about ten
 minutes. Open the printed Modal app link to read the live run logs.
 
 The run writes checkpoints and final model artifacts to your Modal Volume under
-`/root/data/ckpts`.
+`/root/data/ckpts/<run_name>-<config_hash>/`.
 
 Pass `wait_for_metrics=False` to `launch_training_jobs` to return after
 submission. After the job finishes, use its call ID to merge its metrics. The
@@ -444,8 +444,10 @@ shared cache, training loads the base dataset and materializes the shuffled
 prefix once before training starts.
 
 Non-Modal users only: direct local training runs do not use Modal Volumes. They
-read data from `DATA_DIR` and write checkpoints to `MODEL_DIR`, both configured
-through `utils.py`. If local data is missing, download the raw binary release
+read data from `DATA_DIR` and write checkpoints to
+`<repo>/ckpts/<run_name>-<config_hash>/` by default. Set `CONFIG_MODEL_DIR` in
+`utils.py` or `DL_ALCHEMY_MODEL_DIR` to change the local checkpoint root.
+If local data is missing, download the raw binary release
 from `kothasuhas/dl_alchemy_seq9p6m_context1024`:
 
 ```bash

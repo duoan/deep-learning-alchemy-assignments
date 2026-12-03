@@ -125,17 +125,17 @@ def modal_user_config():
     )
 
 
+def _local_scratch_root() -> str | None:
+    return config_str("CONFIG_SCRATCH_ROOT", "DL_ALCHEMY_SCRATCH_ROOT")
+
+
 def default_local_user_config(user: str) -> UserConfig:
     repo_dir = str(REPO_ROOT)
-    scratch_root = config_str(
-        "CONFIG_SCRATCH_ROOT",
-        "DL_ALCHEMY_SCRATCH_ROOT",
-        default=str(Path.home() / "dl_alchemy"),
-    )
+    scratch_root = _local_scratch_root()
     model_dir = config_str(
         "CONFIG_MODEL_DIR",
         "DL_ALCHEMY_MODEL_DIR",
-        default=f"{scratch_root}/ckpts",
+        default=str(Path(scratch_root or REPO_ROOT) / "ckpts"),
     )
     return UserConfig(
         wandb_entity=config_str("CONFIG_WANDB_ENTITY", "WANDB_ENTITY", default=user),
@@ -224,10 +224,15 @@ USER_CONFIG = get_user_config()
 WANDB_ENTITY = USER_CONFIG.wandb_entity
 WANDB_PROJECT = USER_CONFIG.wandb_project
 MODEL_DIR = USER_CONFIG.model_dir
+_DATA_ROOT = (
+    Path(MODEL_DIR).parent
+    if running_on_modal()
+    else Path(_local_scratch_root() or Path.home() / "dl_alchemy")
+)
 DATA_DIR = config_str(
     "CONFIG_DATA_DIR",
     "DL_ALCHEMY_DATA_DIR",
-    default=str(Path(MODEL_DIR).parent / "data"),
+    default=str(_DATA_ROOT / "data"),
 )
 SLURM_LOG_DIR = USER_CONFIG.slurm_log_dir
 TEMP_SCRIPT_DIR = USER_CONFIG.temp_script_dir

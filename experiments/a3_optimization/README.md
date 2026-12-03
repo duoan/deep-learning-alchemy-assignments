@@ -51,7 +51,9 @@ and plots are ignored by Git and excluded from Modal source uploads.
 
 - `fork_from_run` and `fork_from_step`: load another run's kept checkpoint,
   including optimizer and RNG state, while keeping the new config's optimizer
-  hyperparameters. Keep the optimizer type and architecture compatible.
+  hyperparameters. Set `fork_from_run` to
+  `training_checkpoint_name(source_config)`. Keep the optimizer type and
+  architecture compatible.
 - `batch_order_seed`: permute the order of training microbatches independently
   of the dataset seed.
 - `stop_at_step`: stop early without shortening the LR schedule's horizon.

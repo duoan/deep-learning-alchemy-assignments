@@ -19,6 +19,7 @@ from train import (
     build_model,
     checked_train_config,
     train,
+    training_checkpoint_name,
     training_run_name,
 )
 
@@ -99,7 +100,11 @@ class TrainerTests(unittest.TestCase):
             return train(config)
 
     def step_state(self, config, step):
-        path = Path(config.model_dir) / training_run_name(config) / f"step_{step}.pt"
+        path = (
+            Path(config.model_dir)
+            / training_checkpoint_name(config)
+            / f"step_{step}.pt"
+        )
         return torch.load(path, map_location="cpu", weights_only=False)
 
     def assert_same(self, model, state):
@@ -115,7 +120,7 @@ class TrainerTests(unittest.TestCase):
         )
         actual = self.run_cpu(config)
         self.assert_same(actual, expected.state_dict())
-        root = Path(config.model_dir) / training_run_name(config) / "profiler"
+        root = Path(config.model_dir) / training_checkpoint_name(config) / "profiler"
         traces = list(root.glob("*/*.trace.json"))
         self.assertEqual(len(traces), 1)
         events = json.loads(traces[0].read_text())["traceEvents"]
@@ -124,13 +129,15 @@ class TrainerTests(unittest.TestCase):
         self.assertTrue(any("Backward" in name for name in names if name))
         self.assertTrue(any("Optimizer.step" in name for name in names if name))
         self.assertTrue(list(root.glob("*/*.operators.txt")))
-        baseline_root = Path(config.model_dir) / training_run_name(baseline_config)
+        baseline_root = Path(config.model_dir) / training_checkpoint_name(
+            baseline_config
+        )
         self.assertFalse((baseline_root / "profiler").exists())
 
     def test_fork_and_stop_reproduce_uninterrupted_run(self):
         prefix = replace(self.config, keep_checkpoint_steps=(4, 7))
         full = self.run_cpu(prefix)
-        fork = dict(fork_from_run=training_run_name(prefix), fork_from_step=4)
+        fork = dict(fork_from_run=training_checkpoint_name(prefix), fork_from_step=4)
         self.assert_same(self.run_cpu(replace(self.config, **fork)), full.state_dict())
         stopped = self.run_cpu(replace(self.config, stop_at_step=7, **fork))
         self.assert_same(stopped, self.step_state(prefix, 7)["model_state"])
@@ -138,7 +145,7 @@ class TrainerTests(unittest.TestCase):
     def test_fork_uses_branch_hyperparameters_and_order(self):
         prefix = replace(self.config, keep_checkpoint_steps=(4,))
         full = self.run_cpu(prefix).state_dict()
-        fork = dict(fork_from_run=training_run_name(prefix), fork_from_step=4)
+        fork = dict(fork_from_run=training_checkpoint_name(prefix), fork_from_step=4)
         for change in (dict(learning_rate=0.03), dict(weight_decay=0.0), dict(batch_order_seed=1)):
             branch = self.run_cpu(replace(self.config, **fork, **change)).state_dict()
             self.assertTrue(any(not torch.equal(branch[k], full[k]) for k in full), change)
@@ -152,8 +159,14 @@ class TrainerTests(unittest.TestCase):
             full = [c.args[0] for c in wandb.log.call_args_list if "val_ema0.9_loss" in c.args[0]]
             self.assertIn("ema_state", self.step_state(config, 5))
             wandb.log.reset_mock()
-            self.run_cpu(replace(config, keep_checkpoint_steps=(),
-                                 fork_from_run=training_run_name(config), fork_from_step=5))
+            self.run_cpu(
+                replace(
+                    config,
+                    keep_checkpoint_steps=(),
+                    fork_from_run=training_checkpoint_name(config),
+                    fork_from_step=5,
+                )
+            )
             forked = [c.args[0] for c in wandb.log.call_args_list if "val_ema0.9_loss" in c.args[0]]
         self.assertEqual(full[-1]["val_ema0.9_loss"], forked[-1]["val_ema0.9_loss"])
         self.assertNotEqual(full[-1]["val_ema0.9_loss"], full[-1]["val_loss"])
@@ -168,7 +181,10 @@ class TrainerTests(unittest.TestCase):
         self.run_cpu(a)
         self.run_cpu(b)
         root = Path(a.model_dir)
-        path_a, path_b = root / training_run_name(a), root / training_run_name(b)
+        path_a, path_b = (
+            root / training_checkpoint_name(a),
+            root / training_checkpoint_name(b),
+        )
         assert a.val_dataset.path is not None
         tokens = np.fromfile(Path(a.val_dataset.path) / "tokens.bin", dtype=np.uint16)
         batches = list(torch.as_tensor(tokens.astype(np.int64)).reshape(40, 8).split(8))
@@ -186,7 +202,7 @@ class TrainerTests(unittest.TestCase):
                          ema_decays=(0.5, 0.9), batch_order_seed=3,
                          lr_schedule="linear", stop_at_step=8)
         full = self.run_cpu(config)
-        latest = Path(config.model_dir) / training_run_name(config) / "latest.pt"
+        latest = Path(config.model_dir) / training_checkpoint_name(config) / "latest.pt"
         expected = torch.load(latest, map_location="cpu", weights_only=False)
         # Simulate interruption after step 5 using the real kept checkpoint.
         torch.save(self.step_state(config, 5), latest)

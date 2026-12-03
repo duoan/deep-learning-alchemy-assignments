@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import re
 import time
@@ -83,7 +84,7 @@ class TrainConfig:
     model_builder_kwargs: dict = field(default_factory=dict)
     embedding_init_scale: float = 1.0
     run_name_suffix: str | None = None
-    # Optional explicit name, shared by the tracker and the checkpoint directory.
+    # Optional display name and prefix for the checkpoint directory.
     run_name: str | None = None
     init_checkpoint_path: str | Path | None = None
     learning_rate: float = 3e-3
@@ -123,7 +124,7 @@ class TrainConfig:
     ema_decays: tuple[float, ...] = field(default_factory=tuple)
     # Seeded permutation of the training micro-batch order.
     batch_order_seed: int | None = None
-    # Continue another run from its kept step checkpoint, with optimizer state.
+    # Use the source's checkpoint directory name to resume with optimizer state.
     fork_from_run: str | None = None
     fork_from_step: int | None = None
     # Stop after this many updates; the schedule still uses the full run length.
@@ -285,6 +286,18 @@ def training_run_name(config):
     if config.run_name_suffix is not None:
         run_name += f"-{config.run_name_suffix}"
     return run_name
+
+
+def training_checkpoint_name(config: TrainConfig) -> str:
+    """Return the directory name for a training config's native checkpoints."""
+    identity = asdict(config)
+    # Relocation and forced execution still refer to the same trained model.
+    del identity["model_dir"], identity["force_run"]
+    serialized = json.dumps(
+        identity, sort_keys=True, separators=(",", ":"), default=os.fspath
+    )
+    digest = hashlib.sha256(serialized.encode()).hexdigest()[:16]
+    return f"{training_run_name(config)}-{digest}"
 
 
 def build_model(config, device):
@@ -706,7 +719,7 @@ def _train(
         f"({train_tokens:,} tokens)."
     )
     run_name = training_run_name(config)
-    model_save_path = Path(config.model_dir) / run_name
+    model_save_path = Path(config.model_dir) / training_checkpoint_name(config)
 
     checkpointer = TrainingCheckpointer(
         run_dir=model_save_path,

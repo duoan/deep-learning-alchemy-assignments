@@ -6,8 +6,8 @@ STEPS (step 0 is rebuilt from the run's seed):
 * "adamw": the default d8 recipe (AdamW, peak LR 3e-3, weight decay 0.1, linear decay).
 * "sgdm":  SGD with momentum 0.9, peak LR 1, no weight decay, same schedule and data.
 
-`load` also accepts your own runs: a TrainConfig, the run name printed by the launcher
-(its directory under your model volume), or a path. Runs you train keep only their final
+`load` also accepts your own runs: a TrainConfig, its hashed checkpoint directory
+name, or a path. Runs you train keep only their final
 weights unless you set `keep_checkpoint_steps`.
 """
 
@@ -23,7 +23,7 @@ import torch
 import train as train_module
 from metrics.diagnostics.hessian_sharpness import heldout_rows
 from model_config import LMConfig
-from train import TrainConfig, build_model, training_run_name
+from train import TrainConfig, build_model, training_checkpoint_name
 from utils import MODEL_DIR
 
 SHIPPED = {
@@ -44,7 +44,7 @@ VALIDATION_ROWS = 64
 def run_dir(run):
     """Directory of a shipped run ("adamw", "sgdm"), one of your runs, or a path."""
     if isinstance(run, TrainConfig):
-        run = training_run_name(run)
+        run = Path(run.model_dir).absolute() / training_checkpoint_name(run)
     if run in SHIPPED:
         path = SHIPPED_ROOT / SHIPPED[run]
         if not path.exists():

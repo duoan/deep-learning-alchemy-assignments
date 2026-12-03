@@ -42,25 +42,15 @@ slow for normal use.
 
 ## Configure Local Storage
 
-Open [../utils.py](../utils.py) and edit the student-facing block near the top.
-For a non-Modal GPU user, the important fields are:
+Local training defaults to `<repo>/ckpts` for checkpoints and
+`~/dl_alchemy/data` for datasets. Set `CONFIG_SCRATCH_ROOT` in [../utils.py](../utils.py)
+to use its `ckpts` and `data` subdirectories. `CONFIG_MODEL_DIR` and
+`CONFIG_DATA_DIR` override the two directories individually.
 
-```python
-CONFIG_SCRATCH_ROOT = "/path/with/space/dl_alchemy"
-```
-
-By default, local users use `~/dl_alchemy`. Set `CONFIG_SCRATCH_ROOT` explicitly if your
-home directory is small or you want to use an external disk or cluster scratch
-filesystem.
-
-Derived defaults:
-
-```text
-MODEL_DIR = CONFIG_SCRATCH_ROOT/ckpts
-DATA_DIR = CONFIG_SCRATCH_ROOT/data
-```
-
-You can override those separately with `CONFIG_MODEL_DIR` and `CONFIG_DATA_DIR`.
+Each training config writes to `<model_dir>/<run_name>-<config_hash>/`.
+`training_checkpoint_name(config)` returns the directory name. The hash is based
+on the training config and excludes `model_dir` and `force_run`. Use the same
+config to resume an interrupted run.
 
 ## Download Data
 
