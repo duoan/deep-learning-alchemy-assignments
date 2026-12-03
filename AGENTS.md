@@ -1,5 +1,10 @@
 # Project agent rules
 
+## Write code that meets Ruff and ty rules
+
+Write all new and changed code to follow the project's Ruff lint and formatting
+rules and pass ty from the first draft.
+
 ## Check every code change
 
 From the repository root, automatically run all three checks after completing a
