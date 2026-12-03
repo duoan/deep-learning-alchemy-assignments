@@ -10,9 +10,20 @@ DASHBOARD_ASSETS = Path(__file__).with_name("dashboard_assets")
 ENTRY_PATTERN = re.compile(r'src="/(assets/[^"]+\.js)"')
 
 
-def patch_metric_rendering(bundle: str) -> str:
-    """Add the tree to Trackio 0.46.0's Metrics page before its plot loops."""
+def patch_dashboard(bundle: str) -> str:
+    """Customize Trackio 0.46.0's default selection and metric rendering."""
     patches = (
+        # The app also needs the default when the sidebar is hidden.
+        (
+            "o=r.filter(u=>a.has(u));if(r.length===0||o.length===0)return[...i];",
+            "o=r.filter(u=>a.has(u));if(r.length===0&&s.length===0)return EM(i);"
+            "if(r.length===0||o.length===0)return[...i];",
+        ),
+        # Enable Trackio's existing Latest only mode on a fresh dashboard.
+        (
+            'Ue=Q(!1),Ie=Q("share")',
+            'Ue=Q(!l().length&&Jn("run_ids")==null&&!Jn("runs")),Ie=Q("share")',
+        ),
         (
             "const T=c7(),j=64;",
             "const T=c7(),j=64,metricTreeRevision=Q(0),"
@@ -32,7 +43,7 @@ def patch_metric_rendering(bundle: str) -> str:
     for native, replacement in patches:
         if bundle.count(native) != 1:
             raise ValueError(
-                "The bundled Trackio Metrics page does not match version 0.46.0."
+                "The bundled Trackio dashboard does not match version 0.46.0."
             )
         bundle = bundle.replace(native, replacement, 1)
     return bundle
@@ -54,7 +65,7 @@ def prepare_frontend(bundled: Path, destination: Path) -> Path:
     ).hexdigest()[:12]
     patched_bundle = (
         f'import {{createMetricTree}} from "/metric-tree.js?v={tree_version}";\n'
-        + patch_metric_rendering(bundle)
+        + patch_dashboard(bundle)
     )
     version = sha256(patched_bundle.encode()).hexdigest()[:12]
     patched_entry = f"assets/metric-dashboard-{version}.js"
