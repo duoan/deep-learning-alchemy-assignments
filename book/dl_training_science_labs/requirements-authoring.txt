@@ -1,4 +1,5 @@
 -r requirements.txt
 nbformat>=5.10,<6
 ipython>=8,<10
+pandas>=2,<3
 # The optional X01 framework lab uses torch, installed separately for your device.

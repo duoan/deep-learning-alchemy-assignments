@@ -143,10 +143,13 @@ python run_labs.py --all --out runs/reference
 python -m pip install -r requirements-authoring.txt
 python build_notebooks.py
 python build_framework_notebook.py
+uv run ruff check --fix notebooks
+uv run ruff format notebooks
 python build_index.py
 python execute_notebooks.py
 ```
 
+在 `dl-alchemy` 工作区内，Ruff 使用项目锁定的版本和规则整理生成的代码。
 `execute_notebooks.py` 为每份文件启动独立 Python 进程，使用 IPython 按序执行代码并保存真实富输出。需要先具备 X01 使用的 PyTorch。完整验证记录见 [docs/notebook_validation.json](docs/notebook_validation.json)。
 
 ## 证据与复现
