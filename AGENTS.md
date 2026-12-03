@@ -1,5 +1,12 @@
 # Project agent rules
 
+## Refactor directly
+
+Refactor code for the current design. Backward compatibility is required only
+when the user explicitly requests it. Update affected callers, tests, and docs
+together, and remove superseded code and compatibility shims. Consult Git history
+for previous implementations.
+
 ## Write code that meets Ruff and ty rules
 
 Write all new and changed code to follow the project's Ruff lint and formatting
