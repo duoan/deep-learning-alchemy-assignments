@@ -261,8 +261,8 @@ def test_launch_training_jobs_applies_group_labels(monkeypatch):
         group="exp-a",
         wait_for_metrics=False,
     )
-    assert spawned_groups == ["exp-a", "explicit"]
-    assert [job["metrics_group"] for job in jobs] == ["exp-a", "explicit"]
+    assert spawned_groups == ["modal_exp-a", "modal_explicit"]
+    assert [job["metrics_group"] for job in jobs] == ["modal_exp-a", "modal_explicit"]
 
     spawned_groups.clear()
     grouped_jobs = modal_train.launch_training_jobs(
@@ -275,38 +275,90 @@ def test_launch_training_jobs_applies_group_labels(monkeypatch):
         },
         wait_for_metrics=False,
     )
-    assert spawned_groups == ["g1", "g2", "keep"]
-    assert [job["metrics_group"] for job in grouped_jobs] == ["g1", "g2", "keep"]
+    assert spawned_groups == ["modal_g1", "modal_g2", "modal_keep"]
+    assert [job["metrics_group"] for job in grouped_jobs] == [
+        "modal_g1",
+        "modal_g2",
+        "modal_keep",
+    ]
 
     with pytest.raises(ValueError, match="not both"):
         modal_train.launch_training_jobs(
             {"g1": [TrainConfig()]}, group="exp-a", wait_for_metrics=False
         )
 
+    local_groups: list[str | None] = []
+    monkeypatch.setattr("torch.cuda.is_available", lambda: True)
+    monkeypatch.setattr(modal_train, "_should_run_local_cupti", lambda _: False)
+    monkeypatch.setattr(
+        "train.train",
+        lambda cfg, **kwargs: local_groups.append(cfg.metrics_group),
+    )
 
-def test_train_persists_metrics_group_to_trackio(tmp_path, monkeypatch):
-    from test_a3_trainer import TrainerTests
+    modal_train.launch_training_jobs(
+        [
+            TrainConfig(run_name="local-a"),
+            TrainConfig(run_name="local-b", metrics_group="explicit"),
+        ],
+        group="exp-a",
+        local=True,
+    )
+    modal_train.launch_training_jobs(
+        [TrainConfig(run_name="local-ungrouped")], local=True
+    )
+    assert local_groups == ["local_exp-a", "local_explicit", "local"]
+
+
+def test_start_metric_tracker_persists_env_prefixed_group(tmp_path, monkeypatch):
+    from contextlib import ExitStack
+    from typing import cast
+
     from trackio.sqlite_storage import SQLiteStorage
 
+    from checkpointing import TrainingCheckpointer
+    from metrics.tracker import start_metric_tracker
+
     monkeypatch.setattr("trackio.sqlite_storage.TRACKIO_DIR", tmp_path / "trackio")
-    monkeypatch.setattr("torch.cuda.device_count", lambda: 0)
-    fixture = TrainerTests()
-    fixture.setUp()
-    try:
-        config = replace(
-            fixture.config,
-            num_train_sequences=8,
-            save_model=False,
-            wandb_online=None,
-            metrics_project="group-test",
-            metrics_group="1a_lr",
-            run_name="grouped-run",
+    checkpointer = cast(
+        TrainingCheckpointer,
+        SimpleNamespace(enabled=False, write_metrics_run_state=lambda _state: None),
+    )
+
+    monkeypatch.delenv("MODAL_IS_REMOTE", raising=False)
+    local_cfg = TrainConfig(
+        metrics_project="group-test",
+        metrics_group="1a_lr",
+        run_name="local-run",
+    )
+    with ExitStack() as cleanup:
+        tracker = start_metric_tracker(
+            local_cfg,
+            name="local-run",
+            metadata={"metrics_group": local_cfg.resolved_metrics_group},
+            output=None,
+            checkpointer=checkpointer,
+            cleanup=cleanup,
         )
-        train(config)
-        configs = SQLiteStorage.get_all_run_configs("group-test")
-        assert len(configs) == 1
-        saved = next(iter(configs.values()))
-        assert saved["metrics_group"] == "1a_lr"
-        assert saved["_Group"] == "1a_lr"
-    finally:
-        fixture.doCleanups()
+        tracker.log({"train_loss": 1.0}, step=0, event="train")
+
+    monkeypatch.setenv("MODAL_IS_REMOTE", "1")
+    modal_cfg = TrainConfig(
+        metrics_project="group-test",
+        metrics_group="1a_lr",
+        run_name="modal-run",
+    )
+    with ExitStack() as cleanup:
+        tracker = start_metric_tracker(
+            modal_cfg,
+            name="modal-run",
+            metadata={"metrics_group": modal_cfg.resolved_metrics_group},
+            output=None,
+            checkpointer=checkpointer,
+            cleanup=cleanup,
+        )
+        tracker.log({"train_loss": 1.0}, step=0, event="train")
+
+    configs = SQLiteStorage.get_all_run_configs("group-test")
+    assert len(configs) == 2
+    groups = sorted((cfg["metrics_group"], cfg["_Group"]) for cfg in configs.values())
+    assert groups == [("local_1a_lr", "local_1a_lr"), ("modal_1a_lr", "modal_1a_lr")]

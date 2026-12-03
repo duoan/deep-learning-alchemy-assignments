@@ -37,6 +37,7 @@ from metrics.diagnostics.module_rms import ModuleRMS
 from metrics.tracker import (
     TRACKIO_PROJECT,
     MetricsBackend,
+    format_metrics_group,
     start_metric_tracker,
 )
 from model_config import (
@@ -189,6 +190,10 @@ class TrainConfig:
         if self.resolved_metrics_backend == "wandb":
             return self.wandb_project
         return TRACKIO_PROJECT
+
+    @property
+    def resolved_metrics_group(self) -> str:
+        return format_metrics_group(self.metrics_group)
 
 
 def training_model_name(config: TrainConfig) -> str:
@@ -924,6 +929,7 @@ def _train(
     run_config["metrics_backend"] = config.resolved_metrics_backend
     run_config["metrics_project"] = config.resolved_metrics_project
     run_config["metrics_tags"] = list(config.metrics_tags or config.wandb_tags)
+    run_config["metrics_group"] = config.resolved_metrics_group
     checkpointer.set_metadata(run_config)
 
     start_step = checkpointer.restore_if_available(

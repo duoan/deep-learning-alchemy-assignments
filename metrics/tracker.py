@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
 
-from utils import WANDB_ENTITY
+from utils import WANDB_ENTITY, running_on_modal
 
 if TYPE_CHECKING:
     from checkpointing import TrainingCheckpointer
@@ -19,6 +19,19 @@ MetricsBackend = Literal["trackio", "wandb", "none"]
 AlertLevel = Literal["info", "warn", "error"]
 TRACKIO_PROJECT = "dl-alchemy"
 PROFILE_TRACKIO_PROJECT = "dl-alchemy-profile"
+
+
+def format_metrics_group(
+    group: str | None, *, env: Literal["local", "modal"] | None = None
+) -> str:
+    """Prefix an experiment group with the run environment (local or modal)."""
+    prefix = env or ("modal" if running_on_modal() else "local")
+    if group is None or not group.strip():
+        return prefix
+    cleaned = group.strip()
+    if cleaned in ("local", "modal") or cleaned.startswith(("local_", "modal_")):
+        return cleaned
+    return f"{prefix}_{cleaned}"
 
 
 class MetricTracker(ABC):
@@ -173,7 +186,7 @@ def start_metric_tracker(
             metadata=metadata,
             run_id=run_id or _new_metrics_run_id(backend),
             output=output,
-            group=config.metrics_group,
+            group=config.resolved_metrics_group,
         )
     elif backend == "wandb":
         from metrics.backends.wandb import WandbTracker
@@ -185,7 +198,7 @@ def start_metric_tracker(
             name=name,
             metadata=metadata,
             run_id=run_id,
-            group=config.metrics_group,
+            group=config.resolved_metrics_group,
         )
     else:
         tracker = _DisabledTracker()

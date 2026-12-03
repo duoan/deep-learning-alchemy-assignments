@@ -14,8 +14,8 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from experiments.a1_basics.p1_hyperparameters import RUNS as P1_RUNS  # noqa: E402
-from train import training_run_name  # noqa: E402
+from metrics.tracker import format_metrics_group  # noqa: E402
+from train import TrainConfig, training_run_name  # noqa: E402
 from utils import REPO_ROOT  # noqa: E402
 
 DEFAULT_DB_PATH = REPO_ROOT / "cache" / "trackio" / "dl-alchemy.db"
@@ -30,17 +30,91 @@ def _p1_part_for_group(ablation_group: str) -> str:
 
 
 def build_p1_group_map() -> dict[str, tuple[str, str]]:
-    """Map each Problem 1 run_name to (p1_part, ablation_group) from RUNS."""
+    """Map each Problem 1 run_name to (p1_part, ablation_group) in definition order."""
+    grouped_configs: list[tuple[str, list[TrainConfig]]] = [
+        ("00_baseline", [TrainConfig()]),
+        (
+            "1a_lr",
+            [TrainConfig(learning_rate=lr) for lr in (0.0003, 0.001, 0.009, 0.027)],
+        ),
+        (
+            "1a_batch_size",
+            [TrainConfig(batch_size=bs) for bs in (16, 32, 128, 256)],
+        ),
+        (
+            "1a_weight_decay",
+            [TrainConfig(weight_decay=wd) for wd in (0.0, 0.03, 0.3, 1.0)],
+        ),
+        (
+            "1a_warmup",
+            [TrainConfig(warmup_percent=wu) for wu in (0.0, 0.003, 0.03, 0.1)],
+        ),
+        (
+            "1b_bs_x_lr",
+            [
+                TrainConfig(batch_size=bs, learning_rate=lr)
+                for bs in (16, 64, 128, 256)
+                for lr in (0.001, 0.003, 0.009)
+            ],
+        ),
+        (
+            "1b_lr_x_wd",
+            [
+                TrainConfig(learning_rate=lr, weight_decay=wd)
+                for lr in (0.001, 0.003, 0.009)
+                for wd in (0.03, 0.1, 0.3, 1.0)
+            ],
+        ),
+        (
+            "1b_lr_x_warmup",
+            [
+                TrainConfig(learning_rate=lr, warmup_percent=wu)
+                for lr in (0.003, 0.009, 0.027)
+                for wu in (0.0, 0.01, 0.1)
+            ],
+        ),
+        (
+            "1b_bs_x_wd",
+            [
+                TrainConfig(batch_size=bs, weight_decay=wd)
+                for bs in (16, 256)
+                for wd in (0.03, 0.3)
+            ],
+        ),
+        (
+            "1c_schedule_x_lr",
+            [
+                TrainConfig(lr_schedule=schedule, learning_rate=lr)
+                for schedule in ("cos", "constant", "wsd0.2")
+                for lr in (0.001, 0.003, 0.009)
+            ],
+        ),
+        (
+            "1c_wsd_interactions",
+            [
+                TrainConfig(lr_schedule="wsd0.2", warmup_percent=0.0),
+                TrainConfig(lr_schedule="wsd0.2", warmup_percent=0.1),
+                TrainConfig(lr_schedule="wsd0.2", weight_decay=0.3),
+            ],
+        ),
+        (
+            "1c_optimizer",
+            [
+                TrainConfig(beta1=0.8),
+                TrainConfig(beta1=0.95),
+                TrainConfig(beta2=0.99),
+                TrainConfig(beta2=0.999),
+                TrainConfig(grad_norm=0.5),
+                TrainConfig(grad_norm=None),
+            ],
+        ),
+    ]
+
     group_map: dict[str, tuple[str, str]] = {}
-    for cfg in P1_RUNS:
-        if cfg.metrics_group is None:
-            raise AssertionError(
-                f"Expected metrics_group on {training_run_name(cfg)!r}."
-            )
-        group_map.setdefault(
-            training_run_name(cfg),
-            (_p1_part_for_group(cfg.metrics_group), cfg.metrics_group),
-        )
+    for ablation_group, configs in grouped_configs:
+        p1_part = _p1_part_for_group(ablation_group)
+        for cfg in configs:
+            group_map.setdefault(training_run_name(cfg), (p1_part, ablation_group))
     return group_map
 
 
@@ -75,14 +149,18 @@ def tag_trackio_database(db_path: Path, *, backup: bool = True) -> dict[str, lis
 
         for row_id, run_name, cfg, run_env in parsed_rows:
             if run_env == "local":
-                p1_part, ablation_group = "legacy", "00_legacy_local"
+                p1_part = "legacy"
+                ablation_group = format_metrics_group("legacy", env="local")
             elif row_id != latest_modal_id.get(run_name):
-                p1_part, ablation_group = "legacy", "00_legacy_modal_duplicate"
+                p1_part = "legacy"
+                ablation_group = format_metrics_group("legacy_duplicate", env="modal")
             else:
-                p1_part, ablation_group = group_map.get(run_name, ("other", "99_other"))
+                p1_part, base_group = group_map.get(run_name, ("other", "other"))
+                ablation_group = format_metrics_group(base_group, env="modal")
 
             cfg["ablation_group"] = ablation_group
             cfg["_Group"] = ablation_group
+            cfg["metrics_group"] = ablation_group
             cfg["p1_part"] = p1_part
             cfg["run_env"] = run_env
 

@@ -19,6 +19,7 @@ from uuid import uuid4
 import modal
 
 from metrics.backends.trackio import import_metrics
+from metrics.tracker import format_metrics_group
 from modal_utils import (
     DEFAULT_WANDB_SECRET_NAME,
     MODAL_DATA_DIR,
@@ -443,8 +444,9 @@ def _normalize_launch_configs(
     configs: Sequence["TrainConfig"] | Mapping[str, Sequence["TrainConfig"]],
     *,
     group: str | None = None,
+    run_env: Literal["local", "modal"],
 ) -> list["TrainConfig"]:
-    """Flatten grouped or flat launch configs and apply default metrics_group labels."""
+    """Flatten grouped or flat launch configs and prefix metrics_group with run_env."""
     normalized: list[TrainConfig] = []
     if isinstance(configs, Mapping):
         if group is not None:
@@ -463,23 +465,28 @@ def _normalize_launch_configs(
                     f"Group {group_name!r} must map to a sequence of TrainConfig."
                 )
             for cfg in group_configs:
+                base_group = (
+                    cfg.metrics_group if cfg.metrics_group is not None else group_name
+                )
                 normalized.append(
-                    replace(cfg, metrics_group=group_name)
-                    if cfg.metrics_group is None
-                    else cfg
+                    replace(
+                        cfg,
+                        metrics_group=format_metrics_group(base_group, env=run_env),
+                    )
                 )
     elif isinstance(configs, Sequence) and not isinstance(configs, (str, bytes)):
-        if group is not None:
-            if not isinstance(group, str) or not group.strip():
-                raise ValueError(
-                    f"Experiment group name must be a non-empty string, got {group!r}."
+        if group is not None and (not isinstance(group, str) or not group.strip()):
+            raise ValueError(
+                f"Experiment group name must be a non-empty string, got {group!r}."
+            )
+        for cfg in configs:
+            base_group = cfg.metrics_group if cfg.metrics_group is not None else group
+            normalized.append(
+                replace(
+                    cfg,
+                    metrics_group=format_metrics_group(base_group, env=run_env),
                 )
-            normalized = [
-                replace(cfg, metrics_group=group) if cfg.metrics_group is None else cfg
-                for cfg in configs
-            ]
-        else:
-            normalized = list(configs)
+            )
     else:
         raise TypeError(
             "launch_training_jobs expects a sequence of TrainConfig or a mapping of group -> configs."
@@ -504,7 +511,11 @@ def launch_training_jobs(
 
     The returned list contains Modal job records and is empty for local runs.
     """
-    normalized_configs = _normalize_launch_configs(configs, group=group)
+    normalized_configs = _normalize_launch_configs(
+        configs,
+        group=group,
+        run_env="local" if local else "modal",
+    )
     if local:
         import torch
 
