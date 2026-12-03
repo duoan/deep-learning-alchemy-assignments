@@ -5,9 +5,9 @@ access to the course's `cs312-shared-data` environment. Your data and training
 jobs can live in the same Modal environment. No instructor scripts or access to
 the course workspace are required.
 
-You need a checkout of this repository, a Modal account with GPU access, and a
-W&B account for the default online logging. Run every command from the repository
-root. These commands assume a macOS/Linux shell (or WSL on Windows).
+You need a checkout of this repository and a Modal account with GPU access.
+The default tracker is Trackio. Run every command from the repository root.
+These commands assume a macOS/Linux shell (or WSL on Windows).
 
 ## 1. Install Dependencies And Authenticate
 
@@ -36,13 +36,11 @@ uv run modal config set-environment my-environment
 
 ## 2. Configure The Repository
 
-In [utils.py](utils.py), edit the three existing student-facing settings and add
-the fourth line immediately below them:
+In [utils.py](utils.py), set the Modal environment and add the second line
+immediately below it:
 
 ```python
 CONFIG_MODAL_ENVIRONMENT = "my-environment"
-CONFIG_WANDB_ENTITY = "YOUR_WANDB_USERNAME_OR_TEAM"
-CONFIG_WANDB_PROJECT = "assignments"
 MODAL_SHARED_DATA_ENVIRONMENT = CONFIG_MODAL_ENVIRONMENT
 ```
 
@@ -52,16 +50,7 @@ does not share your data with other workspaces or change any permissions.
 These settings persist in the file; you do not need to export environment
 variables in each terminal session. Leave the data Volume name unchanged.
 
-Create a [W&B account](https://wandb.ai/) if needed, obtain your API key, and save
-it as a Modal Secret in the same environment:
-
-```bash
-uv run modal secret create --env my-environment --force dl-alchemy-wandb WANDB_API_KEY=YOUR_WANDB_API_KEY
-```
-
-Replace the placeholder with your actual key. Do not put the key in source files
-or commit it. The key must have access to the W&B entity/project you configured.
-Modal secrets are environment-specific.
+For optional W&B setup, see [View Training Metrics](README.md#7-view-training-metrics).
 
 ## 3. Download And Upload The Data Once
 
@@ -105,14 +94,15 @@ and inspection commands.
 uv run python -m experiments.smoke.modal_smoke_train
 ```
 
-This launches a detached d8 run with 600,000 training sequences on an H100. Open
-the printed Modal log link to follow it, and use W&B to inspect the loss curves.
+This launches a d8 run with 600,000 training sequences on an H100. Open the
+printed Modal log link to follow it. The launcher merges the metrics locally
+after training finishes. View them with `uv run trackio show --project dl-alchemy`.
 The normal training run is approximately ten minutes; initial image building,
 GPU allocation, data materialization, and compilation can add startup time.
 
 The launcher mounts your data Volume read-only. It automatically creates a
-separate writable `volume-dl_alchemy` Volume in the same environment for models
-and checkpoints. Neither requires a local GPU.
+separate writable `volume-dl_alchemy` Volume in the same environment for models,
+checkpoints, and metrics. Neither requires a local GPU.
 
 The downloaded data is the **base dataset**, not a pre-shuffled seed cache. With
 the default data seed of 42, training automatically materializes the requested

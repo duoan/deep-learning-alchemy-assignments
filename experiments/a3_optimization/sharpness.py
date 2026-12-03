@@ -1,4 +1,4 @@
-"""Read a run's sharpness measurements back from wandb and summarize them.
+"""Read a run's tracked sharpness measurements and summarize them.
 
     from experiments.a3_optimization.p3_edge_of_stability import FULL_BATCH_RUNS, MINIBATCH_RUNS
     from experiments.a3_optimization.sharpness import history, summarize, window_median
@@ -17,6 +17,7 @@ the training loss at every update under history(...).losses.
 import statistics
 
 from train import checked_train_config, training_run_name
+from training_metrics.runs import find_runs
 
 THRESHOLDS = {"raw": 2.0, "pre": 38.0}
 
@@ -26,19 +27,24 @@ class History(list):
 
 
 def history(config):
-    import wandb
-
     config = checked_train_config(config)
     name = training_run_name(config)
-    runs = wandb.Api().runs(f"{config.wandb_entity}/{config.wandb_project}", filters={"display_name": name})
+    backend = config.resolved_metrics_backend
+    runs = find_runs(
+        name=name,
+        backend=None if backend == "trackio" else backend,
+        trackio_project=config.resolved_metrics_project,
+        wandb_project=config.resolved_metrics_project
+        if backend == "wandb"
+        else config.wandb_project,
+        wandb_entity=config.wandb_entity,
+    )
     if not runs:
-        raise LookupError(f"No wandb run named {name}")
+        raise LookupError(f"No tracked run named {name}")
     run = max(runs, key=lambda r: r.created_at)
     rows, losses = {}, {}
-    for r in run.scan_history():
-        step = r.get("optimizer_step")
-        if step is None:
-            continue
+    for sample in run.samples:
+        step, r = sample.step, sample.values
         if r.get("train_loss") is not None:
             losses[step] = r["train_loss"]
         sharpness = {k.removeprefix("logging/sharpness/"): v for k, v in r.items()

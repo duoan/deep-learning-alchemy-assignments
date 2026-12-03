@@ -318,27 +318,34 @@ class TrainingCheckpointer:
         restore_rng_state(checkpoint.get("rng_state"))
         return completed_steps
 
-    def wandb_run_id(self):
-        if self.latest_checkpoint is not None:
-            wandb_run_id = self.latest_checkpoint.get("wandb_run_id")
-            if wandb_run_id is not None:
-                return wandb_run_id
+    def metrics_run_id(self, identity):
+        if not self.resume_from_checkpoint:
+            return None
+        states = [self.latest_checkpoint or {}]
         if self.latest_enabled:
-            return self.manager.load_run_state().get("wandb_run_id")
+            states.append(self.manager.load_run_state())
+        for state in states:
+            if metrics := state.get("metrics_run"):
+                if all(metrics.get(key) == value for key, value in identity.items()):
+                    return metrics["id"]
+            elif identity["backend"] == "wandb" and state.get("wandb_run_id"):
+                metadata = state.get("metadata", state)
+                if all(
+                    metadata.get(f"wandb_{key}", identity[key]) == identity[key]
+                    for key in ("project", "entity")
+                ):
+                    return state["wandb_run_id"]
         return None
 
-    def write_wandb_run_state(self, wandb_run_id, wandb_entity, wandb_project):
-        if not self.latest_enabled:
-            return
-        self.manager.write_run_state(
-            {
-                "wandb_run_id": wandb_run_id,
-                "run_name": self.run_name,
-                "wandb_entity": wandb_entity,
-                "wandb_project": wandb_project,
-                "config": self.metadata,
-            }
-        )
+    def write_metrics_run_state(self, metrics_run):
+        if self.latest_enabled:
+            self.manager.write_run_state(
+                {
+                    "metrics_run": metrics_run,
+                    "run_name": self.run_name,
+                    "config": self.metadata,
+                }
+            )
 
     def maybe_save_training_checkpoint(
         self,
@@ -346,7 +353,7 @@ class TrainingCheckpointer:
         total_steps,
         model,
         optimizer,
-        wandb_run_id=None,
+        metrics_run=None,
         force=False,
         extra_state=None,
     ):
@@ -372,7 +379,7 @@ class TrainingCheckpointer:
             "model_state": model.state_dict(),
             "optimizer_state": optimizer.state_dict(),
             "rng_state": capture_rng_state(),
-            "wandb_run_id": wandb_run_id,
+            "metrics_run": metrics_run,
             "metadata": self.metadata,
             **(extra_state or {}),
         }

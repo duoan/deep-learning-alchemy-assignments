@@ -25,7 +25,7 @@ from train import (
 
 def mock_wandb():
     wandb = Mock()
-    wandb.init.return_value = SimpleNamespace(id="test-run", url="test-run")
+    wandb.init.return_value = SimpleNamespace(id="test-run", url="test-run", summary={})
     wandb.util.generate_id.return_value = "test-run"
     return wandb
 
@@ -81,9 +81,16 @@ class TrainerTests(unittest.TestCase):
             model_config=LMConfig("tiny", 32, 8, 16, 32, 1, 2, 2, head_dim=8),
             train_dataset=TokenDatasetConfig("train", "test", 8, path=str(root / "train")),
             val_dataset=TokenDatasetConfig("val", "test", 8, path=str(root / "val")),
-            num_train_sequences=40, batch_size=4, precision="fp32", num_evals=2,
-            data_seed=None, lr_schedule="wsd0.0", warmup_steps=3,
-            wandb_online=False, metric_loggers=(), torch_compile_mode=None,
+            num_train_sequences=40,
+            batch_size=4,
+            precision="fp32",
+            num_evals=2,
+            data_seed=None,
+            lr_schedule="wsd0.0",
+            warmup_steps=3,
+            wandb_online=False,
+            module_rms_every=None,
+            torch_compile_mode=None,
             model_dir=str(root / "models"),
         )
 
@@ -192,15 +199,24 @@ class TrainerTests(unittest.TestCase):
             for a, b in zip(actual["ema_state"][decay], values):
                 torch.testing.assert_close(a, b, rtol=0, atol=0)
 
-    def test_sharpness_logger_runs_in_training_loop(self):
-        from training_metrics.hooks import AFTER_BACKWARD, MetricLogger
-        from training_metrics.sharpness import SharpnessLogger
+    def test_sharpness_is_measured_before_the_optimizer_step(self):
+        from training_metrics.diagnostics.hessian_sharpness import SharpnessConfig
 
-        logger = SharpnessLogger(every=1, cold_steps=8, warm_steps=4)
-        config = replace(self.config, num_train_sequences=8, batch_size=8, num_epochs=4.0,
-                         optimizer_name="sgd", beta1=0.0, weight_decay=0.0, grad_norm=None,
-                         lr_schedule="step2x0.5", warmup_steps=None, embedding_init_scale=16.0,
-                         metric_loggers=(MetricLogger(AFTER_BACKWARD, logger),), wandb_online=True)
+        config = replace(
+            self.config,
+            num_train_sequences=8,
+            batch_size=8,
+            num_epochs=4.0,
+            optimizer_name="sgd",
+            beta1=0.0,
+            weight_decay=0.0,
+            grad_norm=None,
+            lr_schedule="step2x0.5",
+            warmup_steps=None,
+            embedding_init_scale=16.0,
+            sharpness=SharpnessConfig(every=1, cold_steps=8, warm_steps=4),
+            wandb_online=True,
+        )
         # Built before training: patch.dict drops modules first imported inside it.
         initial = build_model(replace(config, embedding_init_scale=1.0), device="cpu")
         with patch.dict(sys.modules, {"wandb": mock_wandb()}):

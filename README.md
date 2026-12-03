@@ -47,7 +47,6 @@ You need:
 - `git`
 - a Modal account with access to the course workspace and your assigned Modal
   environment
-- a W&B account if you want online experiment logging
 
 The commands below assume a macOS or Linux shell. On Windows, use WSL or
 translate the shell commands to PowerShell.
@@ -84,12 +83,9 @@ the top of the file:
 
 ```python
 CONFIG_MODAL_ENVIRONMENT = "YOUR_MODAL_ENVIRONMENT"
-CONFIG_WANDB_ENTITY = "YOUR_WANDB_USERNAME_OR_TEAM"
-CONFIG_WANDB_PROJECT = "assignments"
 ```
 
-Replace the placeholders with your assigned Modal environment and your W&B
-username or team. `CONFIG_WANDB_PROJECT` can stay `assignments`.
+Replace the placeholder with your assigned Modal environment.
 
 Non-Modal users only: local GPU runs use `CONFIG_SCRATCH_ROOT`,
 `CONFIG_MODEL_DIR`, and `CONFIG_DATA_DIR`; see [gpu/README.md](gpu/README.md).
@@ -170,14 +166,29 @@ launchers read.
 If your assigned environment is missing from the environment list, ask your
 instructor to add you. That is usually a permissions issue, not a code issue.
 
-## 7. Configure W&B
+## 7. View Training Metrics
 
-W&B is used for online experiment tracking. Create a W&B account first if you do
-not already have one.
+The default tracker is [Hugging Face Trackio](https://huggingface.co/docs/trackio/index),
+which is free and open source. Open the local dashboard with:
 
-Create a Modal Secret named `dl-alchemy-wandb` in your assigned Modal
-environment. Modal secrets are environment-specific, so use the same environment
-name you put in `CONFIG_MODAL_ENVIRONMENT`:
+```bash
+uv run trackio show --project dl-alchemy
+```
+
+Local training logs to this project directly. Set `TRACKIO_DIR` to choose a
+different storage directory and use the same value when starting the dashboard.
+Set `TrainConfig(metrics_project="my-project")` to choose another project, or
+`TrainConfig(metrics_backend="none")` to disable tracking.
+
+The trainer samples activation, parameter, and gradient RMS every 100 optimizer
+steps. Use `module_rms_every` to set the interval or set it to `None` to disable
+that measurement. To measure loss curvature, pass
+`TrainConfig(sharpness=SharpnessConfig(every=25))`. Import `SharpnessConfig` from
+`training_metrics.diagnostics.hessian_sharpness`.
+
+To use W&B, set `TrainConfig(metrics_backend="wandb")`, configure
+`CONFIG_WANDB_ENTITY` and `CONFIG_WANDB_PROJECT` in `utils.py`, and create a
+Modal Secret in your training environment:
 
 ```bash
 uv run modal secret create --env YOUR_MODAL_ENVIRONMENT --force dl-alchemy-wandb WANDB_API_KEY=YOUR_WANDB_API_KEY
@@ -187,8 +198,10 @@ Replace `YOUR_MODAL_ENVIRONMENT` with your assigned Modal environment and
 `YOUR_WANDB_API_KEY` with the key from your W&B account. Do not paste real keys
 into Python files, experiment launchers, or README edits.
 
-You only need the W&B secret for runs with `wandb_online=True`. Offline runs do
-not require W&B setup.
+Existing configs with `wandb_online=True` still select W&B and
+`wandb_online=False` still disables tracking. An explicit `metrics_backend`
+takes precedence. Trackio runs only use your existing Modal credentials for
+sync.
 
 ## 8. Launch One Default Run
 
@@ -218,16 +231,24 @@ data seed: 42
 default GPU: H100
 ```
 
-This one command checks the whole normal path: Modal launch, shared data access,
-W&B logging, training, checkpoint writing, and final model saving. The launcher
-prints the timestamped Modal app name plus a `modal_call_id`, then exits after
-submission. The training job continues on Modal.
+The launcher prints the timestamped Modal app name and a `modal_call_id`.
+It waits for Trackio runs to finish, then merges their metrics into the same
+local project as your local runs.
 
 If everything is working normally, expect this default run to take about ten
 minutes. Open the printed Modal app link to read the live run logs.
 
 The run writes checkpoints and final model artifacts to your Modal Volume under
 `/root/data/ckpts`.
+
+Pass `wait_for_metrics=False` to `launch_training_jobs` to return after
+submission. After the job finishes, use its call ID to merge its metrics. The
+same command works if you close the launcher while it is waiting, and rerunning
+it preserves one copy of each metric record.
+
+```bash
+uv run python -m modal_train fc-YOURCALLID --environment YOUR_MODAL_ENVIRONMENT
+```
 
 ## 9. Change Training Configs
 
@@ -245,7 +266,7 @@ TrainConfig(
     model_name="d8",
     data_seed=42,
     run_name_suffix="my-experiment",
-    wandb_tags=("my-experiment",),
+    metrics_tags=("my-experiment",),
 )
 ```
 
@@ -276,7 +297,7 @@ learning rate:
 TrainConfig(
     learning_rate=learning_rate,
     run_name_suffix=EXPERIMENT_KEY,
-    wandb_tags=(EXPERIMENT_KEY,),
+    metrics_tags=(EXPERIMENT_KEY,),
 )
 ```
 
@@ -298,14 +319,15 @@ can run concurrently on the default H100 GPU. To throttle a larger sweep, pass
 `max_parallel_runs=...` to `launch_training_jobs`. To request a different GPU,
 add `gpu=...` to the `launch_training_jobs` call in the launcher.
 
-After the jobs have logged to W&B, make the plot:
+After the launcher merges the metrics locally, make the plot:
 
 ```bash
 uv run python -m experiments.lr_tuning.plot_lr_tuning
 ```
 
-The plotting script queries the W&B project configured in `utils.py`, selects
-runs tagged with `EXPERIMENT_KEY`, and writes:
+The plotting script reads the local Trackio project and falls back to the W&B
+project configured in `utils.py` for older runs. It selects runs tagged with
+`EXPERIMENT_KEY` and writes:
 
 ```text
 experiments/lr_tuning/plots/lr-tuning-v1_loss_summary.png
@@ -314,7 +336,7 @@ experiments/lr_tuning/plots/lr-tuning-v1_loss_summary.png
 The left subplot shows the validation-loss trajectories. The right subplot
 shows final validation loss as a function of learning rate. When you make your
 own experiment, copy this structure: one launch script that creates a list of
-`TrainConfig` objects and one plotting script that loads runs by a shared W&B
+`TrainConfig` objects and one plotting script that loads runs by a shared
 tag.
 
 ## 11. Check Your Modal Usage
@@ -386,6 +408,10 @@ or preprocess it for normal runs.
 
 Training outputs, checkpoints, and custom datasets live in your writable
 `/root/data` Volume. They persist after a Modal job finishes.
+
+Trackio logs are stored under `/root/data/metrics/<modal_call_id>` on the same
+Volume. The local sync imports their run configuration, training and evaluation
+curves, diagnostics, and timing into the matching project.
 
 For online W&B runs, Modal uses `/tmp/wandb` as W&B's local staging directory.
 That directory is ephemeral, but W&B metrics that have already synced remain in

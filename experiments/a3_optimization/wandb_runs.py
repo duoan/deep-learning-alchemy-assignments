@@ -1,4 +1,4 @@
-"""Fetch logged curves from W&B for plotting.
+"""Fetch logged curves from local Trackio or W&B for plotting.
 
     from experiments.a3_optimization.wandb_runs import load_runs
     runs = load_runs("a3-river-valley", keys=("val_loss", "val_ema0.99_loss", "learning_rate"))
@@ -7,18 +7,17 @@
 """
 
 import numpy as np
-import wandb
 
-from utils import WANDB_ENTITY, WANDB_PROJECT
+from training_metrics.runs import find_runs
 
 DEFAULT_KEYS = ("train_loss", "val_loss", "learning_rate")
 
 
 def load_runs(tag, keys=DEFAULT_KEYS, *, finished_only=False):
-    """Latest W&B run per run name with this tag; history maps key -> (steps, values)."""
-    api = wandb.Api()
+    """Latest run per name with this tag; history maps key -> (steps, values)."""
+    runs = find_runs(tag=tag)
     latest = {}
-    for run in api.runs(f"{WANDB_ENTITY}/{WANDB_PROJECT}", filters={"tags": {"$in": [tag]}}):
+    for run in runs:
         if finished_only and run.state != "finished":
             continue
         if run.name not in latest or run.created_at > latest[run.name].created_at:
@@ -27,9 +26,9 @@ def load_runs(tag, keys=DEFAULT_KEYS, *, finished_only=False):
     for name, run in sorted(latest.items()):
         history = {}
         for key in keys:
-            rows = [row for row in run.scan_history(keys=["optimizer_step", key])]
-            steps = np.array([row["optimizer_step"] + 1 for row in rows])
-            values = np.array([row[key] for row in rows], dtype=float)
+            points = run.series(key)
+            steps = np.array([step + 1 for step, _ in points])
+            values = np.array([value for _, value in points], dtype=float)
             history[key] = (steps, values)
         loaded.append(dict(name=name, state=run.state, url=run.url, config=dict(run.config),
                            history=history))

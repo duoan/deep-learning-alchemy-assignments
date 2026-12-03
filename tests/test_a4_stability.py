@@ -97,9 +97,19 @@ class AlgorithmTests(unittest.TestCase):
             for lr in rates:
                 cfg = checked_train_config(sweeps.config(name, lr))
                 defaults = TrainConfig()
-                for key in ('metric_loggers', 'lr_schedule', 'weight_decay', 'num_evals',
-                            'warmup_percent', 'grad_norm', 'optimizer_name', 'precision',
-                            'batch_size', 'model_seed', 'data_seed'):
+                for key in (
+                    "module_rms_every",
+                    "lr_schedule",
+                    "weight_decay",
+                    "num_evals",
+                    "warmup_percent",
+                    "grad_norm",
+                    "optimizer_name",
+                    "precision",
+                    "batch_size",
+                    "model_seed",
+                    "data_seed",
+                ):
                     self.assertEqual(getattr(cfg, key), getattr(defaults, key), key)
                 self.assertEqual(training_run_name(cfg), sweeps.run_name(name, lr))
                 self.assertEqual(cfg.num_train_sequences, 600_000)
@@ -293,8 +303,13 @@ class AlgorithmTests(unittest.TestCase):
                              data_seed=None, model_dir=str(root/'models'), wandb_online=True,
                              keep_checkpoint_steps=(2,))
                 wandb = Mock()
-                wandb.init.return_value = SimpleNamespace(id='test', url='test')
-                with patch.dict(sys.modules, {'wandb': wandb}), patch('torch.cuda.device_count', return_value=0):
+                wandb.init.return_value = SimpleNamespace(
+                    id="test", url="test", summary={}
+                )
+                with (
+                    patch.dict(sys.modules, {"wandb": wandb}),
+                    patch("torch.cuda.device_count", return_value=0),
+                ):
                     model = train(cfg)
                 run = root/'models'/training_run_name(cfg)
                 self.assertRegex(wandb.init.call_args.kwargs['id'], r'^[0-9a-f]{8}$')

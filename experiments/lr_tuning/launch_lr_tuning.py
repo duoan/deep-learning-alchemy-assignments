@@ -9,7 +9,7 @@ def build_runs():
         TrainConfig(
             learning_rate=learning_rate,
             run_name_suffix=EXPERIMENT_KEY,
-            wandb_tags=(EXPERIMENT_KEY,),
+            metrics_tags=(EXPERIMENT_KEY,),
         )
         for learning_rate in LEARNING_RATES
     ]

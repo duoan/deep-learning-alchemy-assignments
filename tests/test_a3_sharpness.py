@@ -19,14 +19,10 @@ from model_config import LMConfig
 from modeling import AutoregressiveLM, initialize_model
 from optimizers import build_optimizer
 from train import TrainConfig, build_model, causal_lm_loss, training_run_name
-from training_metrics.hooks import (
-    AFTER_BACKWARD,
-    MetricLogger,
-    importable_metric_loggers,
-)
-from training_metrics.sharpness import (
+from training_metrics.diagnostics.hessian_sharpness import (
+    HessianSharpness,
     ProbeHessian,
-    SharpnessLogger,
+    SharpnessConfig,
     adam_scales,
     top_eigenpair,
 )
@@ -101,28 +97,37 @@ class SharpnessTests(unittest.TestCase):
                               beta1=0.0, beta2=0.95)
         self.assertIsNone(adam_scales(sgd, list(model.parameters())))
 
-    def test_logger_records_and_leaves_model_alone(self):
+    def test_sharpness_measures_curvature_and_leaves_model_alone(self):
         model = tiny_model()
         model.train()
         optimizer = build_optimizer(model, optimizer_name="sgd", learning_rate=0.1, weight_decay=0.0,
                                     beta1=0.0, beta2=0.95)
         before = [p.detach().clone() for p in model.parameters()]
-        logger = SharpnessLogger(every=5, cold_steps=60)
-        ctx = SimpleNamespace(config=SimpleNamespace(num_micro_batches=1), step=10, model=model,
-                              optimizer=optimizer, input_ids=INPUTS, loss=torch.tensor(1.0), val_batches={})
-        logger.setup(ctx)
-        stats = logger(ctx)
-        self.assertAlmostEqual(stats["sharpness/lambda_max"], float(torch.linalg.eigvalsh(dense_hessian(model, INPUTS))[-1]), delta=1e-3 * abs(self.top))
-        self.assertAlmostEqual(stats["sharpness/eta_lambda"], 0.1 * stats["sharpness/lambda_max"])
-        self.assertNotIn("sharpness/lambda_max_pre", stats)
-        masses = [v for k, v in stats.items() if k.startswith("sharpness/mass_")]
+        probe = HessianSharpness(
+            SharpnessConfig(every=5, cold_steps=60), model, optimizer
+        )
+        loss = torch.tensor(1.0)
+        stats = probe.measure(10, INPUTS, loss)
+        self.assertAlmostEqual(
+            stats["logging/sharpness/lambda_max"],
+            float(torch.linalg.eigvalsh(dense_hessian(model, INPUTS))[-1]),
+            delta=1e-3 * abs(self.top),
+        )
+        self.assertAlmostEqual(
+            stats["logging/sharpness/eta_lambda"],
+            0.1 * stats["logging/sharpness/lambda_max"],
+        )
+        self.assertNotIn("logging/sharpness/lambda_max_pre", stats)
+        masses = [
+            v for k, v in stats.items() if k.startswith("logging/sharpness/mass_")
+        ]
         self.assertAlmostEqual(sum(masses), 1.0, places=4)
-        self.assertIn("sharpness/mass_embedding", stats)
+        self.assertIn("logging/sharpness/mass_embedding", stats)
         self.assertTrue(model.training)
         self.assertTrue(all(p.grad is None for p in model.parameters()))
         for p, q in zip(model.parameters(), before):
             torch.testing.assert_close(p, q)
-        self.assertEqual(logger(SimpleNamespace(**{**ctx.__dict__, "step": 11})), {})
+        self.assertEqual(probe.measure(11, INPUTS, loss), {})
 
     def test_heldout_rows_are_the_reference_probe(self):
         # The probe behind the reference answers: positions 600,256 + [0, 64) of
@@ -136,21 +141,21 @@ class SharpnessTests(unittest.TestCase):
         source = np.memmap(path, dtype=np.uint16, mode="r").reshape(-1, 1024)
         order = np.random.default_rng(42).permutation(len(source))
         expected = torch.from_numpy(np.stack([source[i] for i in order[600_256:600_320]]).astype("int64"))
-        from training_metrics.sharpness import heldout_rows
+        from training_metrics.diagnostics.hessian_sharpness import heldout_rows
         rows = heldout_rows(TrainConfig())
         self.assertEqual(rows.shape, (64, 1024))
         torch.testing.assert_close(rows, expected)
         with self.assertRaises(ValueError):
             heldout_rows(TrainConfig(num_train_sequences=700_000))
 
-    def test_logger_instance_survives_modal_transport(self):
-        loggers = importable_metric_loggers((MetricLogger(AFTER_BACKWARD, SharpnessLogger(every=7, probe="heldout")),))
-        restored = pickle.loads(pickle.dumps(loggers))[0].fn
-        self.assertIsInstance(restored, SharpnessLogger)
-        self.assertEqual((restored.every, restored.probe), (7, "heldout"))
-        # The default A1 logger still travels as an import path.
-        default = importable_metric_loggers(TrainConfig.metric_loggers)
-        self.assertEqual(default[0].fn, "training_metrics.module_rms:log_module_rms")
+    def test_diagnostic_settings_survive_modal_transport(self):
+        config = TrainConfig(
+            module_rms_every=20,
+            sharpness=SharpnessConfig(every=7, probe="heldout"),
+        )
+        restored = pickle.loads(pickle.dumps(config))
+        self.assertEqual(restored.module_rms_every, 20)
+        self.assertEqual(restored.sharpness, config.sharpness)
 
     def test_kinds(self):
         model = tiny_model()
@@ -159,11 +164,10 @@ class SharpnessTests(unittest.TestCase):
         causal_lm_loss(model(input_ids=INPUTS), INPUTS).backward()
         optimizer.step()
         optimizer.zero_grad()
-        ctx = SimpleNamespace(config=SimpleNamespace(num_micro_batches=1), step=0, model=model,
-                              optimizer=optimizer, input_ids=INPUTS, loss=torch.tensor(1.0), val_batches={})
-        stats = SharpnessLogger(kinds=("pre",))(ctx)
-        self.assertIn("sharpness/eta_lambda_pre", stats)
-        self.assertNotIn("sharpness/eta_lambda", stats)
+        probe = HessianSharpness(SharpnessConfig(kinds=("pre",)), model, optimizer)
+        stats = probe.measure(0, INPUTS, torch.tensor(1.0))
+        self.assertIn("logging/sharpness/eta_lambda_pre", stats)
+        self.assertNotIn("logging/sharpness/eta_lambda", stats)
 
 
 class ConfigTests(unittest.TestCase):
@@ -218,10 +222,18 @@ class StarterTests(unittest.TestCase):
                 {"optimizer_step": 1, "train_loss": 6.0, "learning_rate": 0.003,
                  "logging/sharpness/lambda_max_pre": 1e4, "logging/sharpness/eta_lambda_pre": 30.0},
                 {"optimizer_step": 2, "train_loss": 5.0}]
-        run = SimpleNamespace(created_at="2026", scan_history=lambda: rows)
+        run = SimpleNamespace(
+            name="curvature-run",
+            config={},
+            summary={},
+            state="finished",
+            url="",
+            created_at="2026",
+            scan_history=lambda: rows,
+        )
         with patch("wandb.Api") as api:
             api.return_value.runs.return_value = [run]
-            history = sharpness.history(TrainConfig())
+            history = sharpness.history(TrainConfig(metrics_backend="wandb"))
         self.assertEqual(len(history), 1)
         self.assertEqual((history[0]["step"], history[0]["train_loss"], history[0]["eta_lambda_pre"]), (1, 6.0, 30.0))
         self.assertEqual(history.losses, [(0, 7.0), (1, 6.0), (2, 5.0)])

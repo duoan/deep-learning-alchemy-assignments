@@ -3,11 +3,10 @@ import os
 import re
 import time
 from collections.abc import Callable, Sequence
-from contextlib import nullcontext
-from dataclasses import asdict, dataclass, field, replace
+from contextlib import ExitStack, nullcontext
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import cast
-from uuid import uuid4
 
 import torch
 from torch.nn import DataParallel
@@ -38,15 +37,17 @@ from optimizers import build_optimizer
 from profile.operators import OperatorCapture
 from profile.pytorch import training_profiler
 from profile.semantics import TrainingTimeline
-from training_metrics.hooks import (
-    AFTER_BACKWARD,
-    AFTER_EVAL,
-    AFTER_TRAIN_STEP,
-    LoggerContext,
-    LoggerManager,
-    MetricLogger,
+from training_metrics.diagnostics.hessian_sharpness import (
+    HessianSharpness,
+    SharpnessConfig,
+    heldout_rows,
 )
-from training_metrics.module_rms import log_module_rms
+from training_metrics.diagnostics.module_rms import ModuleRMS
+from training_metrics.tracker import (
+    TRACKIO_PROJECT,
+    MetricsBackend,
+    start_metric_tracker,
+)
 from utils import (
     MODEL_DIR,
     WANDB_ENTITY,
@@ -79,7 +80,7 @@ class TrainConfig:
     model_builder_kwargs: dict = field(default_factory=dict)
     embedding_init_scale: float = 1.0
     run_name_suffix: str | None = None
-    # Optional explicit name, shared by W&B and the checkpoint directory.
+    # Optional explicit name, shared by the tracker and the checkpoint directory.
     run_name: str | None = None
     init_checkpoint_path: str | Path | None = None
     learning_rate: float = 3e-3
@@ -97,7 +98,7 @@ class TrainConfig:
     deterministic: bool = False
     perturb_one_token: bool = False
     wandb_tags: tuple[str, ...] = field(default_factory=tuple)
-    wandb_online: bool = True
+    wandb_online: bool | None = None
     force_run: bool = False
     data_seed: int | None = DEFAULT_DATA_SEED
     model_seed: int | None = 42
@@ -140,9 +141,29 @@ class TrainConfig:
     model_dir: str | Path = MODEL_DIR
     wandb_entity: str = WANDB_ENTITY
     wandb_project: str = WANDB_PROJECT
-    metric_loggers: tuple[MetricLogger, ...] = (
-        MetricLogger(event=AFTER_BACKWARD, fn=log_module_rms),
-    )
+    # Record activation, parameter, and gradient RMS every N optimizer steps.
+    module_rms_every: int | None = 100
+    sharpness: SharpnessConfig | None = None
+    # None selects Trackio unless a legacy wandb_online setting was supplied.
+    metrics_backend: MetricsBackend | None = None
+    metrics_project: str | None = None
+    metrics_tags: tuple[str, ...] = ()
+
+    @property
+    def resolved_metrics_backend(self) -> MetricsBackend:
+        if self.metrics_backend is not None:
+            return self.metrics_backend
+        if self.wandb_online is not None:
+            return "wandb" if self.wandb_online else "none"
+        return "trackio"
+
+    @property
+    def resolved_metrics_project(self) -> str:
+        if self.metrics_project is not None:
+            return self.metrics_project
+        if self.resolved_metrics_backend == "wandb":
+            return self.wandb_project
+        return TRACKIO_PROJECT
 
 
 def training_model_name(config):
@@ -516,6 +537,10 @@ def checked_train_config(config):
     if not isinstance(config, TrainConfig):
         raise TypeError(f"config must be a TrainConfig, got {type(config).__name__}.")
     validate_precision(config.precision)
+    if config.resolved_metrics_backend not in ("trackio", "wandb", "none"):
+        raise ValueError("metrics_backend must be 'trackio', 'wandb', or 'none'.")
+    if config.metrics_project is not None and not config.metrics_project.strip():
+        raise ValueError("metrics_project must be a nonempty project name.")
     if config.profile:
         for name, minimum in (
             ("profile_wait_steps", 0),
@@ -566,7 +591,15 @@ def checked_train_config(config):
             f"embedding_init_scale must be positive, got {config.embedding_init_scale!r}."
         )
     resolve_model_builder(config.model_builder)
-    LoggerManager(config.metric_loggers)
+    if config.module_rms_every is not None and (
+        type(config.module_rms_every) is not int or config.module_rms_every < 1
+    ):
+        raise ValueError("module_rms_every must be a positive integer or None.")
+    if config.sharpness is not None:
+        if not isinstance(config.sharpness, SharpnessConfig):
+            raise TypeError("sharpness must be a SharpnessConfig or None.")
+        if config.sharpness.probe == "batch" and config.num_micro_batches != 1:
+            raise ValueError("A batch sharpness probe requires num_micro_batches=1.")
     if config.batch_size % config.num_micro_batches != 0:
         raise ValueError(
             f"batch_size={config.batch_size} must be divisible by "
@@ -629,14 +662,20 @@ def select_train_sequences(train_dataset, config):
     return train_dataset.select(range(num_train_sequences))
 
 
-def train(config):
+def train(
+    config,
+    *,
+    metrics_output: Path | None = None,
+):
+    with ExitStack() as cleanup:
+        return _train(config, metrics_output, cleanup)
+
+
+def _train(config, metrics_output, cleanup):
     train_start_time = time.perf_counter()
     config = checked_train_config(config)
     configure_deterministic_training(config.deterministic)
-    metric_loggers = LoggerManager(
-        config.metric_loggers,
-        enabled=config.wandb_online,
-    )
+    tracking_enabled = config.resolved_metrics_backend != "none"
 
     train_dataset, val_dataset = load_train_and_val_datasets(config)
     train_dataset = select_train_sequences(train_dataset, config)
@@ -754,10 +793,8 @@ def train(config):
         min_lr_ratio=config.min_lr_ratio,
         lr_dip=config.lr_dip,
     )
-    config_metadata = asdict(replace(config, metric_loggers=()))
-    config_metadata["metric_loggers"] = metric_loggers.describe()
     run_config = {
-        **config_metadata,
+        **asdict(config),
         "model_name": base_model.config.name,
         "model_config": base_model.config.to_dict(),
         "batch_size": config.batch_size,
@@ -782,6 +819,9 @@ def train(config):
     if run_config["init_checkpoint_path"] is not None:
         run_config["init_checkpoint_path"] = str(run_config["init_checkpoint_path"])
     run_config["wandb_tags"] = list(config.wandb_tags)
+    run_config["metrics_backend"] = config.resolved_metrics_backend
+    run_config["metrics_project"] = config.resolved_metrics_project
+    run_config["metrics_tags"] = list(config.metrics_tags or config.wandb_tags)
     checkpointer.set_metadata(run_config)
 
     start_step = checkpointer.restore_if_available(
@@ -825,60 +865,34 @@ def train(config):
         else:
             training_loss = torch.compile(training_loss, mode=torch_compile_mode)
 
-    wandb_run_id = checkpointer.wandb_run_id()
-
-    import wandb
-
-    if config.wandb_online:
-        if checkpointer.enabled and wandb_run_id is None:
-            wandb_run_id = uuid4().hex[:8]
-            checkpointer.write_wandb_run_state(
-                wandb_run_id,
-                wandb_entity=config.wandb_entity,
-                wandb_project=config.wandb_project,
-            )
-        wandb_kwargs = {
-            "entity": config.wandb_entity,
-            "project": config.wandb_project,
-            "name": run_name,
-            "config": run_config,
-            "tags": list(config.wandb_tags),
-        }
-        if wandb_run_id is not None:
-            wandb_kwargs["id"] = wandb_run_id
-            wandb_kwargs["resume"] = "allow"
-        wandb_run = wandb.init(**wandb_kwargs)
-        wandb_run_id = wandb_run.id
-        if checkpointer.enabled:
-            checkpointer.write_wandb_run_state(
-                wandb_run_id,
-                wandb_entity=config.wandb_entity,
-                wandb_project=config.wandb_project,
-            )
-        wandb.define_metric("optimizer_step")
-        wandb.define_metric("*", step_metric="optimizer_step")
-        print(f"WANDB_RUN_URL={wandb_run.url}")
-
-    metric_loggers.setup(
-        LoggerContext(
-            config=config,
-            step=start_step,
-            model=base_model,
-            optimizer=optimizer,
-            scheduler=scheduler,
-            input_ids=None,
-            loss=None,
-            val_batches=val_batches,
-        )
+    tracker = start_metric_tracker(
+        config,
+        name=run_name,
+        metadata=run_config,
+        output=metrics_output,
+        checkpointer=checkpointer,
+        cleanup=cleanup,
     )
 
     last_completed_step = start_step
     completed_training = start_step >= end_step
     interrupted = False
-    training_loop_start_time = time.perf_counter()
     first_step_seconds = None
 
     try:
+        rms_context = (
+            ModuleRMS(base_model, config.module_rms_every)
+            if tracking_enabled and config.module_rms_every is not None
+            else nullcontext()
+        )
+        sharpness = (
+            HessianSharpness(
+                config.sharpness, base_model, optimizer, lambda: heldout_rows(config)
+            )
+            if tracking_enabled and config.sharpness is not None
+            else None
+        )
+        training_loop_start_time = time.perf_counter()
         profiler_context = (
             training_profiler(
                 model_save_path,
@@ -897,10 +911,13 @@ def train(config):
             profiler_context as profiler,
             TrainingTimeline(device) as timeline,
             OperatorCapture(base_model, device) as operator_capture,
+            rms_context as module_rms,
         ):
             for step in range(start_step, end_step):
                 timeline.begin_step(step)
                 step_start_time = time.perf_counter()
+                if module_rms is not None:
+                    module_rms.begin_step(step)
                 current_loss_tensor = None
                 input_ids = None
                 for micro_batch in range(config.num_micro_batches):
@@ -929,19 +946,11 @@ def train(config):
 
                 timeline.phase("gradient_processing")
                 assert input_ids is not None and current_loss_tensor is not None
-                train_logger_stats = metric_loggers.collect(
-                    AFTER_BACKWARD,
-                    LoggerContext(
-                        config=config,
-                        step=step,
-                        model=base_model,
-                        optimizer=optimizer,
-                        scheduler=scheduler,
-                        input_ids=input_ids,
-                        loss=current_loss_tensor,
-                        val_batches=val_batches,
-                    ),
-                )
+                diagnostics = module_rms.measure() if module_rms is not None else {}
+                if sharpness is not None:
+                    diagnostics.update(
+                        sharpness.measure(step, input_ids, current_loss_tensor)
+                    )
 
                 if config.grad_norm is not None or config.fail_on_nonfinite:
                     torch.nn.utils.clip_grad_norm_(
@@ -965,34 +974,20 @@ def train(config):
 
                 is_eval_step = (step + 1) % eval_steps == 0 or step == end_step - 1
                 current_loss = None
-                if config.wandb_online or is_eval_step:
+                if tracking_enabled or is_eval_step:
                     current_loss = current_loss_tensor.item()
 
-                if config.wandb_online:
-                    train_logger_stats.update(
-                        metric_loggers.collect(
-                            AFTER_TRAIN_STEP,
-                            LoggerContext(
-                                config=config,
-                                step=step,
-                                model=base_model,
-                                optimizer=optimizer,
-                                scheduler=scheduler,
-                                input_ids=input_ids,
-                                loss=current_loss_tensor,
-                                val_batches=val_batches,
-                            ),
-                        )
-                    )
-                    wandb.log(
+                if tracking_enabled:
+                    tracker.log(
                         {
-                            "optimizer_step": step,
                             "train_loss": current_loss,
                             "learning_rate": scheduler.get_last_lr()[0],
                             "step": step,
                             "progress": completed_steps / total_steps,
-                            **train_logger_stats,
-                        }
+                            **diagnostics,
+                        },
+                        step=step,
+                        event="train",
                     )
 
                 optimizer.zero_grad()
@@ -1029,31 +1024,15 @@ def train(config):
                             for decay, ema_loss in ema_losses.items():
                                 stats[f"{split}_ema{decay:g}_loss"] = ema_loss
                                 print_str += f", {split} EMA{decay:g}: {ema_loss:.6f}"
-                    stats.update(
-                        metric_loggers.collect(
-                            AFTER_EVAL,
-                            LoggerContext(
-                                config=config,
-                                step=step,
-                                model=base_model,
-                                optimizer=optimizer,
-                                scheduler=scheduler,
-                                input_ids=input_ids,
-                                loss=current_loss_tensor,
-                                val_batches=val_batches,
-                            ),
-                        )
-                    )
                     print(print_str)
-                    if config.wandb_online:
-                        wandb.log({"optimizer_step": step, **stats})
+                    tracker.log(stats, step=step, event="eval")
 
                 checkpoint_saved = checkpointer.maybe_save_training_checkpoint(
                     completed_steps=completed_steps,
                     total_steps=end_step,
                     model=base_model,
                     optimizer=optimizer,
-                    wandb_run_id=wandb_run_id,
+                    metrics_run=tracker.checkpoint_state,
                     force=interrupt_state.stop_requested,
                     extra_state=None
                     if ema is None
@@ -1076,7 +1055,6 @@ def train(config):
                     )
                     break
     finally:
-        metric_loggers.close()
         checkpointer.close()
 
     checkpointer.save_final_model(
@@ -1107,11 +1085,10 @@ def train(config):
         f"training={timing_stats['timing/training_seconds']:.2f}s, "
         f"total={timing_stats['timing/total_seconds']:.2f}s"
     )
-    if config.wandb_online:
-        assert wandb.run is not None
-        wandb.run.summary.update(timing_stats)
-
-    if config.wandb_online:
-        wandb.finish(exit_code=255 if interrupted else 0)
+    tracker.finish(
+        timing_stats,
+        step=max(last_completed_step - 1, 0),
+        interrupted=interrupted,
+    )
 
     return base_model

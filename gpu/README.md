@@ -12,7 +12,7 @@ The non-Modal path is viable:
 - training does not require Modal;
 - training reads raw `.bin` token files through a NumPy memmap;
 - checkpoints and final models save to a local `model_dir`;
-- W&B can use your normal local `wandb login`;
+- Trackio stores metrics locally by default;
 - one local CUDA GPU uses `torch.compile(mode="reduce-overhead")`;
 - multiple visible CUDA GPUs run through `torch.nn.DataParallel`, with compile
   disabled.
@@ -46,8 +46,6 @@ Open [../utils.py](../utils.py) and edit the student-facing block near the top.
 For a non-Modal GPU user, the important fields are:
 
 ```python
-CONFIG_WANDB_ENTITY = "YOUR_WANDB_USERNAME_OR_TEAM"
-CONFIG_WANDB_PROJECT = "assignments"
 CONFIG_SCRATCH_ROOT = "/path/with/space/dl_alchemy"
 ```
 
@@ -114,7 +112,6 @@ from train import TrainConfig, train
 CONFIG = TrainConfig(
     num_train_sequences=600_000,
     run_name_suffix="local-gpu",
-    wandb_online=False,
 )
 
 
@@ -130,17 +127,22 @@ Run it from the repo root:
 uv run python -m gpu.local_default_train
 ```
 
-## W&B
+## Training Metrics
 
-Modal secrets are not used outside Modal. For local GPU runs:
+View the default Trackio project:
+
+```bash
+uv run trackio show --project dl-alchemy
+```
+
+If you select `TrainConfig(metrics_backend="wandb")`, sign in locally:
 
 ```bash
 uv run wandb login
 ```
 
-Then set `wandb_online=True` in your `TrainConfig`. The W&B entity/project come
-from `utils.py`, unless you pass `wandb_entity=` or `wandb_project=` directly in
-`TrainConfig`.
+The W&B entity and project come from `utils.py`. Use `wandb_entity` or
+`metrics_project` in `TrainConfig` to override them.
 
 ## Custom Data
 

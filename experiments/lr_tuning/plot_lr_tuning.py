@@ -14,15 +14,13 @@ import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
 import numpy as np
-import wandb
 from matplotlib.cm import ScalarMappable
 
 from experiments.lr_tuning.launch_lr_tuning import EXPERIMENT_KEY, LEARNING_RATES
-from utils import WANDB_ENTITY, WANDB_PROJECT
+from training_metrics.runs import RunMetrics, find_runs
 
 PLOT_DIR = Path(__file__).resolve().parent / "plots"
 OUT_PATH = PLOT_DIR / f"{EXPERIMENT_KEY}_loss_summary.png"
-PROJECT_PATH = f"{WANDB_ENTITY}/{WANDB_PROJECT}"
 
 PURPLE = "#7030A0"
 LIGHT_BLUE = "#8CD9FF"
@@ -88,7 +86,7 @@ def finite_float(value) -> float | None:
     return parsed
 
 
-def run_learning_rate(run) -> float | None:
+def run_learning_rate(run: RunMetrics) -> float | None:
     for key in ("optim_lr", "learning_rate"):
         value = finite_float(run.config.get(key))
         if value is not None:
@@ -113,10 +111,6 @@ def expected_learning_rate(learning_rate: float | None) -> float | None:
     return None
 
 
-def run_created_at(run) -> str:
-    return str(getattr(run, "created_at", None) or getattr(run, "createdAt", "") or "")
-
-
 def created_at_sort_key(created_at: str) -> float:
     if not created_at:
         return 0.0
@@ -126,71 +120,30 @@ def created_at_sort_key(created_at: str) -> float:
         return 0.0
 
 
-def is_exact_experiment_run(run) -> bool:
-    return (run.name or "").endswith(f"-{EXPERIMENT_KEY}")
-
-
-def final_metric(run, metric_name: str) -> float | None:
-    value = finite_float(run.summary.get(metric_name))
-    if value is not None:
-        return value
-
-    latest_step = -1
-    latest_value = None
-    for row in run.scan_history(keys=["optimizer_step", metric_name]):
-        value = finite_float(row.get(metric_name))
-        if value is None:
-            continue
-        step = int(row.get("optimizer_step", latest_step + 1))
-        if step >= latest_step:
-            latest_step = step
-            latest_value = value
-    return latest_value
-
-
-def metric_trajectory(run, metric_name: str) -> tuple[np.ndarray, np.ndarray]:
-    values_by_step = {}
-    for row in run.scan_history(keys=["optimizer_step", metric_name]):
-        value = finite_float(row.get(metric_name))
-        step = finite_float(row.get("optimizer_step"))
-        if value is None or step is None:
-            continue
-        values_by_step[int(step)] = value
-
-    if not values_by_step:
-        for index, row in enumerate(run.scan_history(keys=[metric_name])):
-            value = finite_float(row.get(metric_name))
-            if value is None:
-                continue
-            step = finite_float(row.get("optimizer_step"))
-            if step is None:
-                step = finite_float(row.get("_step"))
-            if step is None:
-                step = index
-            values_by_step[int(step)] = value
-
-    items = sorted(values_by_step.items())
-    if not items:
+def metric_trajectory(
+    run: RunMetrics, metric_name: str
+) -> tuple[np.ndarray, np.ndarray]:
+    points = [
+        (step, value)
+        for step, raw in run.series(metric_name)
+        if (value := finite_float(raw)) is not None
+    ]
+    if not points:
         return np.array([]), np.array([])
-    steps, losses = zip(*items, strict=True)
+    steps, losses = zip(*points, strict=True)
     return np.array(steps), np.array(losses)
 
 
 def matching_runs() -> list[LRTuningRun]:
-    api = wandb.Api()
-    runs = api.runs(
-        PROJECT_PATH,
-        filters={"tags": {"$in": [EXPERIMENT_KEY]}},
-    )
-
+    runs = find_runs(tag=EXPERIMENT_KEY)
     latest_by_lr = {}
     for run in runs:
-        if EXPERIMENT_KEY not in set(run.tags or []) or not is_exact_experiment_run(run):
+        if not run.name.endswith(f"-{EXPERIMENT_KEY}"):
             continue
         learning_rate = expected_learning_rate(run_learning_rate(run))
         if learning_rate is None:
             continue
-        created_at = run_created_at(run)
+        created_at = run.created_at
         sort_key = created_at_sort_key(created_at)
         current = latest_by_lr.get(learning_rate)
         if current is None or sort_key > current[0]:
@@ -206,14 +159,14 @@ def matching_runs() -> list[LRTuningRun]:
         if val_losses.size:
             val_loss = float(val_losses[-1])
         else:
-            val_loss = final_metric(run, "val_loss")
+            val_loss = finite_float(run.latest("val_loss"))
         if val_loss is None:
             continue
         collected.append(
             LRTuningRun(
                 learning_rate=learning_rate,
                 val_loss=val_loss,
-                train_loss=final_metric(run, "train_loss"),
+                train_loss=finite_float(run.latest("train_loss")),
                 val_steps=val_steps,
                 val_losses=val_losses,
                 name=run.name,
@@ -227,9 +180,7 @@ def matching_runs() -> list[LRTuningRun]:
 
 def plot_runs(runs: list[LRTuningRun]) -> Path:
     if not runs:
-        raise RuntimeError(
-            f"No W&B runs found for tag {EXPERIMENT_KEY!r} in {PROJECT_PATH}."
-        )
+        raise RuntimeError(f"No tracked runs found for tag {EXPERIMENT_KEY!r}.")
 
     set_style()
     learning_rates = np.array([run.learning_rate for run in runs])

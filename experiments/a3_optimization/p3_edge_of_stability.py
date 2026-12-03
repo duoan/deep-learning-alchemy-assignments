@@ -2,16 +2,15 @@
 
     uv run python -m experiments.a3_optimization.p3_edge_of_stability
 
-Both helpers attach `training_metrics.sharpness.SharpnessLogger`, which logs under
-logging/sharpness/*. Read the results back with experiments.a3_optimization.sharpness.
+Both recipes configure loss-Hessian measurements under logging/sharpness/*.
+Read the results with experiments.a3_optimization.sharpness.
 """
 
 from dataclasses import replace
 
 from modal_train import launch_training_jobs
 from train import TrainConfig
-from training_metrics.hooks import AFTER_BACKWARD, MetricLogger
-from training_metrics.sharpness import SharpnessLogger
+from training_metrics.diagnostics.hessian_sharpness import SharpnessConfig
 
 EXPERIMENT_KEY = "a3-edge-of-stability"
 FRACTION = 0.32  # of an epoch: 3,000 updates, 197M tokens at batch size 64
@@ -37,8 +36,7 @@ def full_batch(num_sequences, updates, every=25, **changes):
         grad_norm=None,
         embedding_init_scale=16.0,
         num_evals=10,
-        metric_loggers=TrainConfig.metric_loggers
-        + (MetricLogger(AFTER_BACKWARD, SharpnessLogger(every=every)),),
+        sharpness=SharpnessConfig(every=every),
         wandb_tags=(EXPERIMENT_KEY,),
     )
     return replace(settings, **changes)
@@ -65,9 +63,9 @@ def minibatch(batch_size=64, **changes):
         lr_schedule="wsd0.0",
         batch_size=batch_size,
         num_micro_batches=max(1, batch_size // 64),
-        metric_loggers=TrainConfig.metric_loggers
-        + (MetricLogger(AFTER_BACKWARD, SharpnessLogger(
-            steps=measurement_steps(batch_size), probe="heldout", kinds=("pre",))),),
+        sharpness=SharpnessConfig(
+            steps=tuple(measurement_steps(batch_size)), probe="heldout", kinds=("pre",)
+        ),
         wandb_tags=(EXPERIMENT_KEY,),
     )
     return replace(settings, **changes)

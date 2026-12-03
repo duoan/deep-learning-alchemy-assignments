@@ -3,6 +3,7 @@ from copy import deepcopy
 from dataclasses import replace
 
 from train import TrainConfig
+from training_metrics.tracker import log_training_metrics
 
 from .p1_depth_width import architecture
 
@@ -59,7 +60,7 @@ def config(name='dense', lr=.003, *, depth=8, width=None, **overrides):
     return replace(cfg, **overrides)
 
 
-def train(config):
+def train(config, *, metrics_output=None):
     """Install the model's update hook without changing the shared trainer."""
     import train as native
     switching = config.model_builder_kwargs.get('switch_step') is not None
@@ -91,16 +92,19 @@ def train(config):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(json.dumps(events, indent=2))
                     print('Switch measurement:', record, flush=True)
-                    if config.wandb_online:
-                        import wandb
-                        wandb.log({f'switch/{phase}_val_loss':loss, 'optimizer_step':model.completed_steps-1})
+                    log_training_metrics(
+                        {f"switch/{phase}_val_loss": loss},
+                        step=model.completed_steps - 1,
+                        event=f"switch-{phase}",
+                    )
+
                 model.switch_observer = observe
         elif hasattr(model, 'finish_step'):
             optimizer.register_step_post_hook(lambda *unused: model.finish_step())
         return optimizer
     native.build_optimizer = build
     try:
-        return native.train(config)
+        return native.train(config, metrics_output=metrics_output)
     finally:
         native.build_optimizer = original
         for hook in hooks:
@@ -109,6 +113,7 @@ def train(config):
 
 def run(config):
     """Modal worker; regenerate SpamLang because host caches are not uploaded."""
+    from modal_train import modal_metrics_output
     from modal_utils import MODAL_MODEL_DIR, user_volume
     if config.train_dataset.tag == 'spam':
         from .p2_readout import training_config
@@ -116,22 +121,38 @@ def run(config):
                                root='/tmp/a5_capacity/spam')
         config = replace(config, train_dataset=data.train_dataset, val_dataset=data.val_dataset)
     try:
-        train(replace(config, model_dir=str(MODAL_MODEL_DIR)))
+        train(
+            replace(config, model_dir=str(MODAL_MODEL_DIR)),
+            metrics_output=modal_metrics_output(config),
+        )
         return dict(run_name=config.run_name, checkpoint=str(MODAL_MODEL_DIR/config.run_name))
     finally:
         user_volume.commit()
 
 
-def launch(config, gpu='H100'):
+def launch(config, gpu="H100", *, wait_for_metrics=True):
     import modal
 
+    from modal_train import wait_for_modal_metrics
     from modal_utils import MODAL_ENVIRONMENT, VOLUME_MOUNTS, app, build_image, secrets
-    remote = app.function(image=build_image(), volumes=VOLUME_MOUNTS,
-                          secrets=secrets(include_wandb=config.wandb_online),
-                          gpu=gpu, cpu=8, memory=32768, timeout=24*3600)(run)
-    with modal.enable_output(), app.run(environment_name=MODAL_ENVIRONMENT, detach=True):
+
+    remote = app.function(
+        image=build_image(),
+        volumes=VOLUME_MOUNTS,
+        secrets=secrets(include_wandb=config.resolved_metrics_backend == "wandb"),
+        gpu=gpu,
+        cpu=8,
+        memory=32768,
+        timeout=24 * 3600,
+    )(run)
+    with (
+        modal.enable_output(),
+        app.run(environment_name=MODAL_ENVIRONMENT, detach=True),
+    ):
         call = remote.spawn(config)
         print('Modal call:', call.object_id, 'run:', config.run_name)
+        if wait_for_metrics and config.resolved_metrics_backend == "trackio":
+            wait_for_modal_metrics(call.object_id, environment_name=MODAL_ENVIRONMENT)
         return call.object_id
 
 

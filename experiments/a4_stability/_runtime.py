@@ -6,7 +6,10 @@ and cell.step(); state is never detached between chunks. Probes run eagerly.
 import torch
 from torch import nn
 
-from training_metrics.module_rms import log_module_rms
+from training_metrics.diagnostics.module_rms import (
+    is_sampling_activations,
+    pause_activation_sampling,
+)
 
 CHUNK_SIZE = 16
 
@@ -44,7 +47,9 @@ def recurrence(sequence, x):
         sequence.states = []
         return steps(sequence.cell, projected, h, sequence.states)[0]
     # Sampling uses eager cell calls so the native module hooks see each step.
-    compiled = x.is_cuda and not (log_module_rms.capture and sequence.training)
+    compiled = x.is_cuda and not (
+        is_sampling_activations(sequence) and sequence.training
+    )
     if compiled and not hasattr(sequence, '_compiled'):
         sequence._compiled = torch.compile(sequence.cell_steps, mode='default', fullgraph=True)
     runner = sequence._compiled if compiled else sequence.cell_steps
@@ -77,13 +82,14 @@ def _capture(stack, inputs):
         torch.cuda.synchronize()
         # Capture before the first backward. Warmups must not enter RMS samples;
         # PyTorch also requires the root hook to be absent during capture.
-        sampling, log_module_rms.capture = log_module_rms.capture, False
         hooks, stack._forward_hooks = stack._forward_hooks, {}
         try:
-            torch.cuda.make_graphed_callables(stack, (sample,), num_warmup_iters=3, allow_unused_input=True)
+            with pause_activation_sampling(stack):
+                torch.cuda.make_graphed_callables(
+                    stack, (sample,), num_warmup_iters=3, allow_unused_input=True
+                )
         finally:
             stack._forward_hooks = hooks
-            log_module_rms.capture = sampling
         replay = stack.forward
         torch.cuda.synchronize()
     # Captured backward buffers must not become accumulated parameter gradients.
@@ -98,11 +104,17 @@ def _capture(stack, inputs):
     @torch.compiler.disable
     def forward(x, **context):
         matches = (x.shape, x.dtype, x.device, x.stride()) == signature
-        if (stack.training and torch.is_grad_enabled() and matches and x.requires_grad
-                and not stack._inflight and not context
-                and not log_module_rms.capture
-                and torch.is_autocast_enabled('cuda') == enabled
-                and (not enabled or torch.get_autocast_dtype('cuda') == dtype)):
+        if (
+            stack.training
+            and torch.is_grad_enabled()
+            and matches
+            and x.requires_grad
+            and not stack._inflight
+            and not context
+            and not is_sampling_activations(stack)
+            and torch.is_autocast_enabled("cuda") == enabled
+            and (not enabled or torch.get_autocast_dtype("cuda") == dtype)
+        ):
             stack._inflight = True
             x.register_hook(backward_started)
             return replay(x)

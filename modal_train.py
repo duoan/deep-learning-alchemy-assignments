@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import argparse
 import os
+import re
 import time
 from dataclasses import replace
-from pathlib import PurePosixPath
-from typing import TYPE_CHECKING
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryFile
+from typing import TYPE_CHECKING, cast
+from uuid import uuid4
 
 import modal
 
@@ -16,19 +20,69 @@ from modal_utils import (
     MODAL_SHARED_DATASETS_DIR,
     MODAL_USER_DATASETS_DIR,
     VOLUME_MOUNTS,
+    VOLUME_NAME,
     app,
     build_image,
     secrets,
     timestamped_modal_app_name,
     user_volume,
 )
-from training_metrics.hooks import importable_metric_loggers
+from training_metrics.backends.trackio import import_metrics
 
 if TYPE_CHECKING:
     from train import TrainConfig
 
 
 DEFAULT_MODAL_GPU = "H100"
+METRICS_VOLUME_DIR = PurePosixPath("/metrics")
+
+
+def _metrics_volume_path(call_id: str) -> PurePosixPath:
+    if not re.fullmatch(r"fc-[A-Za-z0-9]+", call_id):
+        raise ValueError(f"Invalid Modal function call ID: {call_id!r}.")
+    return METRICS_VOLUME_DIR / call_id
+
+
+def modal_metrics_output(config: TrainConfig) -> Path | None:
+    if config.resolved_metrics_backend != "trackio":
+        return None
+    call_id = modal.current_function_call_id()
+    if call_id is None:
+        raise RuntimeError("Metric export requires a Modal function call ID.")
+    # Every retry writes its own file. Trackio deduplicates repeated metric IDs.
+    directory = _metrics_volume_path(call_id).relative_to("/")
+    return Path(MODAL_DATA_DIR, directory, f"{uuid4().hex}.jsonl")
+
+
+def sync_modal_metrics(
+    call_id: str, *, environment_name: str = MODAL_ENVIRONMENT
+) -> int:
+    """Import persisted metrics for a finished call, including detached runs."""
+    remote_dir = _metrics_volume_path(call_id)
+    volume = modal.Volume.from_name(VOLUME_NAME, environment_name=environment_name)
+    try:
+        entries = volume.listdir(str(remote_dir))
+    except FileNotFoundError:
+        entries = []
+    count = 0
+    for entry in sorted(entries, key=lambda entry: entry.path):
+        if not entry.path.endswith(".jsonl"):
+            continue
+        with TemporaryFile() as fragment:
+            for chunk in volume.read_file(entry.path):
+                fragment.write(chunk)
+            fragment.seek(0)
+            count += import_metrics(fragment)
+    if count:
+        print(f"Trackio metrics for {call_id}: {count:,} records processed.")
+    else:
+        print(f"No Trackio metrics found for {call_id} in {environment_name!r}.")
+    return count
+
+
+def wait_for_modal_metrics(call_id: str, *, environment_name: str) -> None:
+    modal.FunctionCall.from_id(call_id).get()
+    sync_modal_metrics(call_id, environment_name=environment_name)
 
 
 def _print_launched_training_jobs(jobs):
@@ -56,7 +110,8 @@ def _print_launched_training_jobs(jobs):
             suffix = "(none)"
         print(
             f"  job {job['job_index']}: call_id={job['modal_call_id']} "
-            f"run_name_suffix={suffix!r}"
+            f"run_name_suffix={suffix!r}",
+            flush=True,
         )
 
 
@@ -106,9 +161,11 @@ def _run_training(
         raise TypeError(f"config must be a TrainConfig, got {type(config).__name__}.")
 
     config = replace(config, model_dir=str(MODAL_MODEL_DIR))
-    if config.wandb_online and not os.environ.get("WANDB_API_KEY"):
+    if config.resolved_metrics_backend == "wandb" and not os.environ.get(
+        "WANDB_API_KEY"
+    ):
         raise RuntimeError(
-            "This Modal TrainConfig has wandb_online=True, but WANDB_API_KEY is "
+            "This Modal TrainConfig selects W&B, but WANDB_API_KEY is "
             "not set in the container. Create a Modal secret containing "
             f"WANDB_API_KEY named `{DEFAULT_WANDB_SECRET_NAME}`. For example: "
             f"`uv run modal secret create --force {DEFAULT_WANDB_SECRET_NAME} "
@@ -116,7 +173,7 @@ def _run_training(
         )
     try:
         start_time = time.perf_counter()
-        train(config)
+        train(config, metrics_output=modal_metrics_output(config))
         elapsed_seconds = time.perf_counter() - start_time
         return {
             "gpu": requested_gpu,
@@ -136,6 +193,7 @@ def launch_training_jobs(
     gpu: str = DEFAULT_MODAL_GPU,
     environment_name: str = MODAL_ENVIRONMENT,
     max_parallel_runs: int | None = None,
+    wait_for_metrics: bool = True,
 ):
     assert isinstance(
         configs, list
@@ -176,6 +234,7 @@ def launch_training_jobs(
         return jobs
 
     modal_app_name = timestamped_modal_app_name()
+    metrics_calls = []
     with modal.enable_output():
         with app.run(
             name=modal_app_name,
@@ -190,22 +249,21 @@ def launch_training_jobs(
                 },
                 secrets=secrets(
                     include_wandb=any(
-                        config.wandb_online for _, config in pending_configs
+                        config.resolved_metrics_backend == "wandb"
+                        for _, config in pending_configs
                     )
                 ),
                 max_containers=max_parallel_runs,
             )
 
             for job_index, config in pending_configs:
-                remote_config = replace(
-                    config,
-                    metric_loggers=importable_metric_loggers(config.metric_loggers),
-                )
                 call = remote_training.spawn(
-                    remote_config,
+                    config,
                     requested_gpu=gpu,
                     requested_environment=environment_name,
                 )
+                if config.resolved_metrics_backend == "trackio":
+                    metrics_calls.append(call.object_id)
                 jobs.append(
                     {
                         "job_index": job_index,
@@ -218,6 +276,30 @@ def launch_training_jobs(
                         "max_parallel_runs": max_parallel_runs,
                     }
                 )
-            jobs.sort(key=lambda job: job["job_index"])
+            jobs.sort(key=lambda job: cast(int, job["job_index"]))
             _print_launched_training_jobs(jobs)
-            return jobs
+            if wait_for_metrics:
+                first_error = None
+                for call_id in metrics_calls:
+                    try:
+                        wait_for_modal_metrics(
+                            call_id, environment_name=environment_name
+                        )
+                    except Exception as exc:
+                        print(f"Could not finish metrics sync for {call_id}: {exc}")
+                        if first_error is None:
+                            first_error = exc
+                if first_error is not None:
+                    raise first_error
+    return jobs
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Merge completed Modal runs into local Trackio."
+    )
+    parser.add_argument("call_ids", nargs="+", metavar="CALL_ID")
+    parser.add_argument("--environment", default=MODAL_ENVIRONMENT)
+    args = parser.parse_args()
+    for call_id in args.call_ids:
+        sync_modal_metrics(call_id, environment_name=args.environment)

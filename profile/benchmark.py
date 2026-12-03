@@ -218,7 +218,7 @@ def main() -> None:
         precision=args.precision,
         wandb_online=False,
         save_model=False,
-        metric_loggers=(),
+        module_rms_every=None,
     )
     try:
         summary = profile_training(

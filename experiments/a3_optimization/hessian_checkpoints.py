@@ -23,7 +23,7 @@ import torch
 import train as train_module
 from model_config import LMConfig
 from train import TrainConfig, build_model, training_run_name
-from training_metrics.sharpness import heldout_rows
+from training_metrics.diagnostics.hessian_sharpness import heldout_rows
 from utils import MODEL_DIR
 
 SHIPPED = {
@@ -63,9 +63,24 @@ def train_config(run):
     """The TrainConfig a run was trained with, rebuilt from its metadata.json."""
     meta = json.loads((run_dir(run) / "metadata.json").read_text())
     known = {f.name for f in fields(TrainConfig)}
-    keep = {k: v for k, v in meta.items() if k in known and k not in (
-        "model_config", "train_dataset", "val_dataset", "metric_loggers", "keep_checkpoint_steps",
-        "model_dir", "wandb_tags", "init_checkpoint_path", "fork_from_run", "fork_from_step")}
+    keep = {
+        k: v
+        for k, v in meta.items()
+        if k in known
+        and k
+        not in (
+            "model_config",
+            "train_dataset",
+            "val_dataset",
+            "sharpness",
+            "keep_checkpoint_steps",
+            "model_dir",
+            "wandb_tags",
+            "init_checkpoint_path",
+            "fork_from_run",
+            "fork_from_step",
+        )
+    }
     return TrainConfig(model_config=LMConfig.from_dict(meta["model_config"]), **keep)
 
 
@@ -112,7 +127,7 @@ def _probe_rows():
 
 def probe(device="cuda"):
     """The fixed probe: the 64 held-out training-source sequences of Problem 3
-    (training_metrics.sharpness.heldout_rows), which no run in this assignment trains on.
+    (see `heldout_rows`), which no run in this assignment trains on.
     Every measurement uses all 64 rows."""
     return _probe_rows().to(device)
 
