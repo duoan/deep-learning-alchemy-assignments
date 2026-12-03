@@ -7,6 +7,7 @@
   "python.testing.cwd": "${workspaceFolder}",
   "ty.diagnosticMode": "workspace",
   "ruff.lint.enable": true,
+  "ruff.path": ["${workspaceFolder}/.venv/bin/ruff", "${workspaceFolder}/.venv/Scripts/ruff.exe"],
   "[python]": {
     "editor.defaultFormatter": "charliermarsh.ruff",
     "editor.formatOnSave": true,
