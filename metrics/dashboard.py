@@ -11,7 +11,7 @@ ENTRY_PATTERN = re.compile(r'src="/(assets/[^"]+\.js)"')
 
 
 def patch_dashboard(bundle: str) -> str:
-    """Customize Trackio 0.46.0's default selection and metric rendering."""
+    """Customize the dashboard bundled with Trackio 0.46.0."""
     patches = (
         # The app also needs the default when the sidebar is hidden.
         (
@@ -38,6 +38,77 @@ def patch_dashboard(bundle: str) -> str:
         (
             'ea(()=>DG("metrics",',
             'ea(()=>metricTree.mount(h(B)));ea(()=>DG("metrics",',
+        ),
+        # Pass the scale settings to both chart layouts on each metrics page.
+        (
+            "Sb(de,{get data(){return h(We)},",
+            "Sb(de,{get logScaleX(){return u()},get logScaleY(){return c()},"
+            "get data(){return h(We)},",
+        ),
+        (
+            "Sb(Ht,{get data(){return h(Qt)},",
+            "Sb(Ht,{get logScaleX(){return u()},get logScaleY(){return c()},"
+            "get data(){return h(Qt)},",
+        ),
+        (
+            "Sb(Vt,{get data(){return h(St)},",
+            "Sb(Vt,{get logScaleX(){return c()},get logScaleY(){return f()},"
+            "get data(){return h(St)},",
+        ),
+        (
+            "Sb(nn,{get data(){return h(Et)},",
+            "Sb(nn,{get logScaleX(){return c()},get logScaleY(){return f()},"
+            "get data(){return h(Et)},",
+        ),
+        (
+            'c=ne(t,"yLabel",3,""),',
+            'c=ne(t,"yLabel",3,""),logScaleX=ne(t,"logScaleX",3,!1),'
+            'logScaleY=ne(t,"logScaleY",3,!1),',
+        ),
+        (
+            "St=h(T),Ct=[];",
+            "xTitle=logScaleX()?`log(${r()})`:r(),"
+            "St=logScaleY()?`log(${h(T)})`:h(T),Ct=[];",
+        ),
+        (
+            'Ct.push({field:Xe,type:"quantitative",title:r()},',
+            'Ct.push({field:Xe,type:"quantitative",title:xTitle},',
+        ),
+        (
+            "encoding:{y:{title:St}}",
+            "encoding:{...logScaleX()?{x:{title:xTitle}}:{},y:{title:St}}",
+        ),
+        # Rebuild the line plot even when the numeric domains are unchanged.
+        (
+            r"${!!m()}\0${Ee}\0${De}`}",
+            r"${!!m()}\0${logScaleX()}\0${logScaleY()}\0${Ee}\0${De}`}",
+        ),
+        (
+            "Lt(()=>{n(),i(),r(),h(q),h(he),p(),g(),d(),h($),h(E),h(F),Ie()})",
+            "Lt(()=>{n(),i(),r(),h(q),h(he),p(),g(),d(),h($),h(E),h(F),"
+            "logScaleX(),logScaleY(),Ie()})",
+        ),
+        # Single-point bar charts have a numeric Y axis and a categorical X axis.
+        (
+            "gN(de,{get data(){return h(We)},",
+            "gN(de,{get logScaleY(){return c()},get data(){return h(We)},",
+        ),
+        (
+            "gN(Ht,{get data(){return h(Qt)},",
+            "gN(Ht,{get logScaleY(){return c()},get data(){return h(Qt)},",
+        ),
+        (
+            "function gN(e,t){on(t,!0);",
+            'function gN(e,t){on(t,!0);const logScaleY=ne(t,"logScaleY",3,!1);',
+        ),
+        (
+            'ht=D$e(Ge),L=r().includes("/")?r().split("/").pop():r();',
+            'ht=D$e(Ge),yLabel=r().includes("/")?r().split("/").pop():r(),'
+            "L=logScaleY()?`log(${yLabel})`:yLabel;",
+        ),
+        (
+            "Lt(()=>{n(),r(),h(_),o(),h(m),h(d),h(v),N()})",
+            "Lt(()=>{n(),r(),h(_),o(),h(m),h(d),h(v),logScaleY(),N()})",
         ),
     )
     for native, replacement in patches:
