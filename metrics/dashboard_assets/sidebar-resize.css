@@ -1,0 +1,54 @@
+aside.sidebar-shell:not(.collapsed) {
+  width: var(--trackio-sidebar-width, 360px);
+  min-width: 0;
+  max-width: 65vw;
+  padding-inline-end: 9px;
+}
+
+aside.sidebar-shell[data-resizing] {
+  transition: none;
+  user-select: none;
+}
+
+.sidebar-resize-handle {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 9px;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  cursor: ew-resize;
+  touch-action: none;
+  color: var(--body-text-color-subdued, currentColor);
+}
+
+.sidebar-resize-handle::before {
+  content: "";
+  width: 3px;
+  height: 32px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.sidebar-resize-handle:hover,
+.sidebar-resize-handle:focus-visible,
+[data-resizing] > .sidebar-resize-handle {
+  background: var(--background-fill-secondary, transparent);
+  color: var(--body-text-color, currentColor);
+}
+
+.sidebar-resize-handle:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
+}
+
+.sidebar-shell.collapsed > .sidebar-resize-handle {
+  display: none;
+}
+
+.sidebar-shell .checkbox-item .run-name {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}

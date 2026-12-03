@@ -65,6 +65,11 @@ def patch_dashboard(bundle: str) -> str:
             'Ue=Q(!l().length&&Jn("run_ids")==null&&!Jn("runs")),Ie=Q("share")',
         ),
         (
+            "(_=t.onToggle)==null||_.call(t,n())}),M(e,f),ln()}",
+            "(_=t.onToggle)==null||_.call(t,n())}),"
+            "ea(()=>mountSidebarResize(f)),M(e,f),ln()}",
+        ),
+        (
             "const T=c7(),j=64;",
             "const T=c7(),j=64,metricTreeRevision=Q(0),"
             "metricTree=createMetricTree(()=>C(metricTreeRevision,h(metricTreeRevision)+1));",
@@ -200,6 +205,7 @@ def prepare_frontend(bundled: Path, destination: Path) -> Path:
     for filename, names in (
         ("metric-tree.js", "createMetricTree"),
         ("metric-comparison.js", "createMetricPicker, buildMetricComparison"),
+        ("sidebar-resize.js", "mountSidebarResize"),
     ):
         asset_version = sha256((DASHBOARD_ASSETS / filename).read_bytes()).hexdigest()[
             :12
@@ -217,6 +223,7 @@ def prepare_frontend(bundled: Path, destination: Path) -> Path:
         html
         + '<link rel="stylesheet" href="/metric-tree.css">\n'
         + '<link rel="stylesheet" href="/metric-comparison.css">\n'
+        + '<link rel="stylesheet" href="/sidebar-resize.css">\n'
         + closing_head
         + body,
         encoding="utf-8",
