@@ -16,8 +16,8 @@ DEFAULT_SHARED_DATA_VOLUME_NAME = "hard-dl-dclm-v1"
 DEFAULT_WANDB_SECRET_NAME = "dl-alchemy-wandb"
 
 
-def _configured_modal_environment():
-    environment_name = config_str(
+def _configured_modal_environment() -> str:
+    environment_name: str | None = config_str(
         "CONFIG_MODAL_ENVIRONMENT",
         "DL_ALCHEMY_MODAL_ENVIRONMENT",
         "MODAL_ENVIRONMENT",

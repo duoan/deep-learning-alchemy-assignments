@@ -4,10 +4,11 @@ import argparse
 import os
 import re
 import time
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryFile
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Literal, TypedDict
 from uuid import uuid4
 
 import modal
@@ -35,6 +36,31 @@ if TYPE_CHECKING:
 
 DEFAULT_MODAL_GPU = "H100"
 METRICS_VOLUME_DIR = PurePosixPath("/metrics")
+
+
+class _ModalTrainingJobFields(TypedDict):
+    job_index: int
+    modal_call_id: str | None
+    modal_app_name: str | None
+    run_name_suffix: str | None
+    gpu: str
+    environment: str
+    detached: bool
+    max_parallel_runs: int
+
+
+class ModalTrainingJob(_ModalTrainingJobFields, total=False):
+    run_name: str | None
+    skipped: Literal[True]
+
+
+class _ModalTrainingResult(TypedDict):
+    gpu: str
+    environment: str
+    elapsed_seconds: float
+    default_data_dir: str
+    user_data_dir: str
+    model_dir: str
 
 
 def _metrics_volume_path(call_id: str) -> PurePosixPath:
@@ -85,7 +111,7 @@ def wait_for_modal_metrics(call_id: str, *, environment_name: str) -> None:
     sync_modal_metrics(call_id, environment_name=environment_name)
 
 
-def _print_launched_training_jobs(jobs):
+def _print_launched_training_jobs(jobs: Sequence[ModalTrainingJob]) -> None:
     launched_jobs = [job for job in jobs if not job.get("skipped")]
     if launched_jobs:
         first_job = launched_jobs[0]
@@ -155,7 +181,7 @@ def _run_training(
     config: "TrainConfig",
     requested_gpu: str,
     requested_environment: str,
-):
+) -> _ModalTrainingResult:
     from train import TrainConfig, train
 
     if not isinstance(config, TrainConfig):
@@ -196,7 +222,7 @@ def launch_training_jobs(
     max_parallel_runs: int | None = None,
     wait_for_metrics: bool = True,
     local: bool = False,
-):
+) -> list[ModalTrainingJob]:
     """Submit Modal jobs or run the configs synchronously on local CUDA.
 
     The returned list contains Modal job records and is empty for local runs.
@@ -225,7 +251,7 @@ def launch_training_jobs(
             f"max_parallel_runs must be positive, got {max_parallel_runs}."
         )
 
-    jobs = []
+    jobs: list[ModalTrainingJob] = []
     pending_configs = []
     for job_index, config in enumerate(configs):
         exists, run_name = _completed_model_exists(config)
@@ -294,7 +320,7 @@ def launch_training_jobs(
                         "max_parallel_runs": max_parallel_runs,
                     }
                 )
-            jobs.sort(key=lambda job: cast(int, job["job_index"]))
+            jobs.sort(key=lambda job: job["job_index"])
             _print_launched_training_jobs(jobs)
             if wait_for_metrics:
                 first_error = None
