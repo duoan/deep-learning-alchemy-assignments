@@ -1,16 +1,22 @@
+from __future__ import annotations
+
 import inspect
 import os
 import random
+from collections.abc import Iterator
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import overload
+from typing import TYPE_CHECKING, TypedDict, overload
 
 import numpy as np
 import torch
 
 from model_config import validate_precision
+
+if TYPE_CHECKING:
+    from data import PreprocessedTokenDataset
 
 REPO_ROOT = Path(__file__).resolve().parent
 
@@ -31,11 +37,11 @@ CONFIG_MODAL_APP_NAME = "dl_alchemy"
 CONFIG_MODAL_VOLUME_NAME = None
 
 
-def _present(value):
+def _present(value: object) -> bool:
     return value is not None and value != ""
 
 
-def config_value(name, *env_names, default=None):
+def config_value(name: str, *env_names: str, default: object = None) -> object:
     for env_name in env_names:
         value = os.environ.get(env_name)
         if _present(value):
@@ -84,11 +90,11 @@ def get_user() -> str:
     return os.environ.get("USER") or os.environ.get("USERNAME") or "unknown"
 
 
-def running_on_modal():
+def running_on_modal() -> bool:
     return os.environ.get("MODAL_IS_REMOTE") == "1"
 
 
-def modal_user_config():
+def modal_user_config() -> UserConfig:
     data_dir = config_str(
         "MODAL_DATA_DIR",
         "DL_ALCHEMY_MODAL_DATA_DIR",
@@ -170,7 +176,7 @@ def default_local_user_config(user: str) -> UserConfig:
     )
 
 
-def get_user_config(user=None):
+def get_user_config(user: str | None = None) -> UserConfig:
     if user is None and running_on_modal():
         return modal_user_config()
     user = user or get_user()
@@ -242,15 +248,15 @@ UV_CACHE_DIR = USER_CONFIG.uv_cache_dir
 
 
 class LazyBatches:
-    def __init__(self, dataset, batch_size):
+    def __init__(self, dataset: PreprocessedTokenDataset, batch_size: int) -> None:
         self.dataset = dataset
         self.batch_size = batch_size
         self.num_batches = (len(dataset) + batch_size - 1) // batch_size
 
-    def __len__(self):
+    def __len__(self) -> int:
         return self.num_batches
 
-    def __getitem__(self, idx):
+    def __getitem__(self, idx: int) -> torch.Tensor:
         if idx < 0:
             idx += self.num_batches
         if idx < 0 or idx >= self.num_batches:
@@ -259,19 +265,19 @@ class LazyBatches:
         batch_input_ids = self.dataset[start : start + self.batch_size]["input_ids"]
         return torch.as_tensor(batch_input_ids, dtype=torch.long)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[torch.Tensor]:
         for idx in range(self.num_batches):
             yield self[idx]
 
 
-def create_batches(dataset, batch_size):
+def create_batches(dataset: PreprocessedTokenDataset, batch_size: int) -> LazyBatches:
     return LazyBatches(dataset, batch_size)
 
 
-def format_token_count(token_count):
+def format_token_count(token_count: int) -> str:
     token_count = int(token_count)
 
-    def format_scaled(value, suffix):
+    def format_scaled(value: float, suffix: str) -> str:
         if value >= 100:
             text = f"{value:.0f}"
         elif value >= 10:
@@ -291,23 +297,34 @@ def format_token_count(token_count):
     return str(token_count)
 
 
-def parameter_count(model):
+def parameter_count(model: torch.nn.Module) -> int:
     return sum(p.numel() for p in model.parameters())
 
 
-def device_type(device):
+def device_type(device: str | torch.device | int | None) -> str:
     if device is None:
         return "cuda"
     return torch.device(device).type
 
 
-def autocast_context(precision="mp", device=None):
+def autocast_context(
+    precision: str = "mp", device: str | torch.device | int | None = None
+) -> torch.autocast | nullcontext[None]:
     if precision == "mp" and device_type(device) == "cuda":
         return torch.autocast("cuda", dtype=torch.bfloat16)
     return nullcontext()
 
 
-def precision_config(precision):
+class PrecisionConfig(TypedDict):
+    precision: str
+    param_precision: str
+    compute_precision: str
+    loss_precision: str
+    optimizer_state_precision: str
+    uses_autocast: bool
+
+
+def precision_config(precision: str) -> PrecisionConfig:
     validate_precision(precision)
     return {
         "precision": precision,
@@ -319,7 +336,7 @@ def precision_config(precision):
     }
 
 
-def configure_deterministic_training(enabled):
+def configure_deterministic_training(enabled: bool) -> None:
     if not enabled:
         return
 
@@ -331,7 +348,7 @@ def configure_deterministic_training(enabled):
     torch.use_deterministic_algorithms(True)
 
 
-def seed_everything(seed):
+def seed_everything(seed: int | None) -> None:
     if seed is not None:
         random.seed(seed)
         np.random.seed(seed)
@@ -339,7 +356,7 @@ def seed_everything(seed):
         torch.cuda.manual_seed_all(seed)
 
 
-def extract_import_statement():
+def extract_import_statement() -> str:
     caller_frame = inspect.stack()[2]
     caller_file = caller_frame.filename
     path = os.path.relpath(caller_file, os.getcwd())

@@ -1,10 +1,16 @@
+from __future__ import annotations
+
 import json
 import tempfile
 import time
+from collections.abc import Collection
 from dataclasses import dataclass
+from os import PathLike
 from pathlib import Path
+from typing import TypedDict, cast
 
 import numpy as np
+from numpy.typing import NDArray
 
 from utils import config_str
 
@@ -33,6 +39,24 @@ VAL_SEQUENCES = 1_000
 DCLM_DATASET_TAG = "dclm"
 
 
+class TokenDatasetItem(TypedDict):
+    input_ids: NDArray[np.uint16 | np.uint32]
+
+
+class _RequiredTokenMetadata(TypedDict):
+    dtype: str
+    num_sequences: int | str
+    seq_len: int | str
+
+
+class _TokenMetadata(_RequiredTokenMetadata, total=False):
+    token_file: str
+    data_seed: int | None
+    shuffle: str
+    shuffle_source_dataset: str
+    shuffle_source_data_seed: int | None
+
+
 @dataclass(frozen=True)
 class TokenDatasetConfig:
     name: str
@@ -42,25 +66,27 @@ class TokenDatasetConfig:
     path: str | None = None
 
 
-def seeded_dataset_dir_name(data_seed):
+def seeded_dataset_dir_name(data_seed: int | None) -> str:
     if data_seed is None:
         return DEFAULT_DATASET_DIR_NAME
     return f"{DEFAULT_DATASET_DIR_NAME}_ds{int(data_seed)}"
 
 
-def default_dataset_root(data_seed=None):
+def default_dataset_root(data_seed: int | None = None) -> Path:
     from utils import DATA_DIR
 
     return Path(DATA_DIR) / seeded_dataset_dir_name(data_seed)
 
 
-def dataset_path(config, data_seed=None):
+def dataset_path(config: TokenDatasetConfig, data_seed: int | None = None) -> Path:
     if config.path is not None:
         return Path(config.path)
     return default_dataset_root(data_seed=data_seed) / config.name
 
 
-def global_shuffle_prefix_indices(source_num_sequences, output_num_sequences, seed):
+def global_shuffle_prefix_indices(
+    source_num_sequences: int, output_num_sequences: int, seed: int
+) -> NDArray[np.int64]:
     """Rows for the prefix of a globally shuffled dataset.
 
     This is the shared ordering contract for instructor-built seeded caches and
@@ -79,7 +105,7 @@ def global_shuffle_prefix_indices(source_num_sequences, output_num_sequences, se
     ]
 
 
-def dclm_train_dataset():
+def dclm_train_dataset() -> TokenDatasetConfig:
     return TokenDatasetConfig(
         name=TRAIN_SPLIT_NAME,
         tag=DCLM_DATASET_TAG,
@@ -87,7 +113,7 @@ def dclm_train_dataset():
     )
 
 
-def dclm_val_dataset():
+def dclm_val_dataset() -> TokenDatasetConfig:
     return TokenDatasetConfig(
         name=VAL_SPLIT_NAME,
         tag=DCLM_DATASET_TAG,
@@ -96,7 +122,13 @@ def dclm_val_dataset():
     )
 
 
-def token_dataset_at(path, *, tag="custom", context_length=CONTEXT_LENGTH, sequence_limit=None):
+def token_dataset_at(
+    path: str | PathLike[str],
+    *,
+    tag: str = "custom",
+    context_length: int = CONTEXT_LENGTH,
+    sequence_limit: int | None = None,
+) -> TokenDatasetConfig:
     path = Path(path)
     return TokenDatasetConfig(
         name=path.name,
@@ -107,7 +139,7 @@ def token_dataset_at(path, *, tag="custom", context_length=CONTEXT_LENGTH, seque
     )
 
 
-def _prefix_length(indices):
+def _prefix_length(indices: Collection[int | np.integer]) -> int | None:
     if isinstance(indices, range):
         if indices.start == 0 and indices.step == 1:
             return indices.stop
@@ -123,9 +155,11 @@ def _prefix_length(indices):
 
 
 class PreprocessedTokenDataset:
-    def __init__(self, path, sequence_limit=None):
+    def __init__(
+        self, path: str | PathLike[str], sequence_limit: int | None = None
+    ) -> None:
         self.path = Path(path)
-        self._tempdir = None
+        self._tempdir: tempfile.TemporaryDirectory[str] | None = None
         metadata_path = self.path / METADATA_FILE
         if not metadata_path.exists():
             raise FileNotFoundError(
@@ -134,7 +168,7 @@ class PreprocessedTokenDataset:
                 "data access."
             )
 
-        self.metadata = json.loads(metadata_path.read_text())
+        self.metadata: _TokenMetadata = json.loads(metadata_path.read_text())
         dtype = self.metadata["dtype"]
         if dtype not in VALID_DTYPES:
             raise ValueError(f"Unsupported preprocessed token dtype: {dtype}")
@@ -142,7 +176,7 @@ class PreprocessedTokenDataset:
         self.data_seed = self.metadata.get("data_seed")
         self.total_sequences = int(self.metadata["num_sequences"])
         self.seq_len = int(self.metadata["seq_len"])
-        self.dtype = np.dtype(dtype)
+        self.dtype = cast(np.dtype[np.uint16 | np.uint32], np.dtype(dtype))
 
         if sequence_limit is None:
             self.num_sequences = self.total_sequences
@@ -168,10 +202,10 @@ class PreprocessedTokenDataset:
             shape=(self.total_sequences, self.seq_len),
         )
 
-    def __len__(self):
+    def __len__(self) -> int:
         return self.num_sequences
 
-    def __getitem__(self, idx):
+    def __getitem__(self, idx: int | np.integer | slice) -> TokenDatasetItem:
         if isinstance(idx, slice):
             start, stop, step = idx.indices(self.num_sequences)
             if step == 1:
@@ -183,7 +217,7 @@ class PreprocessedTokenDataset:
             raise IndexError(idx)
         return {"input_ids": self.tokens[idx]}
 
-    def select(self, indices):
+    def select(self, indices: Collection[int | np.integer]) -> PreprocessedTokenDataset:
         length = _prefix_length(indices)
         if length is None:
             raise ValueError(
@@ -202,7 +236,7 @@ class PreprocessedTokenDataset:
         selected.num_sequences = length
         return selected
 
-    def shuffle(self, seed=None):
+    def shuffle(self, seed: int | None = None) -> PreprocessedTokenDataset:
         if seed is None or seed == self.data_seed:
             return self
         if self.data_seed is not None:
@@ -212,7 +246,7 @@ class PreprocessedTokenDataset:
             )
         return self._materialize_global_shuffle(seed)
 
-    def _materialize_global_shuffle(self, seed):
+    def _materialize_global_shuffle(self, seed: int) -> PreprocessedTokenDataset:
         seed = int(seed)
         shuffle_parent = config_str(
             "EPHEMERAL_DATA_DIR",
@@ -258,7 +292,7 @@ class PreprocessedTokenDataset:
         shuffled = object.__new__(type(self))
         shuffled.__dict__ = self.__dict__.copy()
         shuffled.path = Path(tempdir.name)
-        shuffled.metadata = dict(self.metadata)
+        shuffled.metadata = cast(_TokenMetadata, dict(self.metadata))
         shuffled.metadata.update(
             {
                 "data_seed": seed,
@@ -276,11 +310,15 @@ class PreprocessedTokenDataset:
         return shuffled
 
 
-def load_preprocessed_token_dataset(path, sequence_limit=None):
+def load_preprocessed_token_dataset(
+    path: str | PathLike[str], sequence_limit: int | None = None
+) -> PreprocessedTokenDataset:
     return PreprocessedTokenDataset(path, sequence_limit=sequence_limit)
 
 
-def load_token_dataset(config, role, data_seed=None):
+def load_token_dataset(
+    config: TokenDatasetConfig, role: str, data_seed: int | None = None
+) -> PreprocessedTokenDataset:
     if not isinstance(config, TokenDatasetConfig):
         raise TypeError(
             f"{role}_dataset must be a TokenDatasetConfig, got "
