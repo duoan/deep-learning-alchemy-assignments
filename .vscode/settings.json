@@ -6,6 +6,7 @@
   "python.testing.pytestArgs": ["tests"],
   "python.testing.cwd": "${workspaceFolder}",
   "ty.diagnosticMode": "workspace",
+  "ty.path": ["${workspaceFolder}/.venv/bin/ty", "${workspaceFolder}/.venv/Scripts/ty.exe"],
   "ruff.lint.enable": true,
   "ruff.path": ["${workspaceFolder}/.venv/bin/ruff", "${workspaceFolder}/.venv/Scripts/ruff.exe"],
   "[python]": {
