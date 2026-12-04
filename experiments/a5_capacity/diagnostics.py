@@ -83,12 +83,13 @@ def summarize_routers(layers: list[RouterStats]) -> RouterSummary:
     entropy = [s["entropy"] for s in layers]
     maxima = [s["mean_max_probability"] for s in layers]
     if any(v is None for v in entropy + maxima):
-        raise ValueError("Summarize router probabilities before clearing random-router statistics.")
+        raise ValueError(
+            "Summarize router probabilities before clearing random-router statistics."
+        )
     return RouterSummary(
         load_cv=max(s["load_cv"] for s in layers),
         entropy=sum(v for v in entropy if v is not None) / len(layers),
-        mean_max_probability=sum(v for v in maxima if v is not None)
-        / len(layers),
+        mean_max_probability=sum(v for v in maxima if v is not None) / len(layers),
     )
 
 

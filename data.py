@@ -321,8 +321,7 @@ def load_token_dataset(
 ) -> PreprocessedTokenDataset:
     if not isinstance(config, TokenDatasetConfig):
         raise TypeError(
-            f"{role}_dataset must be a TokenDatasetConfig, got "
-            f"{type(config).__name__}."
+            f"{role}_dataset must be a TokenDatasetConfig, got {type(config).__name__}."
         )
 
     path = dataset_path(config, data_seed=data_seed)

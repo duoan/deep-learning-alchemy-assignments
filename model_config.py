@@ -116,5 +116,7 @@ def resolve_model_config(
     if model_name is None:
         raise ValueError("Either model_name or model_config must be provided.")
     if model_name not in MODEL_CONFIGS:
-        raise ValueError(f"Unknown model_name={model_name!r}. Expected {sorted(MODEL_CONFIGS)}.")
+        raise ValueError(
+            f"Unknown model_name={model_name!r}. Expected {sorted(MODEL_CONFIGS)}."
+        )
     return MODEL_CONFIGS[model_name]

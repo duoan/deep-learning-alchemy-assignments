@@ -14,21 +14,21 @@ def build(config, root=None):
     c = config
     shape = architecture(c.depth, c.width, vocab=len(VOCAB), context=c.context)
     torch.manual_seed(c.seed)
-    if c.architecture == 'moe':
+    if c.architecture == "moe":
         from experiments.a5_capacity.p3_moe import MoELM
 
         model = MoELM(shape, router=dict(quantile=True, balance=0.0))
-    elif c.architecture == 'loop':
+    elif c.architecture == "loop":
         from experiments.a5_capacity.p4_looping import LoopLM
 
         model = LoopLM(shape, core_size=1, boundary_norm=True, recall=1.0)
-    elif c.architecture == 'dense':
+    elif c.architecture == "dense":
         model = AutoregressiveLM(shape)
     else:
-        raise ValueError('Use dense/moe/loop, or add your own architecture here.')
+        raise ValueError("Use dense/moe/loop, or add your own architecture here.")
     torch.manual_seed(c.seed)
     initialize_model(model)
-    post_initialize = getattr(model, 'post_initialize', None)
+    post_initialize = getattr(model, "post_initialize", None)
     if callable(post_initialize):
         post_initialize()
     # Match the DNA experiments' Llama3 frequency scaling, locally to A6.
@@ -43,30 +43,31 @@ def build(config, root=None):
     for layer in model.model.layers:
         block = cast(LlamaDecoderLayer, layer)
         block.self_attn.dropout = c.attention_dropout  # Residual dropout stays zero.
-    if c.initialization != 'random':
+    if c.initialization != "random":
         state = torch.load(
-            reference(f'checkpoints/{c.initialization}.pt', root),
-            map_location='cpu',
+            reference(f"checkpoints/{c.initialization}.pt", root),
+            map_location="cpu",
             weights_only=False,
-        )['model']
-        if c.initialization == 'dclm':
+        )["model"]
+        if c.initialization == "dclm":
             state = {
                 n: p
                 for n, p in state.items()
-                if n not in ('model.embed_tokens.weight', 'lm_head.weight')
+                if n not in ("model.embed_tokens.weight", "lm_head.weight")
             }
             result = model.load_state_dict(state, strict=False)
             assert (
-                set(result.missing_keys) == {'model.embed_tokens.weight', 'lm_head.weight'}
+                set(result.missing_keys)
+                == {"model.embed_tokens.weight", "lm_head.weight"}
                 and not result.unexpected_keys
             )
         else:
             model.load_state_dict(state)
     for name, p in model.named_parameters():
-        if c.adaptation == 'frozen_head':
-            p.requires_grad_(name != 'lm_head.weight')
-        elif c.adaptation == 'frozen_body':
-            p.requires_grad_(name in ('model.embed_tokens.weight', 'lm_head.weight'))
-        elif c.adaptation not in ('full', 'toward_initialization'):
-            raise ValueError('Unknown adaptation mode.')
+        if c.adaptation == "frozen_head":
+            p.requires_grad_(name != "lm_head.weight")
+        elif c.adaptation == "frozen_body":
+            p.requires_grad_(name in ("model.embed_tokens.weight", "lm_head.weight"))
+        elif c.adaptation not in ("full", "toward_initialization"):
+            raise ValueError("Unknown adaptation mode.")
     return model

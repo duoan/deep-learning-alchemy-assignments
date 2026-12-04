@@ -543,4 +543,3 @@ print('multi-flamegraph, straggler, diff, perfetto bridge passed');
     result = subprocess.run([engine, str(script)], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "perfetto bridge passed" in result.stdout
-

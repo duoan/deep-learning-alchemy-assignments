@@ -47,8 +47,11 @@ def history(config):
         step, r = sample.step, sample.values
         if r.get("train_loss") is not None:
             losses[step] = r["train_loss"]
-        sharpness = {k.removeprefix("logging/sharpness/"): v for k, v in r.items()
-                     if k.startswith("logging/sharpness/") and v is not None}
+        sharpness = {
+            k.removeprefix("logging/sharpness/"): v
+            for k, v in r.items()
+            if k.startswith("logging/sharpness/") and v is not None
+        }
         if "lambda_max" in sharpness or "lambda_max_pre" in sharpness:
             rows[step] = {"step": step, "lr": r.get("learning_rate"), **sharpness}
     out = History(rows[s] for s in sorted(rows))
@@ -73,11 +76,23 @@ def summarize(rows, kind="raw", loss_floor=1.0, settle=100, start=0):
     crossing = next((r["step"] for r in m if r[key] > threshold), None)
     out = {"initial": m[0][key] if m else None, "crossing": crossing, "plateau": None}
     if crossing is not None:
-        plateau = [r[key] for r in m if r["step"] >= crossing + settle and (r["train_loss"] or 0) > loss_floor]
+        plateau = [
+            r[key]
+            for r in m
+            if r["step"] >= crossing + settle and (r["train_loss"] or 0) > loss_floor
+        ]
         out["plateau"] = statistics.median(plateau) if plateau else None
     if kind == "raw":
-        out["exit"] = next((r["step"] for i, r in enumerate(m) if crossing is not None and r["step"] > crossing
-                            and all(x[key] <= threshold for x in m[i:])), None)
+        out["exit"] = next(
+            (
+                r["step"]
+                for i, r in enumerate(m)
+                if crossing is not None
+                and r["step"] > crossing
+                and all(x[key] <= threshold for x in m[i:])
+            ),
+            None,
+        )
     losses = getattr(rows, "losses", [])
     if crossing is not None and losses:
         ups = [(u, b > a) for (_, a), (u, b) in zip(losses, losses[1:])]
@@ -93,5 +108,9 @@ def window_median(rows, config, lo_tokens, hi_tokens, key="eta_lambda_pre"):
     lo_tokens and hi_tokens training tokens (e.g. 100e6, 200e6). Start lo_tokens
     after warmup (about 6.2M tokens in minibatch())."""
     per_update = config.batch_size * config.train_dataset.context_length
-    values = [r[key] for r in rows if r.get(key) is not None and lo_tokens <= r["step"] * per_update < hi_tokens]
+    values = [
+        r[key]
+        for r in rows
+        if r.get(key) is not None and lo_tokens <= r["step"] * per_update < hi_tokens
+    ]
     return statistics.median(values) if values else None

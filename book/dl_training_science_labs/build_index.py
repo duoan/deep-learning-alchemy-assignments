@@ -1,26 +1,44 @@
 #!/usr/bin/env python3
 """Build the book-wide GitHub/Colab index from the notebook inventory."""
-from pathlib import Path
-import hashlib
+
+from __future__ import annotations
+
 import json
-import nbformat as nbf
-from build_notebooks import ROOT, VOLUMES, REPOSITORY, PREFIX, BRANCH, colab, md, code
+
+from build_notebooks import (
+    BRANCH,
+    PREFIX,
+    REPOSITORY,
+    ROOT,
+    VOLUMES,
+    code,
+    colab,
+    make_notebook,
+    md,
+    write_notebook,
+)
 
 
-def table(items,absolute=False):
-    lines=["|实验|主题|逐节任务|建议学习时间|运行入口|","|---|---|---:|---:|---|"]
+def table(items: list[dict], absolute: bool = False) -> str:
+    lines = ["|实验|主题|逐节任务|建议学习时间|运行入口|", "|---|---|---:|---:|---|"]
     for item in items:
-        target=(f"https://github.com/{REPOSITORY}/blob/{BRANCH}/{PREFIX}/notebooks/{item['file']}" if absolute
-                else f"notebooks/{item['file']}")
-        lines.append(f"|[{item['lab_id']}]({target})|{item['title']}|{item['tasks']}|{item['minutes']} 分钟|[在 Colab 打开]({item['colab']})|")
+        target = (
+            f"https://github.com/{REPOSITORY}/blob/{BRANCH}/{PREFIX}/notebooks/{item['file']}"
+            if absolute
+            else f"notebooks/{item['file']}"
+        )
+        lines.append(
+            f"|[{item['lab_id']}]({target})|{item['title']}|{item['tasks']}|{item['minutes']} 分钟|[在 Colab 打开]({item['colab']})|"
+        )
     return "\n".join(lines)
 
 
-def main():
-    index=json.loads((ROOT/"docs/notebook_index.json").read_text())
-    count=sum(x["tasks"] for x in index)
-    assert len(index)==49 and count==364
-    opening=f'''# 深度学习训练科学 · Colab 实战
+def main() -> None:
+    index = json.loads((ROOT / "docs/notebook_index.json").read_text())
+    count = sum(x["tasks"] for x in index)
+    assert len(index) == 49 and count == 364
+
+    opening = f"""# 深度学习训练科学 · Colab 实战
 
 从第一性原理出发，练习预测、故障注入、内部状态观测、反事实回放与修复。
 
@@ -32,12 +50,12 @@ def main():
 
 ## 怎么开始
 
-1. 点击上面的 Colab 总入口，从表中选择一个实验。
-2. 保存一份自己的 Notebook 副本，使用 CPU 运行时即可。
-3. 先写预测，再按顺序运行；修改 `INTERVENTION` 中的一个参数，比较基线和干预。
+1. 点击上面的 Colab 总入口，或直接在本地 Jupyter / IDE 中打开对应章节 Notebook。
+2. 使用 CPU 运行时即可，无需下载外部数据或克隆仓库。
+3. 先写预测，再按顺序运行基线与单变量干预；修改核心实现单元格中的任意公式即可直接做反事实实验。
 4. 按各节任务记录观测、因果解释和失效条件，完成后展开参考答案。
 
-每份 Notebook 都嵌入了完整实验实现，并保留参考输出；无需克隆仓库或下载数据。标准科学计算依赖缺失时，准备单元会安装所需包。预测和学习记录单元可编辑；展开“自包含实验实现”即可修改具体更新方程。
+每份 Notebook 只包含本章自己的简洁、可读 Python 代码（无隐藏字符串或 `exec` 包装），并保留参考执行输出。
 
 ## 三条学习路线
 
@@ -49,7 +67,7 @@ def main():
 
 ## 每章的学习闭环
 
-每章包含原理速读、预测题、可修改的实验参数、基线与单变量干预、独立数值检查、图表、逐节操作、独立复算、学习记录及参考答案。完整源码可以直接阅读和修改。
+每章包含原理速读、预测题、可直接阅读和修改的核心实现、基线与单变量干预、独立数值检查、图表、独立复算、逐节任务与沙盒、参考解答及原始文献。
 
 364 个任务与原书二级小节一一对应。它们分为机制核验、故障反例、迁移设计和推导复盘，具体层级记录在覆盖表中。训练成本、真实市场表现与大模型结论，需要相应系统和数据上的后续测量。
 
@@ -61,12 +79,13 @@ def main():
 |二|损失几何、中心流与谱诊断|10|73|
 |三|结构、传播与序列学习|12|77|
 |四|泛化、时序评估与决策学习|12|73|
-'''
-    chapters=[]
-    for v,title in VOLUMES.items():
-        rows=[x for x in index if x["lab_id"].startswith(f"V{v}-")]
-        chapters.append(f"## 第{v}卷 · {title}\n\n"+table(rows))
-    closing=f'''## X01 · 真实 PyTorch 训练排障
+"""
+    chapters = []
+    for v, title in VOLUMES.items():
+        rows = [x for x in index if x["lab_id"].startswith(f"V{v}-")]
+        chapters.append(f"## 第{v}卷 · {title}\n\n" + table(rows))
+
+    closing = f"""## X01 · 真实 PyTorch 训练排障
 
 [Notebook](notebooks/X01_pytorch_training_forensics.ipynb) · [在 Colab 打开]({colab("X01_pytorch_training_forensics.ipynb")}) · [可读训练源码](framework/pytorch_forensics.py)
 
@@ -82,51 +101,26 @@ def main():
 ## 本地运行与重建
 
 ```bash
-cd training-science-labs
-python -m pip install -r requirements.txt
-python run_labs.py --lab V1-14 --seed 0
-python run_labs.py --lab V1-14 --seed 0 --set shock_gap=6 --out runs/gap6
-python run_labs.py --all --out runs/reference
-```
-
-每次运行保存 `result.json`、图以及该章需要的轨迹文件。`--set` 拒绝未知参数；每章支持的键和范围可在实现中查看。不同条件建议分别指定输出目录。
-
-要执行真实 PyTorch 专题，需要安装与设备匹配的 PyTorch。CPU 环境可以使用官方 CPU wheel 源，然后调用 `framework.pytorch_forensics.run(1, 0, Path("runs/X01"))`。Notebook 内已给出完整入口。
-
-重建 Notebook：
-
-```bash
-python -m pip install -r requirements-authoring.txt
 python build_notebooks.py
 python build_framework_notebook.py
 python build_index.py
 python execute_notebooks.py
 ```
 
-`execute_notebooks.py` 为每份文件启动独立 Python 进程，使用 IPython 按序执行代码并保存真实富输出。需要先具备 X01 使用的 PyTorch。完整验证记录见 [docs/notebook_validation.json](docs/notebook_validation.json)。
+`execute_notebooks.py` 为每份文件启动独立 Python 进程，使用 IPython 按序执行代码并保存真实富输出。完整验证记录见 [docs/notebook_validation.json](docs/notebook_validation.json)。
+"""
+    (ROOT / "README.md").write_text(
+        opening + "\n\n" + "\n\n".join(chapters) + "\n\n" + closing
+    )
 
-## 证据与复现
-
-49 个主实验使用 NumPy/SciPy/Matplotlib 的小型 CPU 模型，X01 使用真实 PyTorch CPU 训练。Notebook 的参考输出来自本地逐单元执行；托管 Colab 云端、GPU、DDP 与真实行情表现没有包含在这次验证中。
-
-研究判断依据每个实验写明的模型条件和验收关系。宽度初始化检查、谱探针、存在性反例、统计模拟各自回答不同的问题；一次曲线排名不足以建立普遍训练配方。
-
-- [可复现协议](docs/reproducibility.md)
-- [源文件与 Notebook 哈希](docs/source_manifest.json)
-- [全部章节与任务映射](docs/coverage.json)
-- [逐章原始资料](docs/chapter_references.json)
-- [参考运行结果](docs/reference_results.json)
-
-所有教学内容为中文；科学图中的轴名采用英文，以便标准运行环境直接显示。学习时长是建议投入，不是程序运行时间或设备性能数据。
-'''
-    (ROOT/"README.md").write_text(opening+"\n\n"+"\n\n".join(chapters)+"\n\n"+closing)
-    cells=[md(f'''# 深度学习训练科学 · 从这里开始
+    cells = [
+        md(f"""# 深度学习训练科学 · 从这里开始
 
 **49 章、364 个逐节任务，以及一份真实 PyTorch 排障专题。**
 
-每个链接会打开一份独立 Notebook。完整代码、基线与干预、图、练习及答案都在同一文件中。
+每个链接会打开一份独立 Notebook。每章只包含本章自己的可读 Python 代码、基线与干预、图像、练习及答案，可直接编辑运行。
 
-**使用方法：** 保存自己的副本 → 写预测 → 选择 CPU → 按顺序运行 → 改一个变量 → 保存学习记录。
+**使用方法：** 选择 CPU 运行时 → 写预测 → 按顺序运行 → 修改参数或方程 → 核对参考解答。
 
 [GitHub 索引与源码](https://github.com/{REPOSITORY}/tree/{BRANCH}/{PREFIX})
 
@@ -141,17 +135,41 @@ python execute_notebooks.py
 |单股多周期标签与损失分母|[V4-06]({colab("V4_06.ipynb")})|
 
 先读机制，再在同一数据和状态上做反事实。合法罕见市场事件的保留与数据质量判断是不同的研究决定。
-''')]
-    for v,title in VOLUMES.items():cells.append(md(f"## 第{v}卷 · {title}\n\n"+table([x for x in index if x['lab_id'].startswith(f'V{v}-')],True)))
-    cells += [md(f"## 真实框架专题\n\n[X01：真实 PyTorch 训练排障]({colab('X01_pytorch_training_forensics.ipynb')})\n\n"
-        "49章机制实验都可在CPU运行。X01同样使用CPU，包含真实自动微分和优化器训练。每项都写明证据边界。"),
-        code('print("请选择上方章节链接。每章先写预测，再运行基线与单变量干预。")')]
-    nb=nbf.v4.new_notebook(cells=cells,metadata={"kernelspec":{"display_name":"Python 3","language":"python","name":"python3"},
-        "language_info":{"name":"python"},"colab":{"name":"00 全书实验入口","provenance":[],"toc_visible":True},
-        "training_science":{"lab_id":"index","chapter_notebooks":49,"section_tasks":364}})
-    for i,c in enumerate(nb.cells):c['id']=hashlib.sha256(f"index-{i}".encode()).hexdigest()[:12]
-    nbf.validate(nb);nbf.write(nb,ROOT/'notebooks/00_start_here.ipynb')
-    print("Built GitHub README and Colab index")
+""")
+    ]
+    for v, title in VOLUMES.items():
+        cells.append(
+            md(
+                f"## 第{v}卷 · {title}\n\n"
+                + table([x for x in index if x["lab_id"].startswith(f"V{v}-")], True)
+            )
+        )
+    cells += [
+        md(
+            f"## 真实框架专题\n\n[X01：真实 PyTorch 训练排障]({colab('X01_pytorch_training_forensics.ipynb')})\n\n"
+            "49 章机制实验都可在 CPU 运行。X01 同样使用 CPU，包含真实自动微分和优化器训练。每项都写明证据边界。"
+        ),
+        code('print("请选择上方章节链接。每章先写预测，再运行基线与单变量干预。")'),
+    ]
+
+    metadata = {
+        "kernelspec": {
+            "display_name": "Python 3",
+            "language": "python",
+            "name": "python3",
+        },
+        "language_info": {"name": "python", "version": "3.10"},
+        "colab": {"name": "00 全书实验入口", "provenance": [], "toc_visible": True},
+        "training_science": {
+            "lab_id": "index",
+            "chapter_notebooks": 49,
+            "section_tasks": 364,
+        },
+    }
+    nb = make_notebook(cells, metadata, "index")
+    write_notebook(nb, ROOT / "notebooks/00_start_here.ipynb")
+    print("Built GitHub README and 00_start_here.ipynb")
 
 
-if __name__=="__main__":main()
+if __name__ == "__main__":
+    main()

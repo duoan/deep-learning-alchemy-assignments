@@ -1,6 +1,6 @@
 """Problem 2: schedules, parameter averaging, rewarming, and horizon-free schedules.
 
-    uv run python -m experiments.a3_optimization.p2_river_valley
+uv run python -m experiments.a3_optimization.p2_river_valley
 """
 
 from modal_train import launch_training_jobs
@@ -12,7 +12,9 @@ EMA_DECAYS = (0.99, 0.999)
 
 # Parts (a) and (b): one run per schedule, with evaluation-only EMAs.
 SCHEDULE_RUNS = [
-    TrainConfig(lr_schedule=lr_schedule, ema_decays=EMA_DECAYS, wandb_tags=(EXPERIMENT_KEY,))
+    TrainConfig(
+        lr_schedule=lr_schedule, ema_decays=EMA_DECAYS, wandb_tags=(EXPERIMENT_KEY,)
+    )
     for lr_schedule in (
         "wsd0.0",  # constant after warmup
         "linear",
@@ -24,15 +26,21 @@ SCHEDULE_RUNS = [
 # Part (c): the LR falls to 0.1x between 40% and 45% of training and is back at
 # full LR by 50%, before the same 20% cooldown as the wsd0.2 control above.
 REWARM_RUNS = [
-    TrainConfig(lr_schedule="wsd0.2", lr_dip=(0.4, 0.45, 0.5, 0.1), wandb_tags=(EXPERIMENT_KEY,)),
+    TrainConfig(
+        lr_schedule="wsd0.2", lr_dip=(0.4, 0.45, 0.5, 0.1), wandb_tags=(EXPERIMENT_KEY,)
+    ),
 ]
 
 # Part (d): horizon-free schedules. warmup_steps fixes the warmup in updates,
 # so it does not depend on the budget; sgdrT restarts every T updates.
 HORIZON_FREE_RUNS = [
     TrainConfig(lr_schedule="invsqrt", warmup_steps=94, wandb_tags=(EXPERIMENT_KEY,)),
-    TrainConfig(lr_schedule="sgdr2000", warmup_steps=94, min_lr_ratio=0.1,
-                wandb_tags=(EXPERIMENT_KEY,)),
+    TrainConfig(
+        lr_schedule="sgdr2000",
+        warmup_steps=94,
+        min_lr_ratio=0.1,
+        wandb_tags=(EXPERIMENT_KEY,),
+    ),
 ]
 
 RUNS = SCHEDULE_RUNS + REWARM_RUNS + HORIZON_FREE_RUNS

@@ -104,7 +104,9 @@ def repeat_kv(hidden_states: Tensor, num_repeats: int) -> Tensor:
         seq_len,
         head_dim,
     )
-    return hidden_states.reshape(batch_size, num_key_value_heads * num_repeats, seq_len, head_dim)
+    return hidden_states.reshape(
+        batch_size, num_key_value_heads * num_repeats, seq_len, head_dim
+    )
 
 
 def causal_attention_mask(
@@ -121,7 +123,9 @@ def causal_attention_mask(
         return mask
 
     if attention_mask.ndim != 2:
-        raise ValueError(f"attention_mask must have shape [batch, seq], got {attention_mask.shape}.")
+        raise ValueError(
+            f"attention_mask must have shape [batch, seq], got {attention_mask.shape}."
+        )
     padding_mask = attention_mask[:, None, None, :].to(torch.bool)
     return mask.masked_fill(~padding_mask, min_dtype)
 
@@ -198,7 +202,9 @@ class LlamaAttention(nn.Module):
         ).transpose(1, 2)
 
         cos, sin = position_embeddings
-        query_states, key_states = apply_rotary_pos_emb(query_states, key_states, cos, sin)
+        query_states, key_states = apply_rotary_pos_emb(
+            query_states, key_states, cos, sin
+        )
         if self.qk_norm:
             query_states = self.q_norm(query_states)
             key_states = self.k_norm(key_states)
@@ -229,7 +235,9 @@ class LlamaAttention(nn.Module):
             )
 
         attn_output = attn_output.transpose(1, 2).contiguous()
-        attn_output = attn_output.reshape(batch_size, seq_len, self.num_heads * self.head_dim)
+        attn_output = attn_output.reshape(
+            batch_size, seq_len, self.num_heads * self.head_dim
+        )
         return self.o_proj(attn_output)
 
     if TYPE_CHECKING:
@@ -245,12 +253,20 @@ class LlamaAttention(nn.Module):
 class LlamaMLP(nn.Module):
     def __init__(self, config: LMConfig) -> None:
         super().__init__()
-        self.gate_proj = nn.Linear(config.hidden_size, config.intermediate_size, bias=False)
-        self.up_proj = nn.Linear(config.hidden_size, config.intermediate_size, bias=False)
-        self.down_proj = nn.Linear(config.intermediate_size, config.hidden_size, bias=False)
+        self.gate_proj = nn.Linear(
+            config.hidden_size, config.intermediate_size, bias=False
+        )
+        self.up_proj = nn.Linear(
+            config.hidden_size, config.intermediate_size, bias=False
+        )
+        self.down_proj = nn.Linear(
+            config.intermediate_size, config.hidden_size, bias=False
+        )
 
     def forward(self, hidden_states: Tensor) -> Tensor:
-        hidden_states = F.silu(self.gate_proj(hidden_states)) * self.up_proj(hidden_states)
+        hidden_states = F.silu(self.gate_proj(hidden_states)) * self.up_proj(
+            hidden_states
+        )
         return self.down_proj(hidden_states)
 
     if TYPE_CHECKING:
@@ -276,7 +292,9 @@ class LlamaDecoderLayer(nn.Module):
         self.self_attn = LlamaAttention(config, qk_norm=qk_norm, dropout=self.dropout)
         self.mlp = LlamaMLP(config)
         self.input_layernorm = LlamaRMSNorm(config.hidden_size, eps=RMS_NORM_EPS)
-        self.post_attention_layernorm = LlamaRMSNorm(config.hidden_size, eps=RMS_NORM_EPS)
+        self.post_attention_layernorm = LlamaRMSNorm(
+            config.hidden_size, eps=RMS_NORM_EPS
+        )
 
     def forward(
         self,
@@ -345,7 +363,9 @@ class LlamaModel(nn.Module):
         position_ids: Tensor | None = None,
     ) -> Tensor:
         if input_ids.ndim != 2:
-            raise ValueError(f"input_ids must have shape [batch, seq], got {input_ids.shape}.")
+            raise ValueError(
+                f"input_ids must have shape [batch, seq], got {input_ids.shape}."
+            )
         batch_size, seq_len = input_ids.shape
         if seq_len > self.config.max_position_embeddings:
             raise ValueError(

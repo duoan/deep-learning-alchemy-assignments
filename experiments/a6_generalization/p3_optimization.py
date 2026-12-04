@@ -5,20 +5,24 @@ import math
 from .common import Config
 
 
-def horizons(schedule='linear', lr=Config.lr):
+def horizons(schedule="linear", lr=Config.lr):
     return [
-        Config(name=f'{schedule}-e{e}-lr{lr:g}', schedule=schedule, epochs=e, lr=lr)
+        Config(name=f"{schedule}-e{e}-lr{lr:g}", schedule=schedule, epochs=e, lr=lr)
         for e in (16, 32, 64, 128, 256)
     ]
 
 
 def batch_size(batch):
     factor = math.sqrt(batch / Config.batch)
-    return Config(name=f'batch{batch}', batch=batch, lr=Config.lr * factor, wd=Config.wd * factor)
+    return Config(
+        name=f"batch{batch}", batch=batch, lr=Config.lr * factor, wd=Config.wd * factor
+    )
 
 
 def sam(lr=Config.lr, wd=Config.wd, rho=Config.rho):
-    return Config(name=f'sam-lr{lr:g}-wd{wd:g}-rho{rho:g}', optimizer='sam', lr=lr, wd=wd, rho=rho)
+    return Config(
+        name=f"sam-lr{lr:g}-wd{wd:g}-rho{rho:g}", optimizer="sam", lr=lr, wd=wd, rho=rho
+    )
 
 
 def directional_sharpness(model, ids, radius=0.05):
@@ -66,9 +70,9 @@ def directional_sharpness(model, ids, radius=0.05):
         model.train(was_training)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     print(horizons())
-    print(horizons('constant', lr=0.001))
+    print(horizons("constant", lr=0.001))
     print([batch_size(b) for b in (16, 64, 256, 1024, 4096)])
     print(sam())
     # Add an optimizer in optimizers.py for your exploratory comparison.

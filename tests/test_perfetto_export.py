@@ -70,7 +70,13 @@ def test_perfetto_protobuf_hierarchy_flows_counters_and_native_perf_samples(
     events: list[dict[str, Any]] = [
         {"ph": "M", "name": "process_name", "pid": 1, "args": {"name": "PID 42 CPU"}},
         {"ph": "M", "name": "process_name", "pid": 2, "args": {"name": "PID 42 GPU 0"}},
-        {"ph": "M", "name": "thread_name", "pid": 1, "tid": 10, "args": {"name": "thread 100"}},
+        {
+            "ph": "M",
+            "name": "thread_name",
+            "pid": 1,
+            "tid": 10,
+            "args": {"name": "thread 100"},
+        },
         {
             "ph": "X",
             "cat": "step",
@@ -133,7 +139,13 @@ def test_perfetto_protobuf_hierarchy_flows_counters_and_native_perf_samples(
             "tid": 21,
             "ts": 120.0,
             "dur": 50.0,
-            "args": {"pid": 42, "device": 0, "context": 1, "stream": 8, "correlation": 9002},
+            "args": {
+                "pid": 42,
+                "device": 0,
+                "context": 1,
+                "stream": 8,
+                "correlation": 9002,
+            },
         },
         {
             "ph": "i",
@@ -260,7 +272,9 @@ def test_perfetto_protobuf_hierarchy_flows_counters_and_native_perf_samples(
     ]
 
     # Expanded compacted operator metadata survived into Perfetto DebugAnnotations
-    assert "model.layers.0.self_attn.q_proj" in seen_annotations.get("module_path", set())
+    assert "model.layers.0.self_attn.q_proj" in seen_annotations.get(
+        "module_path", set()
+    )
     assert "[8, 512] bfloat16" in seen_annotations.get("input_tensors", set())
     assert 128 in seen_annotations.get("registers_per_thread", set())
 

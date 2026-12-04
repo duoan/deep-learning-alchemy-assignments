@@ -70,10 +70,11 @@ Edit the single call at the bottom of a problem file, then run that module:
 
 ```python
 from experiments.a4_stability.sweeps import launch_one, launch
-launch_one('rnn', .001)                    # One run on Modal.
-launch(('rnn',))                          # Its five-rate sweep on Modal.
-launch(('rnn',), dry_run=True)            # Print names/configs only.
-launch_one('rnn', .001, local=True)        # The same run on a local GPU.
+
+launch_one("rnn", 0.001)  # One run on Modal.
+launch(("rnn",))  # Its five-rate sweep on Modal.
+launch(("rnn",), dry_run=True)  # Print names/configs only.
+launch_one("rnn", 0.001, local=True)  # The same run on a local GPU.
 ```
 
 The module entrypoints have editable Python calls, without argument parsers.

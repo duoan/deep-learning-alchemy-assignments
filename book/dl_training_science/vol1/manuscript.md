@@ -2680,6 +2680,7 @@ OPENBLAS_NUM_THREADS=1 python vol1/research/transfer_verify.py
 ```python
 import numpy as np
 
+
 def nqm_expected_loss(h, c, batch, lr, steps, x0):
     if h <= 0 or batch <= 0 or c < 0:
         raise ValueError("Require h > 0, batch > 0, c >= 0")
@@ -2691,9 +2692,8 @@ def nqm_expected_loss(h, c, batch, lr, steps, x0):
         losses.append(0.5 * h * second_moment)
     return np.asarray(losses)
 
-assert np.isclose(
-    nqm_expected_loss(2, 9, 32, 1.0, 40, 3)[-1], 20.25
-)
+
+assert np.isclose(nqm_expected_loss(2, 9, 32, 1.0, 40, 3)[-1], 20.25)
 ```
 
 这段实现验证的是常条件方差、条件无偏、静态一维二次模型。将它用于实际训练预测前，需要测量相关对象是否近似稳定。也可以有意改变其中一条假设，例如让 $c$ 随 $x^2$ 变化，观察原来的稳态公式何时失效。

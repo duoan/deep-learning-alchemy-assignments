@@ -1127,9 +1127,7 @@ if not np.all(np.isfinite(Au)):
 rayleigh = float(u @ Au)
 residual = np.linalg.norm(Au - rayleigh * u)
 residual_scale = np.linalg.norm(Au) + abs(rayleigh)
-relative_residual = (
-    residual / residual_scale if residual_scale > 0 else 0.0
-)
+relative_residual = residual / residual_scale if residual_scale > 0 else 0.0
 ```
 
 这里的$\beta_j$衡量下一条Krylov方向能否可靠形成，不是最终谱端点的误差。`krylov_breakdown`和耗尽迭代预算都不能单独作为“已经找到最大特征值”的证明。`atol`应对应算子的绝对数值分辨率，`rtol`应与实际HVP的精度相匹配；把低精度输出转成float64，并不会恢复已经丢失的精度。SciPy的`eigsh`也将其`tol`定义为相对特征值精度，但那不等于本教学代码的Krylov扩展判据。[V2EIGSH]

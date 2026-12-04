@@ -391,4 +391,6 @@ new ResizeObserver(()=>{if(selected)revealEvent(selected);schedule();}).observe(
 __FLAMEGRAPH_JS__
 }
 renderTimeline().catch(error=>{document.getElementById('status').textContent='Unable to load capture: '+error.message+' The original trace.json remains available from the download link below.';});
-</script></body></html>""".replace("__THEME_CSS__", STYLES).replace("__FLAMEGRAPH_JS__", FLAMEGRAPH_JS)
+</script></body></html>""".replace("__THEME_CSS__", STYLES).replace(
+    "__FLAMEGRAPH_JS__", FLAMEGRAPH_JS
+)

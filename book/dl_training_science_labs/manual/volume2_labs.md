@@ -49,8 +49,9 @@ python run_labs.py --lab V2-01 --seed 0 --set grid=161 --out variant-v2-01
 
 ```python
 import numpy as np
-a = np.array([0., .25, .5, .75, 1.])
-print(np.round(np.sin(2*np.pi*a)**2, 9))
+
+a = np.array([0.0, 0.25, 0.5, 0.75, 1.0])
+print(np.round(np.sin(2 * np.pi * a) ** 2, 9))
 ```
 
 把损失相同、函数相同、参数相同、某条路径低损写成四个判断，每条后面标记它所需的数据。
@@ -108,9 +109,10 @@ python run_labs.py --lab V2-02 --seed 0 --set epsilon=0.02 --out variant-v2-02
 
 ```python
 import numpy as np
+
 e = 0.04
-print(np.ceil(np.log(.02/.001)/np.log1p(2*.2*e)))
-print([s*.1**4 for s in [1,-1]])
+print(np.ceil(np.log(0.02 / 0.001) / np.log1p(2 * 0.2 * e)))
+print([s * 0.1**4 for s in [1, -1]])
 ```
 
 把曲率符号、负值个数、正交投影、首次越界时间放在不同列；另说明选取矩阵时加上能量条件需要怎样的数据。
@@ -172,9 +174,10 @@ python run_labs.py --lab V2-03 --seed 0 --set sigma=0 --out variant-v2-03
 
 ```python
 import numpy as np
+
 t = np.array([0, 1, 20, 160])
-a = 1 - .18*10
-print(5*(.25*a**(2*t)+.18**2*(1-a**(2*t))/(1-a*a)))
+a = 1 - 0.18 * 10
+print(5 * (0.25 * a ** (2 * t) + 0.18**2 * (1 - a ** (2 * t)) / (1 - a * a)))
 ```
 
 在前20步与最后20步各圈出一个冲突的视觉线索，用轨迹数、时间范围和误差单位解释怎样避免误判。
@@ -235,10 +238,10 @@ python run_labs.py --lab V2-04 --seed 0 --set beta=0.8 --out variant-v2-04
 在空白代码单元中执行下列短计算，再把结果和实验输出对照。
 
 ```python
-b, s = .93, 0.
+b, s = 0.93, 0.0
 for t in range(1, 2001):
-    s = b*s + (1-b)*t
-print(2000-s, b/(1-b))
+    s = b * s + (1 - b) * t
+print(2000 - s, b / (1 - b))
 ```
 
 从branches.csv画同一时间的三种损失。明确L(平均参数)、平均的L(参数)、中心投影的损失三者如何计算，避免都叫“平滑损失”。
@@ -300,10 +303,11 @@ python run_labs.py --lab V2-05 --seed 0 --set eta=0.225 --out variant-v2-05
 
 ```python
 import numpy as np
-eta = .22
-x = np.sqrt(2/(10*eta))
-y = np.sqrt((1-x)/(10*x))
-print(x, y, (1-x)/2)
+
+eta = 0.22
+x = np.sqrt(2 / (10 * eta))
+y = np.sqrt((1 - x) / (10 * x))
+print(x, y, (1 - x) / 2)
 ```
 
 若末步损失高于周期公式，分开核对z仍未收敛的损失和y的持续振幅。写清哪一部分会留下长期误差。
@@ -365,10 +369,11 @@ python run_labs.py --lab V2-06 --seed 0 --set beta=0.9 --out variant-v2-06
 
 ```python
 import numpy as np
-b = .9
-for r in (.99, 1., 1.01):
-    h_eta = r*2*(1+b)
-    print(np.roots([1., -(1+b-h_eta), b]))
+
+b = 0.9
+for r in (0.99, 1.0, 1.01):
+    h_eta = r * 2 * (1 + b)
+    print(np.roots([1.0, -(1 + b - h_eta), b]))
 ```
 
 复查任何一个阈值时同时交付更新方程、归一化、曲率的坐标系及统计范围。若使用了batch锐度，重新定义和全目标谱的关系。
@@ -438,9 +443,10 @@ python run_labs.py --lab V2-07 --seed 0 --set eta_rms=0.7 --out variant-v2-07
 
 ```python
 import numpy as np
-g, n = np.array([-.01,.3]), np.array([1.,0.])
-v = -g - max(0., -g@n)*n
-print(n@v, g@v, -v@v)
+
+g, n = np.array([-0.01, 0.3]), np.array([1.0, 0.0])
+v = -g - max(0.0, -g @ n) * n
+print(n @ v, g @ v, -v @ v)
 ```
 
 分别标注代数恒等式、闭合模型中的局部预测、实际离散GD读数。若把局部导数画成真实训练曲线，需要哪些尚缺的时间序列？
@@ -502,9 +508,10 @@ python run_labs.py --lab V2-08 --seed 0 --set rho=0.04 --out variant-v2-08
 
 ```python
 import numpy as np
-rho = .08
-angle = np.linspace(0, 2*np.pi, 2049)
-gain = rho*np.cos(angle) + rho**2*(np.cos(angle)**2 + 25*np.sin(angle)**2)/2
+
+rho = 0.08
+angle = np.linspace(0, 2 * np.pi, 2049)
+gain = rho * np.cos(angle) + rho**2 * (np.cos(angle) ** 2 + 25 * np.sin(angle) ** 2) / 2
 print(angle[np.argmax(gain)], max(gain), gain[0])
 ```
 
@@ -575,10 +582,11 @@ python run_labs.py --lab V2-09 --seed 0 --set probes=128 --out variant-v2-09
 
 ```python
 import numpy as np
-H = np.diag([1.,2.,100.])
+
+H = np.diag([1.0, 2.0, 100.0])
 for v in np.eye(3):
-    ray = v@H@v
-    print(ray, np.linalg.norm(H@v-ray*v))
+    ray = v @ H @ v
+    print(ray, np.linalg.norm(H @ v - ray * v))
 ```
 
 若第一次结果的迹与真值异号，原样记录，先检验枚举均值和单探针方差，再检查独立重复的RMSE。不得因为这个偏差挑选另一个种子。
@@ -644,10 +652,12 @@ python run_labs.py --lab V2-10 --seed 0 --set noise=0 --out variant-v2-10
 
 ```python
 import numpy as np
-h = np.array([.09,9.]); w = np.ones(2)
+
+h = np.array([0.09, 9.0])
+w = np.ones(2)
 for _ in range(25):
-    w -= .04*(h*w)*np.array([1.,0.])
-print(w, .5*h*w*w)
+    w -= 0.04 * (h * w) * np.array([1.0, 0.0])
+print(w, 0.5 * h * w * w)
 ```
 
 提交一份一段话的结论，写明对训练种子条件化的效应、两个评价时期的分数、仍无法排除的解释，以及一个最省计算的确认实验。

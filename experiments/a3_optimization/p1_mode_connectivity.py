@@ -25,7 +25,6 @@ RESULTS_PATH = Path(__file__).resolve().parent / "results" / f"{EXPERIMENT_KEY}.
 BASE = TrainConfig(lr_schedule="wsd0.0", wandb_tags=(EXPERIMENT_KEY,))
 
 
-
 def prefix_for(base):
     """The shared prefix run, keeping model and optimizer state at every x > 0."""
     return replace(
@@ -57,9 +56,7 @@ def branch(x, order_seed, base=BASE):
     )
 
 
-BRANCHES = {
-    x: [branch(x, seed) for seed in BRANCH_ORDER_SEEDS] for x in PREFIX_STEPS
-}
+BRANCHES = {x: [branch(x, seed) for seed in BRANCH_ORDER_SEEDS] for x in PREFIX_STEPS}
 
 
 def pairs():
@@ -92,7 +89,9 @@ def check_prefix_checkpoints(prefix=PREFIX):
     except NotFoundError:
         entries = []
     names = {PurePosixPath(entry.path).name for entry in entries}
-    missing = [step for step in prefix.keep_checkpoint_steps if f"step_{step}.pt" not in names]
+    missing = [
+        step for step in prefix.keep_checkpoint_steps if f"step_{step}.pt" not in names
+    ]
     if missing:
         raise SystemExit(
             f"Prefix {training_checkpoint_name(prefix)!r} has no checkpoints for steps {missing}. "

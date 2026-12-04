@@ -1,7 +1,8 @@
 """Problem 2: plain RNNs, then a four-layer RNN with transformer depth tools.
 
-    uv run python -m experiments.a4_stability.p2_rnn_depth
+uv run python -m experiments.a4_stability.p2_rnn_depth
 """
+
 import math
 from typing import Callable, cast
 
@@ -24,6 +25,7 @@ from .p1_transformer_depth import (
 
 class TanhCell(nn.Module):
     """The only temporal memory is h: h' = tanh(Wx + Uh + b)."""
+
     def __init__(self, config):
         super().__init__()
         self.config = config
@@ -39,6 +41,7 @@ class TanhCell(nn.Module):
 
 class Recurrent(nn.Module):
     """Apply one cell across time. The backend does not change cell.step()."""
+
     def __init__(self, config, cell_type=TanhCell):
         super().__init__()
         self.config, self.cell = config, cell_type(config)
@@ -59,10 +62,13 @@ class Recurrent(nn.Module):
 
 class RotaryRecurrent(Recurrent):
     """Rotate the normalized recurrent input, not the temporal hidden state."""
+
     def inputs(self, x, position_ids=None):
         if position_ids is None:
             position_ids = torch.arange(x.shape[1], device=x.device)[None]
-        freq = 500_000. ** (-torch.arange(0, x.shape[-1], 2, device=x.device).float() / x.shape[-1])
+        freq = 500_000.0 ** (
+            -torch.arange(0, x.shape[-1], 2, device=x.device).float() / x.shape[-1]
+        )
         angles = position_ids[..., None].float() * freq
         angles = torch.cat((angles, angles), -1)
         return (x * angles.cos() + rotate_half(x) * angles.sin()).to(x.dtype)
@@ -70,6 +76,7 @@ class RotaryRecurrent(Recurrent):
 
 class GatedRecurrent(Recurrent):
     """Gate eight output groups; carry the UNGATED h to the next token."""
+
     def __init__(self, config, cell_type=TanhCell):
         super().__init__(config, cell_type)
         self.gate = nn.Linear(config.hidden_size, 8)
@@ -83,7 +90,9 @@ class GatedRecurrent(Recurrent):
 class RNNBlock(nn.Module):
     def __init__(self, config, residual_type, recurrent_type, cell_type):
         super().__init__()
-        self.recurrent = residual_type(recurrent_type(config, cell_type), nn.LayerNorm(config.hidden_size))
+        self.recurrent = residual_type(
+            recurrent_type(config, cell_type), nn.LayerNorm(config.hidden_size)
+        )
         self.mlp = residual_type(MLP(config), nn.LayerNorm(config.hidden_size))
 
     def forward(self, x, **context):
@@ -103,11 +112,13 @@ class PlainRNN(nn.Module):
 
     def __init__(self, config, dtype=torch.float32, **kwargs):
         super().__init__()
-        if kwargs.get('dropout') or kwargs.get('tie_word_embeddings'):
+        if kwargs.get("dropout") or kwargs.get("tie_word_embeddings"):
             raise ValueError("These comparisons use dropout=0 and untied embeddings.")
         self.config = config
         self.embedding = nn.Embedding(config.vocab_size, config.hidden_size)
-        self.stack = Stack(Recurrent(config, self.cell_type) for _ in range(config.num_hidden_layers))
+        self.stack = Stack(
+            Recurrent(config, self.cell_type) for _ in range(config.num_hidden_layers)
+        )
         self.output_norm = nn.Identity()
         self.lm_head = nn.Linear(config.hidden_size, config.vocab_size)
         self.to(dtype=dtype)
@@ -121,14 +132,16 @@ class PlainRNN(nn.Module):
                     nn.init.zeros_(module.bias)
             elif isinstance(module, (nn.LayerNorm, LlamaRMSNorm)):
                 nn.init.ones_(module.weight)
-                bias = getattr(module, 'bias', None)
+                bias = getattr(module, "bias", None)
                 if isinstance(bias, Tensor):
                     nn.init.zeros_(bias)
         for name, module in self.named_modules():
-            if isinstance(module, nn.Linear) and name.endswith('.hidden'):
+            if isinstance(module, nn.Linear) and name.endswith(".hidden"):
                 nn.init.orthogonal_(module.weight)
-        nn.init.normal_(self.embedding.weight, std=1/math.sqrt(self.config.hidden_size))
-        nn.init.normal_(self.lm_head.weight, std=1/math.sqrt(self.config.hidden_size))
+        nn.init.normal_(
+            self.embedding.weight, std=1 / math.sqrt(self.config.hidden_size)
+        )
+        nn.init.normal_(self.lm_head.weight, std=1 / math.sqrt(self.config.hidden_size))
 
     def get_input_embeddings(self):
         return self.embedding
@@ -154,21 +167,27 @@ class OneLayerRNN(PlainRNN):
 
 class ModernRNN(PlainRNN):
     """Four [LayerNorm -> RNN -> depth skip -> LayerNorm -> SwiGLU -> skip] blocks."""
+
     residual_type, recurrent_type = Residual, Recurrent
 
     def __init__(self, config, **kwargs):
         super().__init__(config, **kwargs)
-        self.stack = Stack(RNNBlock(config, self.residual_type, self.recurrent_type, self.cell_type)
-                           for _ in range(config.num_hidden_layers))
+        self.stack = Stack(
+            RNNBlock(config, self.residual_type, self.recurrent_type, self.cell_type)
+            for _ in range(config.num_hidden_layers)
+        )
         self.to(dtype=next(self.embedding.parameters()).dtype)
 
     def branches(self):
-        return [branch for layer in self.stack
-                for block in [cast(RNNBlock, layer)]
-                for branch in (block.recurrent, block.mlp)]
+        return [
+            branch
+            for layer in self.stack
+            for block in [cast(RNNBlock, layer)]
+            for branch in (block.recurrent, block.mlp)
+        ]
 
     def run_depth(self, x, **context):
-        if self.cell_type is not TanhCell and context.get('position_ids') is None:
+        if self.cell_type is not TanhCell and context.get("position_ids") is None:
             return cast(Callable[..., Tensor], _runtime.run_stack)(self.stack, x)
         return self.stack(x, **context)
 
@@ -188,7 +207,9 @@ class RoPERNN(ModernRNN):
 class FinalNormRNN(ModernRNN):
     def __init__(self, config, **kwargs):
         super().__init__(config, **kwargs)
-        self.output_norm = LlamaRMSNorm(config.hidden_size, eps=1e-5).to(self.embedding.weight.dtype)
+        self.output_norm = LlamaRMSNorm(config.hidden_size, eps=1e-5).to(
+            self.embedding.weight.dtype
+        )
 
 
 class PostNormRNN(ModernRNN):
@@ -207,15 +228,27 @@ class GatedNormRNN(ModernRNN):
     def __init__(self, config, **kwargs):
         super().__init__(config, **kwargs)
         for branch in self.branches():
-            branch.norm = GatedNorm(branch.norm, config.hidden_size).to(self.embedding.weight.dtype)
+            branch.norm = GatedNorm(branch.norm, config.hidden_size).to(
+                self.embedding.weight.dtype
+            )
 
 
-MODELS = dict(plain1=OneLayerRNN, plain4=PlainRNN, modern=ModernRNN,
-              no_residual=NoResidualRNN, no_prenorm=NoPreNormRNN, rope=RoPERNN,
-              final_norm=FinalNormRNN, postnorm=PostNormRNN,
-              gated_residual=GatedResidualRNN, gated_output=GatedOutputRNN, gated_norm=GatedNormRNN)
+MODELS = dict(
+    plain1=OneLayerRNN,
+    plain4=PlainRNN,
+    modern=ModernRNN,
+    no_residual=NoResidualRNN,
+    no_prenorm=NoPreNormRNN,
+    rope=RoPERNN,
+    final_norm=FinalNormRNN,
+    postnorm=PostNormRNN,
+    gated_residual=GatedResidualRNN,
+    gated_output=GatedOutputRNN,
+    gated_norm=GatedNormRNN,
+)
 
 
 if __name__ == "__main__":
     from .sweeps import launch_one
-    launch_one('rnn')  # Edit the variant and LR here.
+
+    launch_one("rnn")  # Edit the variant and LR here.

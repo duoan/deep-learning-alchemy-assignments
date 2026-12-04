@@ -9,23 +9,30 @@ def power_law(x, y):
     """Descriptive L(x)=C+A*x**(-alpha); short curves may not identify C."""
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
     if len(x) < 3 or x.shape != y.shape or np.any(x <= 0) or not np.isfinite(y).all():
-        raise ValueError('Provide at least three finite losses and positive x values.')
+        raise ValueError("Provide at least three finite losses and positive x values.")
     best = None
     for exponent in np.geomspace(0.02, 4.0, 400):
         basis = x**-exponent
-        a, c = np.linalg.lstsq(np.column_stack((basis, np.ones_like(x))), y, rcond=None)[0]
+        a, c = np.linalg.lstsq(
+            np.column_stack((basis, np.ones_like(x))), y, rcond=None
+        )[0]
         if a < 0 or c < 0 or c > y.min():
             continue
         error = np.mean((c + a * basis - y) ** 2)
         if best is None or error < best[0]:
             best = (error, float(a), float(exponent), float(c))
     if best is None:
-        raise ValueError('No decreasing positive-offset fit; inspect the measured curve.')
+        raise ValueError(
+            "No decreasing positive-offset fit; inspect the measured curve."
+        )
     return dict(amplitude=best[1], exponent=best[2], offset=best[3])
 
 
 def predict(fit, x):
-    return fit['offset'] + fit['amplitude'] * np.asarray(x, dtype=float) ** -fit['exponent']
+    return (
+        fit["offset"]
+        + fit["amplitude"] * np.asarray(x, dtype=float) ** -fit["exponent"]
+    )
 
 
 def ensemble_losses(logits, labels):
@@ -54,5 +61,7 @@ def ensemble_losses(logits, labels):
 def chunk_bootstrap(chunks, repeats=1000, seed=42):
     """Resample columns together across K/methods; seed uncertainty is separate."""
     a = np.asarray(chunks)
-    indices = np.random.default_rng(seed).integers(0, a.shape[-1], (repeats, a.shape[-1]))
+    indices = np.random.default_rng(seed).integers(
+        0, a.shape[-1], (repeats, a.shape[-1])
+    )
     return a[..., indices].mean(-1)

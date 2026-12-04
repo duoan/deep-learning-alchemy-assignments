@@ -3,6 +3,7 @@
 Algorithms live in the problem files. Every editable path calls cell.project()
 and cell.step(); state is never detached between chunks. Probes run eagerly.
 """
+
 import torch
 from torch import nn
 
@@ -16,14 +17,14 @@ CHUNK_SIZE = 16
 
 @torch.compiler.disable
 def fused_tanh(sequence, x):
-    if not hasattr(sequence, '_fused'):
+    if not hasattr(sequence, "_fused"):
         with torch.random.fork_rng(devices=[]):
             view = nn.RNN(x.shape[-1], x.shape[-1], batch_first=True)
         cell = sequence.cell
         view.weight_ih_l0, view.weight_hh_l0 = cell.input.weight, cell.hidden.weight
         view.bias_ih_l0, view.bias_hh_l0 = cell.input.bias, cell.hidden.bias
         # This is a view of existing parameters, not another registered layer.
-        object.__setattr__(sequence, '_fused', view)
+        object.__setattr__(sequence, "_fused", view)
     view = sequence._fused
     view.train(sequence.training or torch.is_grad_enabled())
     return view(x.contiguous())[0]
@@ -50,12 +51,14 @@ def recurrence(sequence, x):
     compiled = x.is_cuda and not (
         is_sampling_activations(sequence) and sequence.training
     )
-    if compiled and not hasattr(sequence, '_compiled'):
-        sequence._compiled = torch.compile(sequence.cell_steps, mode='default', fullgraph=True)
+    if compiled and not hasattr(sequence, "_compiled"):
+        sequence._compiled = torch.compile(
+            sequence.cell_steps, mode="default", fullgraph=True
+        )
     runner = sequence._compiled if compiled else sequence.cell_steps
     outputs = []
     for start in range(0, x.shape[1], CHUNK_SIZE):
-        chunk = tuple(p[:, start:start+CHUNK_SIZE] for p in projected)
+        chunk = tuple(p[:, start : start + CHUNK_SIZE] for p in projected)
         out, h = runner(chunk, h)
         if compiled:
             # Own outputs before the next compiled CUDA call reuses buffers.
@@ -67,17 +70,21 @@ def recurrence(sequence, x):
 @torch.compiler.disable
 def run_stack(stack, inputs):
     """Capture the complete GRU stack, including its depth norms and MLPs."""
-    if (inputs.is_cuda and stack.training and torch.is_grad_enabled()
-            and not hasattr(stack, '_captured')):
+    if (
+        inputs.is_cuda
+        and stack.training
+        and torch.is_grad_enabled()
+        and not hasattr(stack, "_captured")
+    ):
         _capture(stack, inputs)
     return stack(inputs)
 
 
 def _capture(stack, inputs):
     original = stack.forward
-    enabled = torch.is_autocast_enabled('cuda')
-    dtype = torch.get_autocast_dtype('cuda')
-    with torch.autocast('cuda', enabled=enabled, dtype=dtype, cache_enabled=False):
+    enabled = torch.is_autocast_enabled("cuda")
+    dtype = torch.get_autocast_dtype("cuda")
+    with torch.autocast("cuda", enabled=enabled, dtype=dtype, cache_enabled=False):
         sample = inputs.detach().requires_grad_(True)
         torch.cuda.synchronize()
         # Capture before the first backward. Warmups must not enter RMS samples;
@@ -93,7 +100,11 @@ def _capture(stack, inputs):
         replay = stack.forward
         torch.cuda.synchronize()
     # Captured backward buffers must not become accumulated parameter gradients.
-    stack._grad_hooks = [p.register_hook(lambda g: g.clone()) for p in stack.parameters() if p.requires_grad]
+    stack._grad_hooks = [
+        p.register_hook(lambda g: g.clone())
+        for p in stack.parameters()
+        if p.requires_grad
+    ]
     signature = (sample.shape, sample.dtype, sample.device, sample.stride())
     stack._inflight = False
 

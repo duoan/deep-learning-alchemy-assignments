@@ -1,9 +1,9 @@
 """Fetch logged curves from local Trackio or W&B for plotting.
 
-    from experiments.a3_optimization.wandb_runs import load_runs
-    runs = load_runs("a3-river-valley", keys=("val_loss", "val_ema0.99_loss", "learning_rate"))
-    for run in runs:
-        steps, losses = run["history"]["val_loss"]
+from experiments.a3_optimization.wandb_runs import load_runs
+runs = load_runs("a3-river-valley", keys=("val_loss", "val_ema0.99_loss", "learning_rate"))
+for run in runs:
+    steps, losses = run["history"]["val_loss"]
 """
 
 from collections.abc import Iterable

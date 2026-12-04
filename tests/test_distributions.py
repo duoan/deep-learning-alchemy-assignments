@@ -8,9 +8,19 @@ from profile.distributions import kernel_distributions
 
 
 def kernels(durations: list[int], **changes: object) -> list[dict]:
-    return [dict(kind="kernel", pid=42, device=0, stream=1, name="gemm",
-                 start_ns=i * 1_000_000, end_ns=i * 1_000_000 + d, **changes)
-            for i, d in enumerate(durations)]
+    return [
+        dict(
+            kind="kernel",
+            pid=42,
+            device=0,
+            stream=1,
+            name="gemm",
+            start_ns=i * 1_000_000,
+            end_ns=i * 1_000_000 + d,
+            **changes,
+        )
+        for i, d in enumerate(durations)
+    ]
 
 
 def test_degenerate_and_single_sample_are_finite() -> None:

@@ -25,10 +25,15 @@ class WarmupCosineScheduler(_LRScheduler):
         step = self.last_epoch
         if step < self.warmup_steps:
             return [base_lr * (step / self.warmup_steps) for base_lr in self.base_lrs]
-        progress = (step - self.warmup_steps) / max(1, self.total_steps - self.warmup_steps)
+        progress = (step - self.warmup_steps) / max(
+            1, self.total_steps - self.warmup_steps
+        )
         progress = min(1.0, max(0.0, progress))
         cosine_decay = 0.5 * (1 + torch.cos(torch.tensor(progress * torch.pi)).item())
-        return [self.min_lr + (base_lr - self.min_lr) * cosine_decay for base_lr in self.base_lrs]
+        return [
+            self.min_lr + (base_lr - self.min_lr) * cosine_decay
+            for base_lr in self.base_lrs
+        ]
 
 
 class WarmupLinearDecayScheduler(_LRScheduler):
@@ -48,9 +53,14 @@ class WarmupLinearDecayScheduler(_LRScheduler):
         step = self.last_epoch
         if step < self.warmup_steps:
             return [base_lr * (step / self.warmup_steps) for base_lr in self.base_lrs]
-        progress = (step - self.warmup_steps) / max(1, self.total_steps - self.warmup_steps)
+        progress = (step - self.warmup_steps) / max(
+            1, self.total_steps - self.warmup_steps
+        )
         progress = min(1.0, max(0.0, progress))
-        return [self.min_lr + (base_lr - self.min_lr) * (1 - progress) for base_lr in self.base_lrs]
+        return [
+            self.min_lr + (base_lr - self.min_lr) * (1 - progress)
+            for base_lr in self.base_lrs
+        ]
 
 
 class WarmupStableDecayScheduler(_LRScheduler):
@@ -77,7 +87,10 @@ class WarmupStableDecayScheduler(_LRScheduler):
             return list(self.base_lrs)
         progress = (step - self.stable_end) / max(1, self.decay_steps)
         progress = min(1.0, max(0.0, progress))
-        return [self.min_lr + (base_lr - self.min_lr) * (1 - progress) for base_lr in self.base_lrs]
+        return [
+            self.min_lr + (base_lr - self.min_lr) * (1 - progress)
+            for base_lr in self.base_lrs
+        ]
 
 
 class ConstantScheduler(_LRScheduler):
@@ -109,7 +122,9 @@ class WarmupInverseSqrtScheduler(_LRScheduler):
 
     def get_lr(self) -> list[float | torch.Tensor]:
         step = self.last_epoch
-        multiplier = min(step / self.warmup_steps, math.sqrt(self.warmup_steps / max(step, 1)))
+        multiplier = min(
+            step / self.warmup_steps, math.sqrt(self.warmup_steps / max(step, 1))
+        )
         return [base_lr * multiplier for base_lr in self.base_lrs]
 
 
@@ -223,7 +238,9 @@ def _build_base_scheduler(
         # e.g. "step750x0.5": halve the learning rate from step 750 on.
         match = re.fullmatch(r"step(\d+)x([0-9.]+(?:e-?\d+)?)", lr_schedule)
         if match is None:
-            raise ValueError(f"Step schedules look like 'step750x0.5', got {lr_schedule!r}.")
+            raise ValueError(
+                f"Step schedules look like 'step750x0.5', got {lr_schedule!r}."
+            )
         return StepScheduler(optimizer, at=int(match[1]), factor=float(match[2]))
     if lr_schedule.startswith("wsd"):
         decay_fraction = float(lr_schedule[3:])

@@ -30,12 +30,17 @@ CHECKPOINTS = STEPS  # 0, 3, 15, ..., 9375
 DENSITY_AT = (0, 153, 1526, 9375)  # initialization, 10M, 100M, 614M tokens
 
 LOOK_JOBS = [
-    {"name": f"a-adamw-{step}",
-     "measure": {"run": "adamw", "step": step,
-                 "extremes": True,  # lambda_max, lambda_min, top-5 eigenvectors by family
-                 "families": True,  # top eigenvalue of each family's block
-                 "energy": ("family", "layer"),  # ||H_cb||_F^2 between blocks
-                 "density_runs": 4 if step in DENSITY_AT else 0}}
+    {
+        "name": f"a-adamw-{step}",
+        "measure": {
+            "run": "adamw",
+            "step": step,
+            "extremes": True,  # lambda_max, lambda_min, top-5 eigenvectors by family
+            "families": True,  # top eigenvalue of each family's block
+            "energy": ("family", "layer"),  # ||H_cb||_F^2 between blocks
+            "density_runs": 4 if step in DENSITY_AT else 0,
+        },
+    }
     for step in CHECKPOINTS
 ]
 
@@ -45,8 +50,10 @@ LOOK_JOBS = [
 FINAL = {"extremes": True, "families": True}
 
 RESCALE_JOBS = [
-    {"name": "b-rescale-reference",
-     "measure": {"run": "adamw", "step": FINAL_STEP, **FINAL, "tensors": []}},
+    {
+        "name": "b-rescale-reference",
+        "measure": {"run": "adamw", "step": FINAL_STEP, **FINAL, "tensors": []},
+    },
 ]
 
 # Part (b): training changes. A run takes about 11 minutes on an H200 (a little more on
@@ -66,8 +73,14 @@ FINAL_JOBS = [
 # Part (c): continue the shipped SGDM run from 100M tokens with the full update, the
 # update projected onto the top-k eigenvectors, and the update with them removed. An arm
 # costs 25-60 H100-minutes, mostly in its 12 basis refreshes.
-START = {"run": "sgdm", "step": 1526, "k": 10, "steps": 300, "refresh": 25,
-         "reset_momentum": True}
+START = {
+    "run": "sgdm",
+    "step": 1526,
+    "k": 10,
+    "steps": 300,
+    "refresh": 25,
+    "reset_momentum": True,
+}
 
 SUBSPACE_JOBS = [
     {"name": f"c-{arm}", "continue": {**START, "transform": arm}}
@@ -87,14 +100,22 @@ SUBSPACE_JOBS = [
 # Options: k, refresh, steps, lr_scale (multiplies the run's schedule), reset_momentum,
 # and the starting step (any of STEPS; the run has optimizer state at each).
 
-STAGES = {"a": LOOK_JOBS, "b-rescale": RESCALE_JOBS, "b-measure": FINAL_JOBS, "c": SUBSPACE_JOBS}
+STAGES = {
+    "a": LOOK_JOBS,
+    "b-rescale": RESCALE_JOBS,
+    "b-measure": FINAL_JOBS,
+    "c": SUBSPACE_JOBS,
+}
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("stage", choices=(*STAGES, "b-train", "fetch"))
-    parser.add_argument("--local", action="store_true", help="run on this machine's GPU")
+    parser.add_argument(
+        "--local", action="store_true", help="run on this machine's GPU"
+    )
     args = parser.parse_args()
     if args.stage == "b-train":
         from modal_train import launch_training_jobs

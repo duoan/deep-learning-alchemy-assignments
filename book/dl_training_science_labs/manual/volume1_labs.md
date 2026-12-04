@@ -35,9 +35,13 @@ python run_labs.py --lab V1-01 --seed 0 --set tokens=320 --out runs/variant
 
 ```python
 import numpy as np
-B,T,eta=64,1600,.1
-k=T//B; a=1-eta
-print(k,k*B,.5*(a**(2*k)+eta**2*4/B*(1-a**(2*k))/(1-a*a)))
+
+B, T, eta = 64, 1600, 0.1
+k = T // B
+a = 1 - eta
+print(
+    k, k * B, 0.5 * (a ** (2 * k) + eta**2 * 4 / B * (1 - a ** (2 * k)) / (1 - a * a))
+)
 ```
 
 [查看本章的图与参考输出](../notebooks/V1_01.ipynb)
@@ -81,10 +85,11 @@ python run_labs.py --lab V1-02 --seed 0 --set steps=10 --out runs/variant
 
 ```python
 import numpy as np
-H=np.array([[4.,1.],[1.,2.]])
-S=np.array([[1.,.6],[.6,1.8]])
-e,Q=np.linalg.eigh(H)
-print(2/e[-1],np.linalg.norm(H@S-S@H),Q.T@S@Q)
+
+H = np.array([[4.0, 1.0], [1.0, 2.0]])
+S = np.array([[1.0, 0.6], [0.6, 1.8]])
+e, Q = np.linalg.eigh(H)
+print(2 / e[-1], np.linalg.norm(H @ S - S @ H), Q.T @ S @ Q)
 ```
 
 [查看本章的图与参考输出](../notebooks/V1_02.ipynb)
@@ -132,10 +137,11 @@ python run_labs.py --lab V1-03 --seed 0 --set rho=0 --out runs/variant
 
 ```python
 import numpy as np
-B=16
-for r in (0.,.8,1.):
-    cov=r**np.abs(np.subtract.outer(np.arange(B),np.arange(B)))
-    print(r,cov.mean(),1/cov.mean())
+
+B = 16
+for r in (0.0, 0.8, 1.0):
+    cov = r ** np.abs(np.subtract.outer(np.arange(B), np.arange(B)))
+    print(r, cov.mean(), 1 / cov.mean())
 ```
 
 [查看本章的图与参考输出](../notebooks/V1_03.ipynb)
@@ -183,9 +189,10 @@ python run_labs.py --lab V1-04 --seed 0 --set beta=0 --out runs/variant
 
 ```python
 import numpy as np
-eta,b,h=.05,.9,2.
-M=np.array([[1-eta*h,-eta*b],[h,b]])
-print(np.linalg.eigvals(M),eta/(1-b),-1/np.log(b))
+
+eta, b, h = 0.05, 0.9, 2.0
+M = np.array([[1 - eta * h, -eta * b], [h, b]])
+print(np.linalg.eigvals(M), eta / (1 - b), -1 / np.log(b))
 ```
 
 [查看本章的图与参考输出](../notebooks/V1_04.ipynb)
@@ -229,11 +236,13 @@ python run_labs.py --lab V1-05 --seed 0 --set scale=2 --out runs/variant
 
 ```python
 import numpy as np
-w=np.array([1.,1.]); g=np.array([1.,-1.])
-u=np.diag([1.,2.])@g
-a,eta=.99,.05
-print(w@g,w@u,(a*w-eta*u)@(a*w-eta*u))
-print(a*a*(w@w)+eta*eta*(u@u)-2*a*eta*(w@u))
+
+w = np.array([1.0, 1.0])
+g = np.array([1.0, -1.0])
+u = np.diag([1.0, 2.0]) @ g
+a, eta = 0.99, 0.05
+print(w @ g, w @ u, (a * w - eta * u) @ (a * w - eta * u))
+print(a * a * (w @ w) + eta * eta * (u @ u) - 2 * a * eta * (w @ u))
 ```
 
 [查看本章的图与参考输出](../notebooks/V1_05.ipynb)
@@ -277,10 +286,11 @@ python run_labs.py --lab V1-06 --seed 0 --set batch_ratio=8 --out runs/variant
 
 ```python
 import numpy as np
-for eta in ([.1,.1],[.01,.19]):
-    z=np.array(eta)
-    print(z.sum(), np.prod(1-z), np.exp(np.log1p(-z).sum()))
-print(.99**80,(.99**4)**20)
+
+for eta in ([0.1, 0.1], [0.01, 0.19]):
+    z = np.array(eta)
+    print(z.sum(), np.prod(1 - z), np.exp(np.log1p(-z).sum()))
+print(0.99**80, (0.99**4) ** 20)
 ```
 
 [查看本章的图与参考输出](../notebooks/V1_06.ipynb)
@@ -330,9 +340,14 @@ python run_labs.py --lab V1-07 --seed 0 --set width_multiplier=2 --out runs/vari
 
 ```python
 import numpy as np
-W=np.array([.1,.3]); g=np.array([1.,-2.]); s=4.; eta=.01
-B=W/s; gB=s*g
-print(W-eta*g,s*(B-eta/s**2*gB),s*(B-eta*gB))
+
+W = np.array([0.1, 0.3])
+g = np.array([1.0, -2.0])
+s = 4.0
+eta = 0.01
+B = W / s
+gB = s * g
+print(W - eta * g, s * (B - eta / s**2 * gB), s * (B - eta * gB))
 ```
 
 [查看本章的图与参考输出](../notebooks/V1_07.ipynb)
@@ -374,8 +389,15 @@ python run_labs.py --lab V1-08 --seed 0 --set depth=16 --out runs/variant
 
 ```python
 import numpy as np
-I=np.eye(2); A=np.array([[0.,1.],[0.,0.]]); B=A.T; c=.5
-print((I+c*A)@(I+c*B)-(I+c*B)@(I+c*A),c*c*(A@B-B@A))
+
+identity = np.eye(2)
+A = np.array([[0.0, 1.0], [0.0, 0.0]])
+B = A.T
+c = 0.5
+print(
+    (identity + c * A) @ (identity + c * B) - (identity + c * B) @ (identity + c * A),
+    c * c * (A @ B - B @ A),
+)
 ```
 
 [查看本章的图与参考输出](../notebooks/V1_08.ipynb)
@@ -427,10 +449,15 @@ python run_labs.py --lab V1-09 --seed 0 --set beta=0 --out runs/variant
 
 ```python
 import numpy as np
-phi=lambda x:3.4445*x-4.775*x**3+2.0315*x**5
-s=np.array([.01,.5,1.])
+
+
+def phi(x):
+    return 3.4445 * x - 4.775 * x**3 + 2.0315 * x**5
+
+
+s = np.array([0.01, 0.5, 1.0])
 for _ in range(5):
-    s=phi(s)
+    s = phi(s)
     print(s)
 ```
 
@@ -477,10 +504,12 @@ python run_labs.py --lab V1-10 --seed 0 --set lr=0.2 --out runs/variant
 
 ```python
 import numpy as np
-H=np.array([[3.,.7],[.7,1.]])
-w=np.array([.7,-.4]); g=H@w
-u=np.array([-g[1],g[0]])/np.linalg.norm(g)
-print(g@u,.5*.05**2*(u@H@u))
+
+H = np.array([[3.0, 0.7], [0.7, 1.0]])
+w = np.array([0.7, -0.4])
+g = H @ w
+u = np.array([-g[1], g[0]]) / np.linalg.norm(g)
+print(g @ u, 0.5 * 0.05**2 * (u @ H @ u))
 ```
 
 [查看本章的图与参考输出](../notebooks/V1_10.ipynb)
@@ -528,11 +557,13 @@ python run_labs.py --lab V1-11 --seed 0 --set horizon=8 --out runs/variant
 
 ```python
 import numpy as np
-h=16; split=400
-idx=np.arange(600-h)
-print(np.sum((idx<split)&(idx+h>=split)),np.max((idx+h)[idx+h<split]))
-for w in (8,64,128):
-    print(w,1/w+(.003*(w+1)/2)**2)
+
+h = 16
+split = 400
+idx = np.arange(600 - h)
+print(np.sum((idx < split) & (idx + h >= split)), np.max((idx + h)[idx + h < split]))
+for w in (8, 64, 128):
+    print(w, 1 / w + (0.003 * (w + 1) / 2) ** 2)
 ```
 
 [查看本章的图与参考输出](../notebooks/V1_11.ipynb)
@@ -572,8 +603,14 @@ python run_labs.py --lab V1-12 --seed 0 --set replicates=16000 --out runs/varian
 
 ```python
 import numpy as np
-q=(1-1e-12)**2; n=50
-print((1-q**n)/(1-q),np.expm1(n*np.log(q))/np.expm1(np.log(q)),sum(q**k for k in range(n)))
+
+q = (1 - 1e-12) ** 2
+n = 50
+print(
+    (1 - q**n) / (1 - q),
+    np.expm1(n * np.log(q)) / np.expm1(np.log(q)),
+    sum(q**k for k in range(n)),
+)
 ```
 
 [查看本章的图与参考输出](../notebooks/V1_12.ipynb)
@@ -630,13 +667,20 @@ python run_labs.py --lab V1-13 --seed 0 --set lambda_end=18 --out runs/variant
 ```python
 import numpy as np
 from scipy.special import softmax
-for gain in (1.,5.,20.):
-    scores=gain*np.array([-.5,.5]); weights=softmax(scores)
-    print(np.ptp(scores),-(weights*np.log(weights)).sum(),weights@np.array([-1.,1.]))
-numerator=np.float64(0); denominator=np.float64(0)
-with np.errstate(invalid="ignore",divide="ignore"):
-    bad=numerator/denominator
-print("first invalid loss",not np.isfinite(bad),"commit?",bool(denominator>0))
+
+for gain in (1.0, 5.0, 20.0):
+    scores = gain * np.array([-0.5, 0.5])
+    weights = softmax(scores)
+    print(
+        np.ptp(scores),
+        -(weights * np.log(weights)).sum(),
+        weights @ np.array([-1.0, 1.0]),
+    )
+numerator = np.float64(0)
+denominator = np.float64(0)
+with np.errstate(invalid="ignore", divide="ignore"):
+    bad = numerator / denominator
+print("first invalid loss", not np.isfinite(bad), "commit?", bool(denominator > 0))
 ```
 
 [查看本章的图与参考输出](../notebooks/V1_13.ipynb)
@@ -690,13 +734,15 @@ python run_labs.py --lab V1-14 --seed 0 --set shock_gap=8 --out runs/variant
 
 ```python
 import numpy as np
-for gap in (2,8):
-    q=0.; print("gap",gap)
-    for j in range(1,5):
-        q=.9**gap*q+.4
-        print(j,round(q,6),round(1-(.5+2*q*q),6))
-g=np.array([100.,-1.])
-print(np.clip(g,-1,1).mean(),np.clip(g.mean(),-1,1))
+
+for gap in (2, 8):
+    q = 0.0
+    print("gap", gap)
+    for j in range(1, 5):
+        q = 0.9**gap * q + 0.4
+        print(j, round(q, 6), round(1 - (0.5 + 2 * q * q), 6))
+g = np.array([100.0, -1.0])
+print(np.clip(g, -1, 1).mean(), np.clip(g.mean(), -1, 1))
 ```
 
 [查看本章的图与参考输出](../notebooks/V1_14.ipynb)
@@ -740,10 +786,14 @@ python run_labs.py --lab V1-15 --seed 0 --set requested_step=-0.002 --out runs/v
 
 ```python
 import numpy as np
-w=np.array([1.5]); alias=w; snapshot=w.copy(); w-=.001
-print("alias delta",w-alias,"snapshot delta",w-snapshot)
-spacing=2**-7
-print("spacing",spacing,"half spacing",spacing/2,"single request",-.001)
+
+w = np.array([1.5])
+alias = w
+snapshot = w.copy()
+w -= 0.001
+print("alias delta", w - alias, "snapshot delta", w - snapshot)
+spacing = 2**-7
+print("spacing", spacing, "half spacing", spacing / 2, "single request", -0.001)
 ```
 
 [查看本章的图与参考输出](../notebooks/V1_15.ipynb)

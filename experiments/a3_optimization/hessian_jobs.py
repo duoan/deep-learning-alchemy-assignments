@@ -32,7 +32,9 @@ from modal_utils import (
 
 EXPERIMENT_KEY = "a3-inside-the-hessian"
 RESULTS_DIR = Path(__file__).resolve().parent / "results" / EXPERIMENT_KEY
-VOLUME_RESULTS = f"results/{EXPERIMENT_KEY}"  # relative to the root of your Modal volume
+VOLUME_RESULTS = (
+    f"results/{EXPERIMENT_KEY}"  # relative to the root of your Modal volume
+)
 
 
 def _filename(job):
@@ -69,8 +71,10 @@ def _check(jobs):
     for j in jobs:
         spec = j.get("continue")
         if spec and not isinstance(spec.get("transform", "full"), str):
-            raise ValueError("On Modal, pass a transform by name (see hessian_measure.ARMS); "
-                             "add your own transform to ARMS to run it remotely.")
+            raise ValueError(
+                "On Modal, pass a transform by name (see hessian_measure.ARMS); "
+                "add your own transform to ARMS to run it remotely."
+            )
 
 
 def _volume_results():
@@ -83,7 +87,9 @@ def _volume_results():
 app = modal.App("dl-alchemy-a3-hessian")
 
 
-@app.function(image=build_image(), volumes=VOLUME_MOUNTS, gpu="H100", timeout=6 * 60 * 60)
+@app.function(
+    image=build_image(), volumes=VOLUME_MOUNTS, gpu="H100", timeout=6 * 60 * 60
+)
 def _run_job_remote(job):
     try:
         return run_job(job, MODAL_DATA_DIR / VOLUME_RESULTS)
@@ -102,10 +108,13 @@ def launch(jobs, local=False, max_parallel=8):
         print(("launch " if j in pending else "done   ") + j["name"])
     if not pending:
         return []
-    with modal.enable_output(), app.run(
-        name=timestamped_modal_app_name("dl-alchemy-a3-hessian"),
-        environment_name=MODAL_ENVIRONMENT,
-        detach=True,
+    with (
+        modal.enable_output(),
+        app.run(
+            name=timestamped_modal_app_name("dl-alchemy-a3-hessian"),
+            environment_name=MODAL_ENVIRONMENT,
+            detach=True,
+        ),
     ):
         remote = _run_job_remote.with_options(max_containers=max_parallel)
         calls = [remote.spawn(j) for j in pending]
@@ -139,4 +148,6 @@ def load_result(name):
     path = RESULTS_DIR / f"{name}.jsonl"
     if path.exists():
         return [json.loads(line) for line in path.read_text().splitlines()]
-    raise FileNotFoundError(f"No result {name!r} in {RESULTS_DIR}; run fetch() once the job finishes.")
+    raise FileNotFoundError(
+        f"No result {name!r} in {RESULTS_DIR}; run fetch() once the job finishes."
+    )

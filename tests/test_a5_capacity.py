@@ -335,7 +335,10 @@ class Algorithms(unittest.TestCase):
             self.assertEqual(len({id(b) for b in model.model.layers[1:-1]}), 6)
             self.assertGreater(sum(p.numel() for p in model.parameters()), n)
             model(x).square().mean().backward()
-            grads = [cast(LlamaMLP, b.mlp).up_proj.weight.grad for b in model.model.layers[1:-1]]
+            grads = [
+                cast(LlamaMLP, b.mlp).up_proj.weight.grad
+                for b in model.model.layers[1:-1]
+            ]
             self.assertTrue(all(g is not None for g in grads))
             assert grads[0] is not None and grads[-1] is not None
             self.assertFalse(torch.equal(grads[0], grads[-1]))
@@ -351,14 +354,17 @@ class Algorithms(unittest.TestCase):
             expected = []
             for j in range(2):
                 group = list(m.model.layers)[1 + j : -1 : 2]
-                values = [cast(LlamaMLP, b.mlp).up_proj.weight.detach().clone() for b in group]
+                values = [
+                    cast(LlamaMLP, b.mlp).up_proj.weight.detach().clone() for b in group
+                ]
                 expected.append(
                     torch.stack(values).mean(0) if merge == "mean" else values[0]
                 )
             m.set_sharing(True, merge)
             for j in range(2):
                 torch.testing.assert_close(
-                    cast(LlamaMLP, m.model.layers[1 + j].mlp).up_proj.weight, expected[j]
+                    cast(LlamaMLP, m.model.layers[1 + j].mlp).up_proj.weight,
+                    expected[j],
                 )
                 self.assertIs(m.model.layers[1 + j], m.model.layers[3 + j])
 

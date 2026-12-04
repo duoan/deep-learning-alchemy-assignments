@@ -53,7 +53,9 @@ def _val_batches():
     from data import DEFAULT_DATA_SEED, dclm_val_dataset, load_token_dataset
     from utils import create_batches
 
-    dataset = load_token_dataset(dclm_val_dataset(), role="val", data_seed=DEFAULT_DATA_SEED)
+    dataset = load_token_dataset(
+        dclm_val_dataset(), role="val", data_seed=DEFAULT_DATA_SEED
+    )
     return list(create_batches(dataset, EVAL_BATCH_SIZE))
 
 
@@ -74,7 +76,9 @@ def _ensemble_loss(model_a, model_b, batches, device, precision):
                 with autocast_context(precision, device=device):
                     logits = model(input_ids=input_ids)
                 log_probs.append(
-                    F.log_softmax(logits[..., :-1, :].float(), dim=-1).gather(-1, targets)
+                    F.log_softmax(logits[..., :-1, :].float(), dim=-1).gather(
+                        -1, targets
+                    )
                 )
             mixture = torch.logsumexp(torch.stack(log_probs), dim=0) - math.log(2.0)
             total_nll -= mixture.sum().item()
@@ -83,8 +87,14 @@ def _ensemble_loss(model_a, model_b, batches, device, precision):
 
 
 def measure_pair(
-    path_a, path_b, *, alphas: Sequence[float] = ALPHAS, ensemble: bool = True,
-    device: str = "cuda", precision: str = "mp", batches: Sequence[torch.Tensor] | None = None
+    path_a,
+    path_b,
+    *,
+    alphas: Sequence[float] = ALPHAS,
+    ensemble: bool = True,
+    device: str = "cuda",
+    precision: str = "mp",
+    batches: Sequence[torch.Tensor] | None = None,
 ):
     """Return validation losses of (1 - alpha) * theta_a + alpha * theta_b and the ensemble."""
     import torch
@@ -101,8 +111,12 @@ def measure_pair(
         batches = _val_batches()
     config = SimpleNamespace(precision=precision)
 
-    row: ConnectivityResult = {"a": str(path_a), "b": str(path_b),
-                               "alphas": list(alphas), "interpolation": []}
+    row: ConnectivityResult = {
+        "a": str(path_a),
+        "b": str(path_b),
+        "alphas": list(alphas),
+        "interpolation": [],
+    }
     with torch.no_grad():
         for alpha in alphas:
             for p, x, y in zip(params, theta_a, theta_b):
@@ -133,7 +147,9 @@ def measure_pairs(pairs, *, model_dir, **kwargs):
 app = modal.App("dl-alchemy-a3-connectivity")
 
 
-@app.function(image=build_image(), volumes=VOLUME_MOUNTS, gpu="H100", timeout=6 * 60 * 60)
+@app.function(
+    image=build_image(), volumes=VOLUME_MOUNTS, gpu="H100", timeout=6 * 60 * 60
+)
 def _measure_pairs_remote(pairs, kwargs):
     pairs = [tuple(tuple(ref) for ref in pair) for pair in pairs]
     return measure_pairs(pairs, model_dir=str(MODAL_MODEL_DIR), **kwargs)

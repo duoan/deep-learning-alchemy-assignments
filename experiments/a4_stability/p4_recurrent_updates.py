@@ -5,6 +5,7 @@
 z is the fraction of NEW information, following the handout. Reset is applied
 BEFORE the candidate's recurrent projection; torch.nn.GRU uses a different form.
 """
+
 import torch
 from torch import nn
 
@@ -42,11 +43,11 @@ class GRUCell(TanhCell):
     def step(self, projected, h):
         candidate_input, reset_input, update_input = projected
         r, z = self.reset(reset_input, h), self.update(update_input, h)
-        candidate = torch.tanh(candidate_input + self.hidden(r*h))
+        candidate = torch.tanh(candidate_input + self.hidden(r * h))
         return self.combine(h, candidate, z)
 
     def combine(self, h, candidate, z):
-        return (1-z)*h + z*candidate
+        return (1 - z) * h + z * candidate
 
 
 class GRU(ModernRNN):
@@ -60,4 +61,5 @@ MODELS = dict(gru=GRU, tanh=ModernRNN)
 
 if __name__ == "__main__":
     from .sweeps import launch_one
-    launch_one('gru')  # Edit the variant and LR here.
+
+    launch_one("gru")  # Edit the variant and LR here.

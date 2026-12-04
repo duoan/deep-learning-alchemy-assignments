@@ -31,7 +31,9 @@ SHIPPED = {
     "sgdm": "model-d8-lr1.0-tok614M-wd0.0-sgd-a3-curvature-v1-sgdm-lr1",
 }
 # Where the shipped runs live: the course's read-only shared volume on Modal.
-SHIPPED_ROOT = Path(os.environ.get("A3_HESSIAN_RUNS", "/root/shared_data/a3_hessian/runs"))
+SHIPPED_ROOT = Path(
+    os.environ.get("A3_HESSIAN_RUNS", "/root/shared_data/a3_hessian/runs")
+)
 
 TOKENS_PER_STEP = 64 * 1024
 # 0, 0.2M, 1M, 4M, 10M, 20M, 50M, 100M, 200M, 300M, 400M, 500M, 614M tokens
@@ -50,12 +52,15 @@ def run_dir(run):
         if not path.exists():
             raise FileNotFoundError(
                 f"Shipped run {run!r} not found at {path}. On Modal it is on the shared course "
-                "volume; elsewhere set A3_HESSIAN_RUNS to the directory that holds it.")
+                "volume; elsewhere set A3_HESSIAN_RUNS to the directory that holds it."
+            )
         return path
     path = Path(run) if Path(run).is_absolute() else Path(MODEL_DIR) / run
     if not (path / "metadata.json").exists():
-        raise FileNotFoundError(f"Run {run!r} not found at {path} (no metadata.json). If it is "
-                                "one of your training runs, has its training job finished?")
+        raise FileNotFoundError(
+            f"Run {run!r} not found at {path} (no metadata.json). If it is "
+            "one of your training runs, has its training job finished?"
+        )
     return path
 
 
@@ -97,10 +102,16 @@ def load(run, step=FINAL_STEP, device="cuda", optimizer=False):
     opt = None
     if step:
         path = run_dir(run) / f"step_{step}.pt"
-        if not path.exists() and step == FINAL_STEP and (run_dir(run) / "model.pt").exists():
+        if (
+            not path.exists()
+            and step == FINAL_STEP
+            and (run_dir(run) / "model.pt").exists()
+        ):
             path = run_dir(run) / "model.pt"
             if optimizer:
-                raise FileNotFoundError(f"{run_dir(run)} has no optimizer state at step {step}.")
+                raise FileNotFoundError(
+                    f"{run_dir(run)} has no optimizer state at step {step}."
+                )
         payload = torch.load(path, map_location="cpu", weights_only=False)
         model.load_state_dict(payload["model_state"])
         if optimizer:
@@ -116,8 +127,13 @@ def load(run, step=FINAL_STEP, device="cuda", optimizer=False):
 
 def build_optimizer(model, config):
     return train_module.build_optimizer(
-        model, optimizer_name=config.optimizer_name, learning_rate=config.learning_rate,
-        weight_decay=config.weight_decay, beta1=config.beta1, beta2=config.beta2)
+        model,
+        optimizer_name=config.optimizer_name,
+        learning_rate=config.learning_rate,
+        weight_decay=config.weight_decay,
+        beta1=config.beta1,
+        beta2=config.beta2,
+    )
 
 
 @cache
@@ -135,4 +151,6 @@ def probe(device="cuda"):
 def validation_rows(config, device="cuda", rows=VALIDATION_ROWS):
     """The first `rows` validation sequences, for quick loss checks during continuations."""
     _, val = train_module.load_train_and_val_datasets(config)
-    return torch.from_numpy(np.asarray(val["val"].tokens[:rows], dtype=np.int64)).to(device)
+    return torch.from_numpy(np.asarray(val["val"].tokens[:rows], dtype=np.int64)).to(
+        device
+    )

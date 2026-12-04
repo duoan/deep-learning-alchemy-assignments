@@ -1,7 +1,8 @@
 """Problem 3: replace additive depth skips; leave the branches themselves fixed.
 
-    uv run python -m experiments.a4_stability.p3_attention_residuals
+uv run python -m experiments.a4_stability.p3_attention_residuals
 """
+
 from typing import Callable, Iterator, Protocol, cast
 
 import torch
@@ -29,12 +30,13 @@ class AttentionDepthModel(DepthModel, Protocol):
 
 class DepthEMA:
     """x' = beta*x + F(N(x)), once per recurrent/attention or MLP branch."""
+
     residual_type = NoResidual  # branch(x) now returns the raw F(N(x)).
-    beta = .5
+    beta = 0.5
 
     def run_depth(self: EMAModel, x, **context):
         for branch in self.branches():
-            x = self.beta*x + branch(x, **context)
+            x = self.beta * x + branch(x, **context)
         return x
 
 
@@ -43,18 +45,20 @@ class DepthHalf:
 
     The first branch uses the embedding alone as its residual stream.
     """
+
     residual_type = NoResidual
 
     def run_depth(self: DepthModel, x, **context):
         previous = None
         for branch in self.branches():
-            residual = x if previous is None else .5*(x+previous)
+            residual = x if previous is None else 0.5 * (x + previous)
             previous, x = x, residual + branch(x, **context)
         return x
 
 
 class AttentionMix(nn.Module):
     """Score normalized keys, but mix the original, unnormalized values."""
+
     def __init__(self, width):
         super().__init__()
         self.query = nn.Parameter(torch.zeros(width))
@@ -82,13 +86,16 @@ class AttentionDepth:
     block_size=1 retains every raw branch output (full AttnRes).
     The final read routes once more before the model's usual output norm/head.
     """
+
     residual_type = NoResidual
     mix_type, block_size = AttentionMix, 1
 
     def __init__(self, config, **kwargs):
         cast(Callable[..., None], super().__init__)(config, **kwargs)
-        self.routers = nn.ModuleList(self.mix_type(config.hidden_size)
-                                     for _ in range(len(cast(DepthModel, self).branches())+1))
+        self.routers = nn.ModuleList(
+            self.mix_type(config.hidden_size)
+            for _ in range(len(cast(DepthModel, self).branches()) + 1)
+        )
         self.routers.to(dtype=next(cast(DepthModel, self).parameters()).dtype)
 
     def initialize_parameters(self):
@@ -104,7 +111,7 @@ class AttentionDepth:
             available = sources + ([] if partial is None else [partial])
             update = branch(self.routers[j](available), **context)
             partial = update if partial is None else partial + update
-            if (j+1) % self.block_size == 0:
+            if (j + 1) % self.block_size == 0:
                 sources.append(partial)
                 partial = None
         return self.routers[-1](sources + ([] if partial is None else [partial]))
@@ -119,11 +126,11 @@ class HalfTransformer(DepthHalf, Transformer):
 
 
 class EMA01Transformer(DepthEMA, Transformer):
-    beta = .1
+    beta = 0.1
 
 
 class EMA09Transformer(DepthEMA, Transformer):
-    beta = .9
+    beta = 0.9
 
 
 class UniformTransformer(UniformDepth, Transformer):
@@ -147,11 +154,11 @@ class HalfRNN(DepthHalf, ModernRNN):
 
 
 class EMA01RNN(DepthEMA, ModernRNN):
-    beta = .1
+    beta = 0.1
 
 
 class EMA09RNN(DepthEMA, ModernRNN):
-    beta = .9
+    beta = 0.9
 
 
 class UniformRNN(UniformDepth, ModernRNN):
@@ -172,15 +179,27 @@ class Block4RNN(AttentionRNN):
 
 # TODO: subclass DepthEMA, DepthHalf, or AttentionDepth to try your own depth scheme.
 # Add the resulting model class to MODELS, with a new name for its checkpoints.
-MODELS = dict(transformer_baseline=Transformer, rnn_baseline=ModernRNN,
-              transformer_half=HalfTransformer, transformer_ema01=EMA01Transformer,
-              transformer_ema09=EMA09Transformer, transformer_uniform=UniformTransformer,
-              transformer_attention=AttentionTransformer, transformer_block2=Block2Transformer,
-              transformer_block4=Block4Transformer, rnn_half=HalfRNN, rnn_ema01=EMA01RNN,
-              rnn_ema09=EMA09RNN, rnn_uniform=UniformRNN, rnn_attention=AttentionRNN,
-              rnn_block2=Block2RNN, rnn_block4=Block4RNN)
+MODELS = dict(
+    transformer_baseline=Transformer,
+    rnn_baseline=ModernRNN,
+    transformer_half=HalfTransformer,
+    transformer_ema01=EMA01Transformer,
+    transformer_ema09=EMA09Transformer,
+    transformer_uniform=UniformTransformer,
+    transformer_attention=AttentionTransformer,
+    transformer_block2=Block2Transformer,
+    transformer_block4=Block4Transformer,
+    rnn_half=HalfRNN,
+    rnn_ema01=EMA01RNN,
+    rnn_ema09=EMA09RNN,
+    rnn_uniform=UniformRNN,
+    rnn_attention=AttentionRNN,
+    rnn_block2=Block2RNN,
+    rnn_block4=Block4RNN,
+)
 
 
 if __name__ == "__main__":
     from .sweeps import launch_one
-    launch_one('rnn-block2')  # Edit the variant and LR here.
+
+    launch_one("rnn-block2")  # Edit the variant and LR here.

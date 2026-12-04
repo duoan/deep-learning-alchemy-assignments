@@ -13,9 +13,7 @@ from utils import config_str
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Show Modal usage for an environment."
-    )
+    parser = argparse.ArgumentParser(description="Show Modal usage for an environment.")
     parser.add_argument(
         "--env",
         default=config_str(
@@ -111,7 +109,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(json.dumps(payload, indent=2, sort_keys=True))
         return
     if not isinstance(payload, Mapping):
-        raise SystemExit(f"Expected a JSON object from Modal, got {type(payload).__name__}.")
+        raise SystemExit(
+            f"Expected a JSON object from Modal, got {type(payload).__name__}."
+        )
     print_summary(payload, args)
 
 

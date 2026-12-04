@@ -193,7 +193,9 @@ class _InternTable:
             filename = str(frame.get("filename") or frame.get("file") or "<python>")
             line = frame.get("line")
             short_file = Path(filename).name if "/" in filename else filename
-            label = f"{name} ({short_file}:{line})" if line else f"{name} ({short_file})"
+            label = (
+                f"{name} ({short_file}:{line})" if line else f"{name} ({short_file})"
+            )
             frame_iids.append(self._frame(label, filename))
         key = tuple(frame_iids)
         iid = self.callstacks.get(key)
@@ -236,7 +238,9 @@ def _shape_summary(tensors: Any) -> str:
     for item in tensors[:8]:
         if isinstance(item, dict):
             shape = item.get("shape", item.get("sizes"))
-            dtype = str(item.get("dtype") or item.get("type") or "").replace("torch.", "")
+            dtype = str(item.get("dtype") or item.get("type") or "").replace(
+                "torch.", ""
+            )
             if shape is not None:
                 items.append(f"{shape} {dtype}".strip())
         else:
@@ -246,9 +250,7 @@ def _shape_summary(tensors: Any) -> str:
     return ", ".join(items)
 
 
-def _event_annotations(
-    event: dict[str, Any], intern: _InternTable
-) -> list[bytes]:
+def _event_annotations(event: dict[str, Any], intern: _InternTable) -> list[bytes]:
     """Extract concise, high-signal DebugAnnotations without duplicating huge JSON."""
     args = event.get("args") or {}
     cat = str(event.get("cat") or "")
@@ -348,13 +350,21 @@ def _track_spec(
     if cat == "gpu_step":
         dev = args.get("device", 0)
         stream = args.get("stream", "?")
-        return (f"step_gpu:{orig_pid}:{dev}:{stream}", 11, f"Training Steps · GPU {dev} stream {stream}")
+        return (
+            f"step_gpu:{orig_pid}:{dev}:{stream}",
+            11,
+            f"Training Steps · GPU {dev} stream {stream}",
+        )
     if cat == "phase":
         return (f"phase_cpu:{orig_pid}", 20, "Training Phases · CPU")
     if cat == "gpu_phase":
         dev = args.get("device", 0)
         stream = args.get("stream", "?")
-        return (f"phase_gpu:{orig_pid}:{dev}:{stream}", 21, f"Training Phases · GPU {dev} stream {stream}")
+        return (
+            f"phase_gpu:{orig_pid}:{dev}:{stream}",
+            21,
+            f"Training Phases · GPU {dev} stream {stream}",
+        )
     if cat == "module":
         tid = args.get("tid", event.get("tid", 0))
         return (f"module:{orig_pid}:{tid}", 30, f"Model Modules · tid {tid}")
@@ -375,8 +385,14 @@ def _track_spec(
         return (f"sync:{orig_pid}", 300, "CUDA Synchronization")
     if cat in {"runtime", "driver"}:
         tid = args.get("tid", event.get("tid", 0))
-        return (f"api:{orig_pid}:{tid}", 400 + (int(tid) % 1000), f"CUDA API · tid {tid}")
-    label = thread_names.get((event.get("pid", 0), event.get("tid", 0)), f"Track {event.get('tid', 0)}")
+        return (
+            f"api:{orig_pid}:{tid}",
+            400 + (int(tid) % 1000),
+            f"CUDA API · tid {tid}",
+        )
+    label = thread_names.get(
+        (event.get("pid", 0), event.get("tid", 0)), f"Track {event.get('tid', 0)}"
+    )
     return (f"other:{orig_pid}:{event.get('tid', 0)}:{cat}", 900, label)
 
 
@@ -539,15 +555,25 @@ def build_perfetto_bytes(
         args = ev.get("args") or {}
         orig_pid = _original_pid(ev, process_names)
 
-        if cat == "cpu_stack" and isinstance(args.get("frames"), list) and args["frames"]:
-            raw_tid = args.get("os_thread_id") or args.get("tid") or ev.get("tid") or orig_pid
-            tid_int = int(raw_tid) & 0x7FFFFFFF if isinstance(raw_tid, int) else orig_pid
+        if (
+            cat == "cpu_stack"
+            and isinstance(args.get("frames"), list)
+            and args["frames"]
+        ):
+            raw_tid = (
+                args.get("os_thread_id") or args.get("tid") or ev.get("tid") or orig_pid
+            )
+            tid_int = (
+                int(raw_tid) & 0x7FFFFFFF if isinstance(raw_tid, int) else orig_pid
+            )
             if tid_int <= 0:
                 tid_int = orig_pid or 1
             ensure_perf_thread(orig_pid or 1, tid_int)
             # py-spy records frames innermost-first; Perfetto Callstack expects root-to-leaf.
             ordered_frames = list(reversed(args["frames"]))
-            scheduled.append((ts_ns, 4, 0, "perf_sample", (orig_pid or 1, tid_int, ordered_frames)))
+            scheduled.append(
+                (ts_ns, 4, 0, "perf_sample", (orig_pid or 1, tid_int, ordered_frames))
+            )
             continue
 
         key, rank, track_name = _track_spec(ev, orig_pid, thread_names)
@@ -591,12 +617,27 @@ def build_perfetto_bytes(
                     2,
                     -dur_ns,
                     "begin",
-                    (track_uuid, cat or "trace", _display_name(ev), ev, flow_out, flow_in),
+                    (
+                        track_uuid,
+                        cat or "trace",
+                        _display_name(ev),
+                        ev,
+                        flow_out,
+                        flow_in,
+                    ),
                 )
             )
             scheduled.append((end_ns, 0, dur_ns, "end", track_uuid))
         else:
-            scheduled.append((ts_ns, 3, 0, "instant", (track_uuid, cat or "trace", _display_name(ev), ev)))
+            scheduled.append(
+                (
+                    ts_ns,
+                    3,
+                    0,
+                    "instant",
+                    (track_uuid, cat or "trace", _display_name(ev), ev),
+                )
+            )
 
     # Add GPU Concurrency / Activity Counter track per (pid, device)
     for (orig_pid, dev), edges in sorted(gpu_edges.items()):

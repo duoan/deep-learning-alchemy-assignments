@@ -332,7 +332,9 @@ def precision_config(precision: str) -> PrecisionConfig:
         "param_precision": "bf16" if precision == "bf16" else "fp32",
         "compute_precision": "fp32" if precision == "fp32" else "bf16",
         "loss_precision": "fp32",
-        "optimizer_state_precision": "optimizer_default" if precision == "bf16" else "fp32",
+        "optimizer_state_precision": "optimizer_default"
+        if precision == "bf16"
+        else "fp32",
         "uses_autocast": precision == "mp",
     }
 

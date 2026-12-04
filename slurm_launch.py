@@ -205,7 +205,9 @@ def gpu_directive(gpus: int, gpu_request: str | None) -> str:
         return f"#SBATCH --gres=gpu:{gpus}"
     if not gpu_request:
         return ""
-    raise ValueError(f"Invalid gpu_request {gpu_request!r}. Use 'gpus-per-task' or 'gres'.")
+    raise ValueError(
+        f"Invalid gpu_request {gpu_request!r}. Use 'gpus-per-task' or 'gres'."
+    )
 
 
 def _safe_name(text: str) -> str:
@@ -225,8 +227,14 @@ def _script_name(label: str, hash_input: str) -> str:
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     call_hash = hashlib.sha1(hash_input.encode("utf-8")).hexdigest()[:8]
     prefix = f"{timestamp}_{call_hash}"
-    safe_suffix = safe_name[-100 + len(prefix) :] if len(safe_name) > 100 - len(prefix) else safe_name
-    return str(Path(slurm_config_value("temp_script_dir")) / f"{prefix}_{safe_suffix}.py")
+    safe_suffix = (
+        safe_name[-100 + len(prefix) :]
+        if len(safe_name) > 100 - len(prefix)
+        else safe_name
+    )
+    return str(
+        Path(slurm_config_value("temp_script_dir")) / f"{prefix}_{safe_suffix}.py"
+    )
 
 
 def get_script_name(function_call: str) -> str:

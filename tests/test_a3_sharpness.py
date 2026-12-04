@@ -27,15 +27,30 @@ from modeling import AutoregressiveLM, initialize_model
 from optimizers import build_optimizer
 from train import TrainConfig, build_model, causal_lm_loss, training_run_name
 
-INPUTS = torch.tensor([[1, 2, 3, 4, 5, 6], [6, 5, 4, 3, 2, 1], [0, 0, 1, 1, 2, 2],
-                       [7, 8, 9, 10, 7, 8], [3, 1, 4, 1, 5, 9]])
+INPUTS = torch.tensor(
+    [
+        [1, 2, 3, 4, 5, 6],
+        [6, 5, 4, 3, 2, 1],
+        [0, 0, 1, 1, 2, 2],
+        [7, 8, 9, 10, 7, 8],
+        [3, 1, 4, 1, 5, 9],
+    ]
+)
 
 
 def tiny_model(seed=0):
     torch.manual_seed(seed)
-    config = LMConfig(name="tiny", vocab_size=11, context_length=6, hidden_size=8,
-                      intermediate_size=12, num_hidden_layers=1, num_attention_heads=2,
-                      num_key_value_heads=2, head_dim=4)
+    config = LMConfig(
+        name="tiny",
+        vocab_size=11,
+        context_length=6,
+        hidden_size=8,
+        intermediate_size=12,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        num_key_value_heads=2,
+        head_dim=4,
+    )
     model = AutoregressiveLM(config)
     initialize_model(model)
     with torch.no_grad():  # move away from the symmetric initialization
@@ -51,10 +66,12 @@ def dense_hessian(model, input_ids):
     def loss(vector):
         tensors, offset = {}, 0
         for name, p in named:
-            tensors[name] = vector[offset:offset + p.numel()].view(p.shape)
+            tensors[name] = vector[offset : offset + p.numel()].view(p.shape)
             offset += p.numel()
         with sdpa_kernel(SDPBackend.MATH):
-            return causal_lm_loss(functional_call(model, tensors, (input_ids,)), input_ids)
+            return causal_lm_loss(
+                functional_call(model, tensors, (input_ids,)), input_ids
+            )
 
     return cast(torch.Tensor, torch.autograd.functional.hessian(loss, flat))
 
@@ -73,16 +90,26 @@ class SharpnessTests(unittest.TestCase):
 
     def test_top_eigenvalue_and_warm_start(self):
         with ProbeHessian(self.model, INPUTS, chunk=3) as op:
-            value, vector, residual = top_eigenpair(op.hvp, op.size, op.device, steps=60)
+            value, vector, residual = top_eigenpair(
+                op.hvp, op.size, op.device, steps=60
+            )
             self.assertAlmostEqual(value, self.top, delta=1e-4 * abs(self.top))
             self.assertLess(residual, 1e-3)
-            again, _, _ = top_eigenpair(op.hvp, op.size, op.device, steps=3, start=vector)
+            again, _, _ = top_eigenpair(
+                op.hvp, op.size, op.device, steps=3, start=vector
+            )
             self.assertAlmostEqual(again, self.top, delta=1e-3 * abs(self.top))
 
     def test_preconditioned_matches_dense(self):
         model = tiny_model()
-        optimizer = build_optimizer(model, optimizer_name="adamw", learning_rate=1e-3,
-                                    weight_decay=0.0, beta1=0.9, beta2=0.95)
+        optimizer = build_optimizer(
+            model,
+            optimizer_name="adamw",
+            learning_rate=1e-3,
+            weight_decay=0.0,
+            beta1=0.9,
+            beta2=0.95,
+        )
         causal_lm_loss(model(input_ids=INPUTS), INPUTS).backward()
         optimizer.step()
         optimizer.zero_grad()
@@ -91,17 +118,31 @@ class SharpnessTests(unittest.TestCase):
             s = adam_scales(optimizer, op.params)
             assert s is not None
             dense = float(torch.linalg.eigvalsh(s[:, None] * H * s[None, :])[-1])
-            value, _, _ = top_eigenpair(lambda v: s * op.hvp(s * v), op.size, op.device, steps=80)
+            value, _, _ = top_eigenpair(
+                lambda v: s * op.hvp(s * v), op.size, op.device, steps=80
+            )
         self.assertAlmostEqual(value, dense, delta=1e-3 * abs(dense))
-        sgd = build_optimizer(model, optimizer_name="sgd", learning_rate=0.1, weight_decay=0.0,
-                              beta1=0.0, beta2=0.95)
+        sgd = build_optimizer(
+            model,
+            optimizer_name="sgd",
+            learning_rate=0.1,
+            weight_decay=0.0,
+            beta1=0.0,
+            beta2=0.95,
+        )
         self.assertIsNone(adam_scales(sgd, list(model.parameters())))
 
     def test_sharpness_measures_curvature_and_leaves_model_alone(self):
         model = tiny_model()
         model.train()
-        optimizer = build_optimizer(model, optimizer_name="sgd", learning_rate=0.1, weight_decay=0.0,
-                                    beta1=0.0, beta2=0.95)
+        optimizer = build_optimizer(
+            model,
+            optimizer_name="sgd",
+            learning_rate=0.1,
+            weight_decay=0.0,
+            beta1=0.0,
+            beta2=0.95,
+        )
         before = [p.detach().clone() for p in model.parameters()]
         probe = HessianSharpness(
             SharpnessConfig(every=5, cold_steps=60), model, optimizer
@@ -135,13 +176,17 @@ class SharpnessTests(unittest.TestCase):
         import numpy as np
 
         from utils import DATA_DIR
+
         path = os.path.join(DATA_DIR, "dclm_9p6m_ctx1024", "train", "tokens.bin")
         if not os.path.exists(path):
             self.skipTest("needs the 9.6M-row source")
         source = np.memmap(path, dtype=np.uint16, mode="r").reshape(-1, 1024)
         order = np.random.default_rng(42).permutation(len(source))
-        expected = torch.from_numpy(np.stack([source[i] for i in order[600_256:600_320]]).astype("int64"))
+        expected = torch.from_numpy(
+            np.stack([source[i] for i in order[600_256:600_320]]).astype("int64")
+        )
         from metrics.diagnostics.hessian_sharpness import heldout_rows
+
         rows = heldout_rows(TrainConfig())
         self.assertEqual(rows.shape, (64, 1024))
         torch.testing.assert_close(rows, expected)
@@ -159,8 +204,14 @@ class SharpnessTests(unittest.TestCase):
 
     def test_kinds(self):
         model = tiny_model()
-        optimizer = build_optimizer(model, optimizer_name="adamw", learning_rate=1e-3,
-                                    weight_decay=0.0, beta1=0.9, beta2=0.95)
+        optimizer = build_optimizer(
+            model,
+            optimizer_name="adamw",
+            learning_rate=1e-3,
+            weight_decay=0.0,
+            beta1=0.9,
+            beta2=0.95,
+        )
         causal_lm_loss(model(input_ids=INPUTS), INPUTS).backward()
         optimizer.step()
         optimizer.zero_grad()
@@ -174,7 +225,9 @@ class ConfigTests(unittest.TestCase):
     def test_step_schedule(self):
         p = torch.nn.Parameter(torch.zeros(1))
         optimizer = torch.optim.SGD([p], lr=0.01)
-        scheduler = build_scheduler(optimizer, "step3x0.5", warmup_steps=0, total_steps=10)
+        scheduler = build_scheduler(
+            optimizer, "step3x0.5", warmup_steps=0, total_steps=10
+        )
         lrs = []
         for _ in range(6):
             lrs.append(optimizer.param_groups[0]["lr"])
@@ -186,16 +239,29 @@ class ConfigTests(unittest.TestCase):
 
     def test_embedding_init_scale(self):
         base = build_model(TrainConfig(model_name="d4"), device="cpu")
-        scaled = build_model(TrainConfig(model_name="d4", embedding_init_scale=16.0), device="cpu")
-        torch.testing.assert_close(scaled.get_input_embeddings().weight, 16 * base.get_input_embeddings().weight)
-        torch.testing.assert_close(scaled.get_output_embeddings().weight, base.get_output_embeddings().weight)
-        self.assertNotEqual(training_run_name(TrainConfig()), training_run_name(TrainConfig(embedding_init_scale=16.0)))
-        self.assertIn("-emb16", training_run_name(TrainConfig(embedding_init_scale=16.0)))
+        scaled = build_model(
+            TrainConfig(model_name="d4", embedding_init_scale=16.0), device="cpu"
+        )
+        torch.testing.assert_close(
+            scaled.get_input_embeddings().weight,
+            16 * base.get_input_embeddings().weight,
+        )
+        torch.testing.assert_close(
+            scaled.get_output_embeddings().weight, base.get_output_embeddings().weight
+        )
+        self.assertNotEqual(
+            training_run_name(TrainConfig()),
+            training_run_name(TrainConfig(embedding_init_scale=16.0)),
+        )
+        self.assertIn(
+            "-emb16", training_run_name(TrainConfig(embedding_init_scale=16.0))
+        )
 
 
 class StarterTests(unittest.TestCase):
     def test_measurement_steps_match_tokens(self):
         from experiments.a3_optimization.p3_edge_of_stability import measurement_steps
+
         base = measurement_steps(64)
         self.assertEqual(base[:3], [0, 16, 32])
         self.assertEqual(base[-1], 2700)
@@ -208,20 +274,40 @@ class StarterTests(unittest.TestCase):
             minibatch,
         )
         from train import checked_train_config
-        for config in RUNS + [full_batch(64, 500, every=40, optimizer_name="adamw",
-                                         embedding_init_scale=1.0, learning_rate=1e-5),
-                              full_batch(32, 1500, learning_rate=0.01, lr_schedule="step750x0.5"),
-                              minibatch(batch_size=256), minibatch(lr_schedule="linear")]:
+
+        for config in RUNS + [
+            full_batch(
+                64,
+                500,
+                every=40,
+                optimizer_name="adamw",
+                embedding_init_scale=1.0,
+                learning_rate=1e-5,
+            ),
+            full_batch(32, 1500, learning_rate=0.01, lr_schedule="step750x0.5"),
+            minibatch(batch_size=256),
+            minibatch(lr_schedule="linear"),
+        ]:
             checked_train_config(config)
         self.assertEqual(full_batch(32, 10).beta1, 0.0)
-        self.assertEqual(full_batch(32, 10, optimizer_name="adamw").beta1, TrainConfig.beta1)
+        self.assertEqual(
+            full_batch(32, 10, optimizer_name="adamw").beta1, TrainConfig.beta1
+        )
 
     def test_history_reads_preconditioned_only_runs(self):
         from experiments.a3_optimization import sharpness
-        rows = [{"optimizer_step": 0, "train_loss": 7.0},
-                {"optimizer_step": 1, "train_loss": 6.0, "learning_rate": 0.003,
-                 "logging/sharpness/lambda_max_pre": 1e4, "logging/sharpness/eta_lambda_pre": 30.0},
-                {"optimizer_step": 2, "train_loss": 5.0}]
+
+        rows = [
+            {"optimizer_step": 0, "train_loss": 7.0},
+            {
+                "optimizer_step": 1,
+                "train_loss": 6.0,
+                "learning_rate": 0.003,
+                "logging/sharpness/lambda_max_pre": 1e4,
+                "logging/sharpness/eta_lambda_pre": 30.0,
+            },
+            {"optimizer_step": 2, "train_loss": 5.0},
+        ]
         run = SimpleNamespace(
             name="curvature-run",
             config={},
@@ -235,7 +321,14 @@ class StarterTests(unittest.TestCase):
             api.return_value.runs.return_value = [run]
             history = sharpness.history(TrainConfig(metrics_backend="wandb"))
         self.assertEqual(len(history), 1)
-        self.assertEqual((history[0]["step"], history[0]["train_loss"], history[0]["eta_lambda_pre"]), (1, 6.0, 30.0))
+        self.assertEqual(
+            (
+                history[0]["step"],
+                history[0]["train_loss"],
+                history[0]["eta_lambda_pre"],
+            ),
+            (1, 6.0, 30.0),
+        )
         self.assertEqual(history.losses, [(0, 7.0), (1, 6.0), (2, 5.0)])
 
 

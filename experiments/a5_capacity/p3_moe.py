@@ -50,6 +50,7 @@ class Experts(nn.Module):
 
 class RouterMLP(nn.Module):
     bias: torch.Tensor
+
     def __init__(
         self,
         config,
@@ -80,7 +81,9 @@ class RouterMLP(nn.Module):
         self.pending = []
         self.aux_loss: torch.Tensor | None = None
         self.record = False
-        self.stats = RouterStats(load_cv=0., entropy=0., mean_max_probability=0., loads=[])
+        self.stats = RouterStats(
+            load_cv=0.0, entropy=0.0, mean_max_probability=0.0, loads=[]
+        )
 
     def forward(self, hidden):
         x = hidden.flatten(0, 1)

@@ -33,10 +33,11 @@ python run_labs.py --lab V3-01 --seed 0 --set scale=5.0 --out runs/variant
 
 ```python
 import numpy as np
-s, x, lr = 3., 1.5, .01
-w = np.array([s, 1/s])
-step = -lr * (x*w.prod()-.5) * x * w[::-1]
-print(x*((w+step).prod()-w.prod()), x*np.dot(w[::-1],step), x*step.prod())
+
+s, x, lr = 3.0, 1.5, 0.01
+w = np.array([s, 1 / s])
+step = -lr * (x * w.prod() - 0.5) * x * w[::-1]
+print(x * ((w + step).prod() - w.prod()), x * np.dot(w[::-1], step), x * step.prod())
 ```
 
 [查看本章的图与参考输出](../notebooks/V3_01.ipynb)
@@ -77,10 +78,11 @@ python run_labs.py --lab V3-02 --seed 0 --set width=32 --out runs/variant
 ```python
 import numpy as np
 from numpy.polynomial.hermite import hermgauss
+
 x, w = hermgauss(80)
-z, w = x*np.sqrt(2), w/np.sqrt(np.pi)
-print(w@(z*z), w@(np.maximum(z,0)**2))
-print(1 + sum(.01 for _ in range(100)))
+z, w = x * np.sqrt(2), w / np.sqrt(np.pi)
+print(w @ (z * z), w @ (np.maximum(z, 0) ** 2))
+print(1 + sum(0.01 for _ in range(100)))
 ```
 
 [查看本章的图与参考输出](../notebooks/V3_02.ipynb)
@@ -120,10 +122,11 @@ python run_labs.py --lab V3-03 --seed 0 --set weight_std=1.05 --out runs/variant
 
 ```python
 import numpy as np
-s = np.r_[np.full(6,np.sqrt(2.)),np.zeros(6)]
-print(np.mean(s*s), np.min(s), np.max(s))
-for a in (.98, 1.04):
-    print(a, -1/np.log(a) if 0<a<1 else "需另找吸引点")
+
+s = np.r_[np.full(6, np.sqrt(2.0)), np.zeros(6)]
+print(np.mean(s * s), np.min(s), np.max(s))
+for a in (0.98, 1.04):
+    print(a, -1 / np.log(a) if 0 < a < 1 else "需另找吸引点")
 ```
 
 [查看本章的图与参考输出](../notebooks/V3_03.ipynb)
@@ -165,11 +168,12 @@ python run_labs.py --lab V3-04 --seed 0 --set alpha=0.5 --out runs/variant
 
 ```python
 import numpy as np
-u=np.array([-1.,0.,1.])
-Q=np.eye(3)-np.ones((3,3))/3
-s=np.sqrt(np.mean(u*u)+1e-4)
-J=Q/s-np.outer(u,u)/(3*s**3)
-print(J@np.ones(3), J@u)
+
+u = np.array([-1.0, 0.0, 1.0])
+Q = np.eye(3) - np.ones((3, 3)) / 3
+s = np.sqrt(np.mean(u * u) + 1e-4)
+J = Q / s - np.outer(u, u) / (3 * s**3)
+print(J @ np.ones(3), J @ u)
 ```
 
 [查看本章的图与参考输出](../notebooks/V3_04.ipynb)
@@ -211,11 +215,12 @@ python run_labs.py --lab V3-05 --seed 0 --set mix=0.5 --out runs/variant
 
 ```python
 import numpy as np
-a=.2
-L=int(np.floor(np.log(.01)/np.log(1-a)))+1
-print(L,(1-a)**(L-1),(1-a)**L)
-P=np.array([[1.,0.],[1.,0.]])
-print(np.linalg.svd(P,compute_uv=False))
+
+a = 0.2
+L = int(np.floor(np.log(0.01) / np.log(1 - a))) + 1
+print(L, (1 - a) ** (L - 1), (1 - a) ** L)
+P = np.array([[1.0, 0.0], [1.0, 0.0]])
+print(np.linalg.svd(P, compute_uv=False))
 ```
 
 [查看本章的图与参考输出](../notebooks/V3_05.ipynb)
@@ -259,11 +264,12 @@ python run_labs.py --lab V3-06 --seed 0 --set length=24 --out runs/variant
 
 ```python
 import numpy as np
-T,L=12,3
-j=np.arange(T)
-print((j[None,:] <= (T-L+np.arange(L))[:,None]).sum(1))
-print((j[None,:] <= np.arange(L)[:,None]).sum(1))
-print(np.array([.5,.5]) @ np.array([[1.,0.],[-1.,0.]]))
+
+T, L = 12, 3
+j = np.arange(T)
+print((j[None, :] <= (T - L + np.arange(L))[:, None]).sum(1))
+print((j[None, :] <= np.arange(L)[:, None]).sum(1))
+print(np.array([0.5, 0.5]) @ np.array([[1.0, 0.0], [-1.0, 0.0]]))
 ```
 
 [查看本章的图与参考输出](../notebooks/V3_06.ipynb)
@@ -309,12 +315,14 @@ python run_labs.py --lab V3-07 --seed 0 --set forget=1.0 --out runs/variant
 
 ```python
 import numpy as np
-s=0.
-for t in range(1,5):
-    s+=2*((-1.)**t-s)
-    print(t,s)
-k=np.array([1.,0.]); v=np.array([2.,-1.])
-print(np.outer(v,k)@k)
+
+s = 0.0
+for t in range(1, 5):
+    s += 2 * ((-1.0) ** t - s)
+    print(t, s)
+k = np.array([1.0, 0.0])
+v = np.array([2.0, -1.0])
+print(np.outer(v, k) @ k)
 ```
 
 [查看本章的图与参考输出](../notebooks/V3_07.ipynb)
@@ -358,11 +366,12 @@ python run_labs.py --lab V3-08 --seed 0 --set depth=7 --out runs/variant
 
 ```python
 import numpy as np
-x=np.linspace(0,1,257)
-F=np.column_stack([np.ones_like(x),x,np.maximum(x-.5,0)])
-target=2*x-.3
-coef=np.linalg.lstsq(F,target,rcond=None)[0]
-print(np.max(abs(F@coef-target)))
+
+x = np.linspace(0, 1, 257)
+F = np.column_stack([np.ones_like(x), x, np.maximum(x - 0.5, 0)])
+target = 2 * x - 0.3
+coef = np.linalg.lstsq(F, target, rcond=None)[0]
+print(np.max(abs(F @ coef - target)))
 ```
 
 [查看本章的图与参考输出](../notebooks/V3_08.ipynb)
@@ -406,10 +415,11 @@ python run_labs.py --lab V3-09 --seed 0 --set vocab=160 --out runs/variant
 
 ```python
 import numpy as np
-u=np.array([1.,-1.])/np.sqrt(2)
-raw=u+8*np.ones(2)/np.sqrt(2)
-for col in (u,raw,raw-raw.mean()):
-    print((u@col)**2/(col@col))
+
+u = np.array([1.0, -1.0]) / np.sqrt(2)
+raw = u + 8 * np.ones(2) / np.sqrt(2)
+for col in (u, raw, raw - raw.mean()):
+    print((u @ col) ** 2 / (col @ col))
 ```
 
 [查看本章的图与参考输出](../notebooks/V3_09.ipynb)
@@ -455,9 +465,10 @@ python run_labs.py --lab V3-10 --seed 0 --set capacity_factor=2.0 --out runs/var
 
 ```python
 import numpy as np
-f=np.array([[1.,0.],[0.,1.]])
-p=np.array([[.9,.1],[.1,.9]])
-print(2*np.mean((f*p).sum(1)),2*f.mean(0)@p.mean(0))
+
+f = np.array([[1.0, 0.0], [0.0, 1.0]])
+p = np.array([[0.9, 0.1], [0.1, 0.9]])
+print(2 * np.mean((f * p).sum(1)), 2 * f.mean(0) @ p.mean(0))
 ```
 
 [查看本章的图与参考输出](../notebooks/V3_10.ipynb)
@@ -503,9 +514,11 @@ python run_labs.py --lab V3-11 --seed 0 --set train_length=9 --out runs/variant
 
 ```python
 import numpy as np
-bits=np.array([1,0,1,1,0])
-s=bits.sum(); j=np.arange(1,len(bits)+1)
-print((s>=j)@((-1)**(j-1)),np.logical_xor.reduce(bits))
+
+bits = np.array([1, 0, 1, 1, 0])
+s = bits.sum()
+j = np.arange(1, len(bits) + 1)
+print((s >= j) @ ((-1) ** (j - 1)), np.logical_xor.reduce(bits))
 ```
 
 [查看本章的图与参考输出](../notebooks/V3_11.ipynb)
@@ -551,9 +564,11 @@ python run_labs.py --lab V3-12 --seed 0 --set clock_scale=0.1 --out runs/variant
 
 ```python
 import numpy as np
-gaps=np.array([1.,1.,8.]); tau=2.
-print(np.prod(np.exp(-gaps/tau)),np.exp(-gaps.sum()/tau))
-print(np.exp(-len(gaps)/tau))
+
+gaps = np.array([1.0, 1.0, 8.0])
+tau = 2.0
+print(np.prod(np.exp(-gaps / tau)), np.exp(-gaps.sum() / tau))
+print(np.exp(-len(gaps) / tau))
 ```
 
 [查看本章的图与参考输出](../notebooks/V3_12.ipynb)

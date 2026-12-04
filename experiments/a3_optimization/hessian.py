@@ -45,16 +45,23 @@ def trainable(model):
 
 
 def flatten(tensors, params):
-    return torch.cat([(t if t is not None else torch.zeros_like(p)).reshape(-1)
-                      for p, t in zip(params, tensors)])
+    return torch.cat(
+        [
+            (t if t is not None else torch.zeros_like(p)).reshape(-1)
+            for p, t in zip(params, tensors)
+        ]
+    )
 
 
 @contextmanager
 def _evaluation(model, device):
     """Eval mode, FP32, math attention, and the caller's RNG state left untouched."""
     modes = [(module, module.training) for module in model.modules()]
-    with torch.random.fork_rng(devices=[device.index] if device.type == "cuda" else []), \
-            torch.autocast(device_type=device.type, enabled=False), sdpa_kernel(SDPBackend.MATH):
+    with (
+        torch.random.fork_rng(devices=[device.index] if device.type == "cuda" else []),
+        torch.autocast(device_type=device.type, enabled=False),
+        sdpa_kernel(SDPBackend.MATH),
+    ):
         try:
             model.eval()
             yield
@@ -90,15 +97,22 @@ class _ChunkHessian:
         self._stack.enter_context(torch.enable_grad())
         loss = causal_lm_loss(self.model(input_ids=self.input_ids), self.input_ids)
         self.loss = float(loss.detach())
-        grads = torch.autograd.grad(loss, self.params, create_graph=True, allow_unused=True)
+        grads = torch.autograd.grad(
+            loss, self.params, create_graph=True, allow_unused=True
+        )
         self.gradient = flatten(grads, self.params)
         return self
 
     def hvp(self, vector):
         assert self.gradient is not None
         with torch.enable_grad(), sdpa_kernel(SDPBackend.MATH):
-            products = torch.autograd.grad(self.gradient, self.params, grad_outputs=vector,
-                                           retain_graph=True, allow_unused=True)
+            products = torch.autograd.grad(
+                self.gradient,
+                self.params,
+                grad_outputs=vector,
+                retain_graph=True,
+                allow_unused=True,
+            )
         return flatten(products, self.params).detach()
 
     def __exit__(self, *exc):
@@ -137,7 +151,10 @@ class ProbeHessian:
         self._stack = ExitStack()
         self.loss, self.gradient = 0.0, torch.zeros(self.size, device=self.device)
         if self.retain:
-            self._live = [self._stack.enter_context(_ChunkHessian(self.model, c)) for c in self.chunks]
+            self._live = [
+                self._stack.enter_context(_ChunkHessian(self.model, c))
+                for c in self.chunks
+            ]
             for w, op in zip(self.weights, self._live):
                 self.loss += w * op.loss
                 assert op.gradient is not None
@@ -173,11 +190,22 @@ class ProbeHessian:
 
 
 def random_signs(size, generator, device):
-    return torch.randint(0, 2, (size,), generator=generator, device=device).float().mul_(2).sub_(1)
+    return (
+        torch.randint(0, 2, (size,), generator=generator, device=device)
+        .float()
+        .mul_(2)
+        .sub_(1)
+    )
 
 
-def lanczos(matvec: Callable[[torch.Tensor], torch.Tensor], size: int, device: str | torch.device,
-            steps: int = 48, seed: int = 0, k: int = 1) -> tuple[LanczosResult, list[torch.Tensor]]:
+def lanczos(
+    matvec: Callable[[torch.Tensor], torch.Tensor],
+    size: int,
+    device: str | torch.device,
+    steps: int = 48,
+    seed: int = 0,
+    k: int = 1,
+) -> tuple[LanczosResult, list[torch.Tensor]]:
     """Lanczos with full reorthogonalization from a random-sign start.
 
     Returns (result, vectors). result["ritz"] and result["weights"] are the Ritz values
@@ -199,7 +227,7 @@ def lanczos(matvec: Callable[[torch.Tensor], torch.Tensor], size: int, device: s
             alphas.append(float(q @ z))
             z = z - alphas[-1] * q - (betas[-1] * basis[i - 1] if i else 0)
             for _ in range(2):
-                z -= basis[:i + 1].T @ (basis[:i + 1] @ z)
+                z -= basis[: i + 1].T @ (basis[: i + 1] @ z)
             beta = float(z.norm())
             if i + 1 == limit or beta < 1e-10 * max(1.0, abs(alphas[-1])):
                 break
@@ -208,7 +236,7 @@ def lanczos(matvec: Callable[[torch.Tensor], torch.Tensor], size: int, device: s
         n = len(alphas)
         T = torch.diag(torch.tensor(alphas, dtype=torch.float64))
         if n > 1:
-            b = torch.tensor(betas[:n - 1], dtype=torch.float64)
+            b = torch.tensor(betas[: n - 1], dtype=torch.float64)
             T += torch.diag(b, 1) + torch.diag(b, -1)
         values, rotation = torch.linalg.eigh(T)
         top, residuals, vectors = [], [], []
@@ -216,23 +244,35 @@ def lanczos(matvec: Callable[[torch.Tensor], torch.Tensor], size: int, device: s
             theta = float(values[-j])
             u = basis[:n].T @ rotation[:, -j].to(device=device, dtype=torch.float32)
             u /= u.norm()
-            residuals.append(float((matvec(u) - theta * u).norm()) / max(abs(theta), 1e-30))
+            residuals.append(
+                float((matvec(u) - theta * u).norm()) / max(abs(theta), 1e-30)
+            )
             top.append(theta)
             vectors.append(u)
-    return {"iterations": n, "ritz": values.tolist(), "weights": rotation[0].square().tolist(),
-            "lambda_max": float(values[-1]), "lambda_min": float(values[0]),
-            "top": top, "residuals": residuals}, vectors
+    return {
+        "iterations": n,
+        "ritz": values.tolist(),
+        "weights": rotation[0].square().tolist(),
+        "lambda_max": float(values[-1]),
+        "lambda_min": float(values[0]),
+        "top": top,
+        "residuals": residuals,
+    }, vectors
 
 
 def top_eigenpairs(matvec, size, device, k=1, steps=48, seed=0):
     """(values, residuals, vectors) of the k largest eigenvalues."""
-    result, vectors = lanczos(matvec, size, device, steps=max(steps, 2 * k + 10), seed=seed, k=k)
+    result, vectors = lanczos(
+        matvec, size, device, steps=max(steps, 2 * k + 10), seed=seed, k=k
+    )
     return result["top"], result["residuals"], vectors
 
 
 def bottom_eigenpairs(matvec, size, device, k=1, steps=48, seed=0):
     """(values, residuals, vectors) of the k smallest eigenvalues (Lanczos on -H)."""
-    values, residuals, vectors = top_eigenpairs(lambda v: -matvec(v), size, device, k, steps, seed)
+    values, residuals, vectors = top_eigenpairs(
+        lambda v: -matvec(v), size, device, k, steps, seed
+    )
     return [-v for v in values], residuals, vectors
 
 
@@ -249,7 +289,7 @@ def density(runs, grid, width):
     out = np.zeros_like(grid)
     for run in runs:
         for theta, w in zip(run["ritz"], run["weights"]):
-            out += w * np.exp(-(grid - theta) ** 2 / (2 * width ** 2))
+            out += w * np.exp(-((grid - theta) ** 2) / (2 * width**2))
     return out / (len(runs) * width * math.sqrt(2 * math.pi))
 
 
@@ -291,10 +331,18 @@ def layer_of(name):
     m = re.search(r"layers\.(\d+)\.", name)
     if m:
         return f"L{int(m.group(1))}"
-    return "embedding" if "embed_tokens" in name else "head" if "lm_head" in name else "final_norm"
+    return (
+        "embedding"
+        if "embed_tokens" in name
+        else "head"
+        if "lm_head" in name
+        else "final_norm"
+    )
 
 
-def partition(names: Sequence[str], sizes: Sequence[int], label: Callable[[str], str]) -> dict[str, list[tuple[int, int]]]:
+def partition(
+    names: Sequence[str], sizes: Sequence[int], label: Callable[[str], str]
+) -> dict[str, list[tuple[int, int]]]:
     """{block: [(start, stop), ...]} grouping parameter tensors by label(name).
 
     label may be family_of, layer_of, or any function of the tensor name (use
@@ -320,7 +368,7 @@ def scatter(values, ranges, size):
     full = values.new_zeros(size)
     offset = 0
     for start, stop in ranges:
-        full[start:stop] = values[offset:offset + stop - start]
+        full[start:stop] = values[offset : offset + stop - start]
         offset += stop - start
     return full
 
@@ -346,11 +394,19 @@ def block_energy(matvec, size, blocks, device, probes=4, seed=11):
     gen = torch.Generator(device=device).manual_seed(seed)
     for j, b in enumerate(keys):
         for k in range(probes):
-            hz = matvec(scatter(random_signs(block_size(blocks[b]), gen, device), blocks[b], size))
+            hz = matvec(
+                scatter(
+                    random_signs(block_size(blocks[b]), gen, device), blocks[b], size
+                )
+            )
             hz2 = hz.square()
             for i, c in enumerate(keys):
-                out[k, i, j] = float(sum(hz2[start:stop].sum(dtype=torch.float64)
-                                         for start, stop in blocks[c]))
+                out[k, i, j] = float(
+                    sum(
+                        hz2[start:stop].sum(dtype=torch.float64)
+                        for start, stop in blocks[c]
+                    )
+                )
     return keys, out
 
 
@@ -368,4 +424,6 @@ def coarsen(keys, energy, label):
 def block_fractions(vector, blocks):
     """Share of ||vector||^2 in each block (e.g. where an eigenvector lives)."""
     total = float(vector.square().sum())
-    return {b: float(gather(vector, r).square().sum()) / total for b, r in blocks.items()}
+    return {
+        b: float(gather(vector, r).square().sum()) / total for b, r in blocks.items()
+    }

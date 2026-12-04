@@ -17,8 +17,10 @@
 ```python
 raw, measured, error = cumulative_risk_training(2, repair=False)
 cross = next(i for i, row in enumerate(raw) if row["eta_lambda"] > 2)
-for row in raw[cross-2:cross+3]:
-    print(row["step"], row["rare_count"], row["eta_lambda"], row["rare_coordinate_error"])
+for row in raw[cross - 2 : cross + 3]:
+    print(
+        row["step"], row["rare_count"], row["eta_lambda"], row["rare_coordinate_error"]
+    )
 ```
 
 修复组在每一步将学习率限制为 $1.5/\lambda_{\max}$ 与原步长中较小者。检查两组每步稀有样本计数都相同，定位首次改变步长的时点。写出为何“在第13步删除大特征样本”会同时改变训练分布与研究目标；如确有数据源损坏，另用发生时可查证的质量规则处理。

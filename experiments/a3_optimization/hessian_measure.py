@@ -47,9 +47,23 @@ from train import PermutedBatches, causal_lm_loss
 from utils import create_batches
 
 
-def measure(model, *, probe=None, extremes=True, top_k=5, families=True, tensors=(),
-            density_runs=0, energy=(), energy_probes=4, hutchinson_probes=0, lanczos_steps=48, bottom_steps=96,
-            block_steps=24, density_steps=96):
+def measure(
+    model,
+    *,
+    probe=None,
+    extremes=True,
+    top_k=5,
+    families=True,
+    tensors=(),
+    density_runs=0,
+    energy=(),
+    energy_probes=4,
+    hutchinson_probes=0,
+    lanczos_steps=48,
+    bottom_steps=96,
+    block_steps=24,
+    density_steps=96,
+):
     """Measure the Hessian of the probe loss at the model's current weights.
 
     extremes       top-k and bottom eigenpairs of H, each with its residual and the share
@@ -69,25 +83,45 @@ def measure(model, *, probe=None, extremes=True, top_k=5, families=True, tensors
     t0 = time.time()
     out: dict[str, Any] = {"probe_rows": len(probe)}
     with hs.ProbeHessian(model, probe) as H:
-        out.update(size=H.size, probe_loss=H.loss, gradient_norm=float(H.gradient.norm()),
-                   names=H.names, sizes=H.sizes)
+        out.update(
+            size=H.size,
+            probe_loss=H.loss,
+            gradient_norm=float(H.gradient.norm()),
+            names=H.names,
+            sizes=H.sizes,
+        )
         fam = hs.partition(H.names, H.sizes, hs.family_of)
         if extremes:
             # the bottom end converges more slowly (it sits closer to the bulk)
-            for label, fn, k, n in (("top", hs.top_eigenpairs, top_k, lanczos_steps),
-                                    ("bottom", hs.bottom_eigenpairs, 1, bottom_steps)):
+            for label, fn, k, n in (
+                ("top", hs.top_eigenpairs, top_k, lanczos_steps),
+                ("bottom", hs.bottom_eigenpairs, 1, bottom_steps),
+            ):
                 values, residuals, vectors = fn(H.hvp, H.size, device, k=k, steps=n)
-                out[label] = {"values": values, "residuals": residuals,
-                              "family_fractions": [hs.block_fractions(u, fam) for u in vectors],
-                              "gradient_overlap": [float(u @ H.gradient) for u in vectors]}
-            out["lambda_max"], out["lambda_min"] = out["top"]["values"][0], out["bottom"]["values"][0]
+                out[label] = {
+                    "values": values,
+                    "residuals": residuals,
+                    "family_fractions": [hs.block_fractions(u, fam) for u in vectors],
+                    "gradient_overlap": [float(u @ H.gradient) for u in vectors],
+                }
+            out["lambda_max"], out["lambda_min"] = (
+                out["top"]["values"][0],
+                out["bottom"]["values"][0],
+            )
         if families:
             out["families"] = {}
             for name, ranges in fam.items():
                 values, residuals, _ = hs.top_eigenpairs(
-                    hs.restrict(H.hvp, H.size, ranges), hs.block_size(ranges), device, steps=block_steps)
-                out["families"][name] = {"lambda_max": values[0], "residual": residuals[0],
-                                         "size": hs.block_size(ranges)}
+                    hs.restrict(H.hvp, H.size, ranges),
+                    hs.block_size(ranges),
+                    device,
+                    steps=block_steps,
+                )
+                out["families"][name] = {
+                    "lambda_max": values[0],
+                    "residual": residuals[0],
+                    "size": hs.block_size(ranges),
+                }
         if tensors:
             by_tensor = hs.partition(H.names, H.sizes, lambda n: n)
             params = dict(zip(H.names, H.params))
@@ -95,38 +129,67 @@ def measure(model, *, probe=None, extremes=True, top_k=5, families=True, tensors
             for name in tensors:
                 ranges = by_tensor[name]
                 values, residuals, _ = hs.top_eigenpairs(
-                    hs.restrict(H.hvp, H.size, ranges), hs.block_size(ranges), device, steps=block_steps)
-                out["tensors"][name] = {"lambda_max": values[0], "residual": residuals[0],
-                                        "rms": float(params[name].detach().square().mean().sqrt()),
-                                        "gradient_norm": float(hs.gather(H.gradient, ranges).norm())}
+                    hs.restrict(H.hvp, H.size, ranges),
+                    hs.block_size(ranges),
+                    device,
+                    steps=block_steps,
+                )
+                out["tensors"][name] = {
+                    "lambda_max": values[0],
+                    "residual": residuals[0],
+                    "rms": float(params[name].detach().square().mean().sqrt()),
+                    "gradient_norm": float(hs.gather(H.gradient, ranges).norm()),
+                }
         if density_runs:
             out["density_runs"] = []
             for seed in range(density_runs):
-                run, _ = hs.lanczos(H.hvp, H.size, device, steps=density_steps, seed=100 + seed, k=0)
-                out["density_runs"].append({k: run[k] for k in ("iterations", "ritz", "weights")})
+                run, _ = hs.lanczos(
+                    H.hvp, H.size, device, steps=density_steps, seed=100 + seed, k=0
+                )
+                out["density_runs"].append(
+                    {k: run[k] for k in ("iterations", "ritz", "weights")}
+                )
         if isinstance(energy, str):
             energy = (energy,)
         if energy:
             out["energy"] = {}
             for part in energy:
-                label = {"family": hs.family_of, "layer": hs.layer_of, "tensor": lambda n: n}[part]
-                keys, E = hs.block_energy(H.hvp, H.size, hs.partition(H.names, H.sizes, label),
-                                          device, probes=energy_probes)
+                label = {
+                    "family": hs.family_of,
+                    "layer": hs.layer_of,
+                    "tensor": lambda n: n,
+                }[part]
+                keys, E = hs.block_energy(
+                    H.hvp,
+                    H.size,
+                    hs.partition(H.names, H.sizes, label),
+                    device,
+                    probes=energy_probes,
+                )
                 out["energy"][part] = {"blocks": keys, "per_probe": E.tolist()}
         if hutchinson_probes:
-            out["hutchinson"] = hs.hutchinson(H.hvp, H.size, device, probes=hutchinson_probes)
+            out["hutchinson"] = hs.hutchinson(
+                H.hvp, H.size, device, probes=hutchinson_probes
+            )
     out["seconds"] = time.time() - t0
     return out
 
 
-def measure_checkpoint(run, step=checkpoints.FINAL_STEP, device="cuda", scale=None, **options):
+def measure_checkpoint(
+    run, step=checkpoints.FINAL_STEP, device="cuda", scale=None, **options
+):
     """measure() on `step` of `run` (see checkpoints.load), tagged with run, step, tokens.
     scale: optional {parameter name: factor} applied to the weights before measuring."""
     model, _, _ = checkpoints.load(run, step, device)
     with scaled(model, scale or {}):
         result = measure(model, **options)
-    return {"run": str(run), "step": step, "tokens": step * checkpoints.TOKENS_PER_STEP,
-            "scale": scale or {}, **result}
+    return {
+        "run": str(run),
+        "step": step,
+        "tokens": step * checkpoints.TOKENS_PER_STEP,
+        "scale": scale or {},
+        **result,
+    }
 
 
 @contextmanager
@@ -154,9 +217,21 @@ ARMS = {
 }
 
 
-def continue_projected(run, step, transform="full", *, k=10, steps=300, refresh=25,
-                       lr_scale=1.0, reset_momentum=True, eval_every=25, lanczos_steps=48,
-                       log=None, device="cuda"):
+def continue_projected(
+    run,
+    step,
+    transform="full",
+    *,
+    k=10,
+    steps=300,
+    refresh=25,
+    lr_scale=1.0,
+    reset_momentum=True,
+    eval_every=25,
+    lanczos_steps=48,
+    log=None,
+    device="cuda",
+):
     hs.exact_numerics()
     transform = ARMS[transform] if isinstance(transform, str) else transform
     model, optimizer, config = checkpoints.load(run, step, device, optimizer=True)
@@ -181,28 +256,53 @@ def continue_projected(run, step, transform="full", *, k=10, steps=300, refresh=
             sink.flush()
 
     def val_loss():
-        with torch.no_grad(), torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.MATH):
+        with (
+            torch.no_grad(),
+            torch.nn.attention.sdpa_kernel(torch.nn.attention.SDPBackend.MATH),
+        ):
             model.eval()
-            losses = [float(causal_lm_loss(model(input_ids=c), c)) for c in val.split(16)]
+            losses = [
+                float(causal_lm_loss(model(input_ids=c), c)) for c in val.split(16)
+            ]
         return sum(losses) / len(losses)
 
-    record(kind="start", run=str(run), step=step, k=k, refresh=refresh, lr_scale=lr_scale,
-           reset_momentum=reset_momentum, val_loss=val_loss())
+    record(
+        kind="start",
+        run=str(run),
+        step=step,
+        k=k,
+        refresh=refresh,
+        lr_scale=lr_scale,
+        reset_momentum=reset_momentum,
+        val_loss=val_loss(),
+    )
     basis, t0 = None, time.time()
     for i in range(steps):
         lr = scheduler.get_last_lr()[0]
         if i % refresh == 0:
             model.eval()
             with hs.ProbeHessian(model, probe) as H:
-                values, residuals, vectors = hs.top_eigenpairs(H.hvp, H.size, device, k=k,
-                                                               steps=lanczos_steps, seed=i)
+                values, residuals, vectors = hs.top_eigenpairs(
+                    H.hvp, H.size, device, k=k, steps=lanczos_steps, seed=i
+                )
                 new = torch.stack(vectors)
                 coeff = new @ H.gradient
-                record(kind="refresh", step=step + i, lr=lr, lambda_max=values[0], top=values,
-                       residuals=residuals, probe_loss=H.loss,
-                       heavy_ball_threshold=None if beta is None else 2 * (1 + beta) / lr,
-                       basis_overlap=None if basis is None else float((new @ basis.T).square().sum() / k),
-                       probe_gradient_fraction=float(coeff.square().sum() / H.gradient.square().sum()))
+                record(
+                    kind="refresh",
+                    step=step + i,
+                    lr=lr,
+                    lambda_max=values[0],
+                    top=values,
+                    residuals=residuals,
+                    probe_loss=H.loss,
+                    heavy_ball_threshold=None if beta is None else 2 * (1 + beta) / lr,
+                    basis_overlap=None
+                    if basis is None
+                    else float((new @ basis.T).square().sum() / k),
+                    probe_gradient_fraction=float(
+                        coeff.square().sum() / H.gradient.square().sum()
+                    ),
+                )
             basis = new
         model.train()
         batch = batches[(step + i) % len(batches)].to(device)
@@ -216,18 +316,34 @@ def continue_projected(run, step, transform="full", *, k=10, steps=300, refresh=
         offset = 0
         for p in params:
             assert p.grad is not None
-            p.grad.copy_(new_g[offset:offset + p.numel()].view_as(p))
+            p.grad.copy_(new_g[offset : offset + p.numel()].view_as(p))
             offset += p.numel()
-        clipped = (float(torch.nn.utils.clip_grad_norm_(params, config.grad_norm))
-                   if config.grad_norm is not None else None)
+        clipped = (
+            float(torch.nn.utils.clip_grad_norm_(params, config.grad_norm))
+            if config.grad_norm is not None
+            else None
+        )
         optimizer.step()
         scheduler.step()
-        fields = dict(kind="step", step=step + i + 1, lr=lr, loss=float(loss),
-                      gradient_norm=float(g.norm()), clipped_norm=clipped,
-                      top_fraction=float(coeff.square().sum() / g.square().sum().clamp_min(1e-30)))
+        fields = dict(
+            kind="step",
+            step=step + i + 1,
+            lr=lr,
+            loss=float(loss),
+            gradient_norm=float(g.norm()),
+            clipped_norm=clipped,
+            top_fraction=float(
+                coeff.square().sum() / g.square().sum().clamp_min(1e-30)
+            ),
+        )
         if (i + 1) % eval_every == 0 or i + 1 == steps:
             fields.update(val_loss=val_loss(), seconds=time.time() - t0)
-            print(json.dumps({k: fields[k] for k in ("step", "loss", "val_loss", "top_fraction")}), flush=True)
+            print(
+                json.dumps(
+                    {k: fields[k] for k in ("step", "loss", "val_loss", "top_fraction")}
+                ),
+                flush=True,
+            )
         record(**fields)
     if sink:
         sink.close()
@@ -244,8 +360,10 @@ def _training_batches(config):
     batches = create_batches(data, config.batch_size)
     if config.batch_order_seed is not None:
         if config.num_micro_batches != 1:
-            raise ValueError("Continuations of runs with micro-batches and batch_order_seed "
-                             "are not supported.")
+            raise ValueError(
+                "Continuations of runs with micro-batches and batch_order_seed "
+                "are not supported."
+            )
         batches = PermutedBatches(batches, config.batch_order_seed)
     return batches
 
@@ -253,11 +371,19 @@ def _training_batches(config):
 def _scheduler(config, optimizer, steps_per_epoch, lr_scale):
     """The run's learning-rate schedule (as in train.train), with the peak scaled."""
     total = int(config.num_epochs * steps_per_epoch)
-    warmup = (config.warmup_steps if config.warmup_steps is not None
-              else int(total * config.warmup_percent))
+    warmup = (
+        config.warmup_steps
+        if config.warmup_steps is not None
+        else int(total * config.warmup_percent)
+    )
     scheduler = build_scheduler(
-        optimizer, lr_schedule=config.lr_schedule, warmup_steps=warmup, total_steps=total,
-        min_lr_ratio=config.min_lr_ratio, lr_dip=config.lr_dip)
+        optimizer,
+        lr_schedule=config.lr_schedule,
+        warmup_steps=warmup,
+        total_steps=total,
+        min_lr_ratio=config.min_lr_ratio,
+        lr_dip=config.lr_dip,
+    )
     for s in (scheduler, getattr(scheduler, "base_scheduler", None)):
         if s is not None:
             s.base_lrs = [lr * lr_scale for lr in s.base_lrs]

@@ -168,7 +168,9 @@ def download_default_data(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Download Deep Learning Alchemy token data.")
+    parser = argparse.ArgumentParser(
+        description="Download Deep Learning Alchemy token data."
+    )
     parser.add_argument("--output-dir", default=None)
     parser.add_argument("--repo-id", default=DEFAULT_DATA_REPO_ID)
     parser.add_argument("--revision", default=DEFAULT_DATA_REVISION)

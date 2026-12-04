@@ -58,14 +58,14 @@ history = refs.load_history(row)
 model = refs.load_model(row)
 
 # Parameter-matched extremes and the d8 trial at the same LR.
-skinny = refs.best(*refs.EXTREMES['deep_skinny'])
-wide = refs.best(*refs.EXTREMES['shallow_wide'])
-control = next(r for r in rows if r['lr'] == .003)
+skinny = refs.best(*refs.EXTREMES["deep_skinny"])
+wide = refs.best(*refs.EXTREMES["shallow_wide"])
+control = next(r for r in rows if r["lr"] == 0.003)
 skinny_history = refs.load_history(skinny)
 wide_model = refs.load_model(wide)
 
 release = refs.manifest()
-print(release['run_count'], release['checkpoint_count'], release['published_at'])
+print(release["run_count"], release["checkpoint_count"], release["published_at"])
 ```
 
 These calls read the mounted manifest and files without a W&B API request.
@@ -137,11 +137,14 @@ Or select a variant directly:
 ```python
 from experiments.a5_capacity.sweeps import config, launch_one
 
-launch_one('moe-learned', .003, dry_run=True)
-launch_one('moe-learned', .003)              # Modal H100.
-launch_one('cplm-r64', .003, local=True)     # Local GPU.
-cfg = config('loop-r6', model_builder_kwargs=dict(
-    passes=6, boundary_norm=True, recall=.5), run_name='a5-my-loop')
+launch_one("moe-learned", 0.003, dry_run=True)
+launch_one("moe-learned", 0.003)  # Modal H100.
+launch_one("cplm-r64", 0.003, local=True)  # Local GPU.
+cfg = config(
+    "loop-r6",
+    model_builder_kwargs=dict(passes=6, boundary_norm=True, recall=0.5),
+    run_name="a5-my-loop",
+)
 ```
 
 `VARIANTS` lists the available names. MoE interventions have separate presets;
@@ -166,7 +169,7 @@ For SpamLang, use the same launch helper:
 from experiments.a5_capacity.p2_readout import training_config
 from experiments.a5_capacity.sweeps import launch, train
 
-cfg = training_config(vocab=4096, width=64, lr=.001)
+cfg = training_config(vocab=4096, width=64, lr=0.001)
 launch(cfg)  # Or train(cfg) locally.
 ```
 
@@ -219,10 +222,10 @@ switch, logs `switch/before_val_loss` and `switch/after_val_loss` to W&B, and sa
 both values in `switch_metrics.json` alongside your checkpoint.
 
 ```python
-launch_one("loop-to-unique", .003)
-launch_one("unique-to-loop", .003)
-launch_one("loop-reset", .003)
-launch_one("unique-reset", .003)
+launch_one("loop-to-unique", 0.003)
+launch_one("unique-to-loop", 0.003)
+launch_one("loop-reset", 0.003)
+launch_one("unique-reset", 0.003)
 ```
 
 For a shorter training budget, override `model_builder_kwargs` with the complete

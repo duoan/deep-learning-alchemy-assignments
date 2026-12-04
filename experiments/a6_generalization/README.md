@@ -72,7 +72,7 @@ Use the editable dataclass, like the A4/A5 experiment configurations:
 from experiments.a6_generalization.common import Config
 from experiments.a6_generalization.training import train, launch
 
-cfg = Config(name='my-baseline')
+cfg = Config(name="my-baseline")
 print(cfg)  # Review before allocating a GPU.
 launch(cfg)  # Detached Modal H100, configured course environment.
 # train(cfg)           # Your local CUDA GPU instead.
