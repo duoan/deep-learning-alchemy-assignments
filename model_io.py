@@ -91,7 +91,10 @@ def model_metadata_path(model_path: PathLike) -> Path:
 
 def is_native_model_dir(model_path: PathLike) -> bool:
     model_path = Path(model_path)
-    return model_config_path(model_path).is_file() and model_weights_path(model_path).is_file()
+    return (
+        model_config_path(model_path).is_file()
+        and model_weights_path(model_path).is_file()
+    )
 
 
 def load_model_metadata(model_path: PathLike) -> dict[str, object]:
@@ -126,7 +129,9 @@ def resolve_model_builder(builder_path: str | None) -> ModelBuilder | None:
     if builder_path is None:
         return None
     if not isinstance(builder_path, str):
-        raise TypeError(f"model_builder must be an import path string, got {builder_path!r}.")
+        raise TypeError(
+            f"model_builder must be an import path string, got {builder_path!r}."
+        )
     module_name, _, qualname = builder_path.partition(":")
     if not module_name or not qualname:
         raise ValueError(
@@ -137,7 +142,9 @@ def resolve_model_builder(builder_path: str | None) -> ModelBuilder | None:
     for part in qualname.split("."):
         resolved = getattr(resolved, part)
     if not callable(resolved):
-        raise TypeError(f"model_builder {builder_path!r} did not resolve to a callable.")
+        raise TypeError(
+            f"model_builder {builder_path!r} did not resolve to a callable."
+        )
     return cast(ModelBuilder, resolved)
 
 
@@ -148,7 +155,11 @@ def resolve_qk_norm(
     if requested_qk_norm is None:
         return saved_qk_norm
     requested_qk_norm = bool(requested_qk_norm)
-    if isinstance(metadata, dict) and "qk_norm" in metadata and requested_qk_norm != saved_qk_norm:
+    if (
+        isinstance(metadata, dict)
+        and "qk_norm" in metadata
+        and requested_qk_norm != saved_qk_norm
+    ):
         raise ValueError(
             f"qk_norm={requested_qk_norm} does not match saved model at "
             f"{model_path}: qk_norm={saved_qk_norm}."
@@ -185,7 +196,11 @@ def resolve_dropout(
     if requested_dropout is None:
         return saved_dropout
     requested_dropout = float(requested_dropout)
-    if isinstance(metadata, dict) and "dropout" in metadata and requested_dropout != saved_dropout:
+    if (
+        isinstance(metadata, dict)
+        and "dropout" in metadata
+        and requested_dropout != saved_dropout
+    ):
         raise ValueError(
             f"dropout={requested_dropout} does not match saved model at "
             f"{model_path}: dropout={saved_dropout}."
@@ -197,6 +212,7 @@ def save_model(
     model: _SavableModel,
     model_path: PathLike,
     metadata: Mapping[str, object] | None = None,
+    model_state: Mapping[str, object] | None = None,
 ) -> None:
     model_path = Path(model_path)
     model_path.mkdir(parents=True, exist_ok=True)
@@ -212,7 +228,7 @@ def save_model(
     saved_metadata.setdefault("dropout", float(getattr(model, "dropout", 0.0)))
     payload: _ModelWeights = {
         "format_version": MODEL_FORMAT_VERSION,
-        "model_state": model.state_dict(),
+        "model_state": model.state_dict() if model_state is None else model_state,
     }
     _atomic_json_write(config.to_dict(), model_config_path(model_path))
     _atomic_torch_save(payload, model_weights_path(model_path))

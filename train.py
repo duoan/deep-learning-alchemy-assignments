@@ -7,18 +7,22 @@ import re
 import time
 from collections.abc import Callable, Iterable, Sequence
 from contextlib import ExitStack, nullcontext
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Protocol, cast
 
 import torch
-from torch.nn import DataParallel
+import torch.distributed as dist
+from torch.distributed.device_mesh import init_device_mesh
+from torch.distributed.fsdp import FSDPModule, MixedPrecisionPolicy, fully_shard
 from torch.nn import functional as F
 
 from checkpointing import (
     TrainingCheckpointer,
+    is_fsdp_module,
     normalize_checkpoint_steps,
     restore_rng_state,
+    set_training_state_dicts,
 )
 from data import (
     DEFAULT_DATA_SEED,
@@ -84,6 +88,7 @@ _foreach_lerp_ = cast(
 OptimizerBuilder = Callable[
     [torch.nn.Module, str, float, float, float, float], torch.optim.Optimizer
 ]
+FSDPMode = Literal["none", "zero2", "zero3"]
 
 
 @dataclass(frozen=True)
@@ -174,6 +179,9 @@ class TrainConfig:
     metrics_project: str | None = None
     metrics_tags: tuple[str, ...] = ()
     metrics_group: str | None = None
+    # Distributed FSDP2 sharding strategy ("zero2" = reshard_after_forward=False,
+    # "zero3" = reshard_after_forward=True, "none" = disabled).
+    fsdp: FSDPMode = "zero2"
 
     @property
     def resolved_metrics_backend(self) -> MetricsBackend:
@@ -318,7 +326,12 @@ def training_checkpoint_name(config: TrainConfig) -> str:
     """Return the directory name for a training config's native checkpoints."""
     identity = asdict(config)
     # Relocation, forced execution, and metric grouping still refer to the same trained model.
-    del identity["model_dir"], identity["force_run"], identity["metrics_group"]
+    del (
+        identity["model_dir"],
+        identity["force_run"],
+        identity["metrics_group"],
+        identity["fsdp"],
+    )
     serialized = json.dumps(
         identity, sort_keys=True, separators=(",", ":"), default=os.fspath
     )
@@ -399,10 +412,7 @@ class CausalLMTrainingLoss(torch.nn.Module):
     def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
         logits = self.model(input_ids=input_ids)
         loss = causal_lm_loss(logits, input_ids)
-        aux_source = (
-            self.model.module if isinstance(self.model, DataParallel) else self.model
-        )
-        auxiliary_loss = getattr(aux_source, "auxiliary_loss", None)
+        auxiliary_loss = getattr(self.model, "auxiliary_loss", None)
         if auxiliary_loss is not None:
             loss = loss + auxiliary_loss()
         return loss
@@ -423,19 +433,40 @@ def evaluate(
     config: _EvaluationConfig,
     device: str | torch.device,
 ) -> torch.Tensor:
+    is_distributed = dist.is_initialized() and dist.get_world_size() > 1
+    rank = dist.get_rank() if is_distributed else 0
+    world_size = dist.get_world_size() if is_distributed else 1
     was_training = model.training
     model.eval()
     total_nll = 0.0
     total_tokens = 0
     with torch.no_grad():
         for input_ids in val_batches:
-            input_ids = input_ids.to(device)
-            with autocast_context(config.precision, device=device):
-                logits = model(input_ids=input_ids)
-                loss = causal_lm_loss(logits, input_ids)
-                num_next_tokens = input_ids[..., 1:].numel()
-                total_nll += loss.item() * num_next_tokens
-                total_tokens += num_next_tokens
+            if is_distributed and input_ids.shape[0] >= world_size:
+                local_input_ids = torch.tensor_split(input_ids, world_size, dim=0)[rank]
+                local_input_ids = local_input_ids.to(device)
+                with autocast_context(config.precision, device=device):
+                    logits = model(input_ids=local_input_ids)
+                    loss = causal_lm_loss(logits, local_input_ids)
+                    num_next_tokens = local_input_ids[..., 1:].numel()
+                    total_nll += loss.item() * num_next_tokens
+                    total_tokens += num_next_tokens
+            else:
+                local_input_ids = input_ids.to(device)
+                with autocast_context(config.precision, device=device):
+                    logits = model(input_ids=local_input_ids)
+                    loss = causal_lm_loss(logits, local_input_ids)
+                    num_next_tokens = local_input_ids[..., 1:].numel()
+                    if not is_distributed or rank == 0:
+                        total_nll += loss.item() * num_next_tokens
+                        total_tokens += num_next_tokens
+    if is_distributed:
+        totals = torch.tensor(
+            [total_nll, float(total_tokens)], dtype=torch.float64, device=device
+        )
+        dist.all_reduce(totals, op=dist.ReduceOp.SUM)
+        total_nll = float(totals[0].item())
+        total_tokens = int(totals[1].item())
     if was_training:
         model.train()
     if total_tokens == 0:
@@ -533,30 +564,53 @@ def restore_fork(
     model: torch.nn.Module,
     optimizer: torch.optim.Optimizer,
     scheduler: LRScheduler,
-) -> tuple[int, TrainingCheckpoint]:
+) -> tuple[int, TrainingCheckpoint | None]:
     """Load model and optimizer state from another run, keeping this config's hyperparameters."""
+    is_main = not dist.is_initialized() or dist.get_rank() == 0
     path = fork_checkpoint_path(config)
-    if not path.is_file():
-        raise FileNotFoundError(
-            f"Fork checkpoint {path} does not exist. Train {config.fork_from_run!r} "
-            f"with keep_checkpoint_steps including {config.fork_from_step} first."
-        )
-    checkpoint: TrainingCheckpoint = torch.load(
-        path, map_location="cpu", weights_only=False
-    )
-    completed_steps = int(checkpoint["completed_steps"])
+    checkpoint: TrainingCheckpoint | None = None
+    if is_main:
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"Fork checkpoint {path} does not exist. Train {config.fork_from_run!r} "
+                f"with keep_checkpoint_steps including {config.fork_from_step} first."
+            )
+        checkpoint = torch.load(path, map_location="cpu", weights_only=False)
+    if is_fsdp_module(model):
+        meta_list: list[dict[str, object] | None] = [
+            None
+            if checkpoint is None
+            else {
+                "completed_steps": int(checkpoint["completed_steps"]),
+                "rng_state": checkpoint.get("rng_state"),
+            }
+        ]
+        dist.broadcast_object_list(meta_list, src=0)
+        meta = meta_list[0]
+        assert meta is not None
+        completed_steps = int(cast(int, meta["completed_steps"]))
+        rng_state = meta["rng_state"]
+    else:
+        assert checkpoint is not None
+        completed_steps = int(checkpoint["completed_steps"])
+        rng_state = checkpoint.get("rng_state")
     assert completed_steps == config.fork_from_step
-    model.load_state_dict(checkpoint["model_state"])
     hyperparameters = [
         {key: value for key, value in group.items() if key != "params"}
         for group in optimizer.param_groups
     ]
-    optimizer.load_state_dict(checkpoint["optimizer_state"])
+    set_training_state_dicts(
+        model,
+        optimizer,
+        checkpoint["model_state"] if checkpoint is not None else {},
+        checkpoint["optimizer_state"] if checkpoint is not None else {},
+    )
     for group, values in zip(optimizer.param_groups, hyperparameters):
         group.update(values)
     set_scheduler_to_completed_steps(scheduler, completed_steps)
-    restore_rng_state(checkpoint.get("rng_state"))
-    print(f"Forked from {path} at completed step {completed_steps}")
+    restore_rng_state(cast("Any", rng_state))
+    if is_main:
+        print(f"Forked from {path} at completed step {completed_steps}")
     return completed_steps, checkpoint
 
 
@@ -614,6 +668,10 @@ def checked_train_config(config: TrainConfig) -> TrainConfig:
     if not isinstance(config, TrainConfig):
         raise TypeError(f"config must be a TrainConfig, got {type(config).__name__}.")
     validate_precision(config.precision)
+    if config.fsdp not in ("none", "zero2", "zero3"):
+        raise ValueError(
+            f"fsdp must be 'none', 'zero2', or 'zero3', got {config.fsdp!r}."
+        )
     if config.resolved_metrics_backend not in ("trackio", "wandb", "none"):
         raise ValueError("metrics_backend must be 'trackio', 'wandb', or 'none'.")
     if config.metrics_project is not None and not config.metrics_project.strip():
@@ -757,6 +815,64 @@ def select_train_sequences(
     return train_dataset.select(range(num_train_sequences))
 
 
+def _setup_distributed(cleanup: ExitStack) -> tuple[int, int, int, bool]:
+    if dist.is_initialized():
+        rank = dist.get_rank()
+        world_size = dist.get_world_size()
+        local_rank = int(os.environ.get("LOCAL_RANK", str(rank)))
+        if torch.cuda.is_available():
+            torch.cuda.set_device(local_rank)
+        return rank, local_rank, world_size, world_size > 1
+    env_world_size = int(os.environ.get("WORLD_SIZE", "1"))
+    if env_world_size > 1:
+        local_rank = int(os.environ.get("LOCAL_RANK", "0"))
+        if torch.cuda.is_available():
+            torch.cuda.set_device(local_rank)
+            dist.init_process_group(
+                backend="nccl", device_id=torch.device("cuda", local_rank)
+            )
+        else:
+            dist.init_process_group(backend="gloo")
+        cleanup.callback(dist.destroy_process_group)
+        return dist.get_rank(), local_rank, dist.get_world_size(), True
+    return 0, 0, 1, False
+
+
+def apply_fsdp(
+    model: torch.nn.Module,
+    *,
+    mode: FSDPMode,
+    precision: str,
+    device: str | torch.device,
+    world_size: int,
+) -> None:
+    """Shard transformer blocks and the root model with FSDP2 fully_shard."""
+    reshard_after_forward = mode == "zero3"
+    dev_type = "cuda" if torch.device(device).type == "cuda" else "cpu"
+    mesh = init_device_mesh(dev_type, (world_size,))
+    mp_policy = (
+        MixedPrecisionPolicy(param_dtype=torch.bfloat16, reduce_dtype=torch.float32)
+        if (precision == "mp" and dev_type == "cuda")
+        else MixedPrecisionPolicy()
+    )
+    inner_model = getattr(model, "model", None)
+    layers = getattr(inner_model, "layers", None)
+    if isinstance(layers, torch.nn.ModuleList):
+        for layer in layers:
+            fully_shard(
+                layer,
+                mesh=mesh,
+                reshard_after_forward=reshard_after_forward,
+                mp_policy=mp_policy,
+            )
+    fully_shard(
+        model,
+        mesh=mesh,
+        reshard_after_forward=reshard_after_forward,
+        mp_policy=mp_policy,
+    )
+
+
 def train(
     config: TrainConfig,
     *,
@@ -780,7 +896,18 @@ def _train(
     train_start_time = time.perf_counter()
     config = checked_train_config(config)
     configure_deterministic_training(config.deterministic)
-    tracking_enabled = config.resolved_metrics_backend != "none"
+    rank, local_rank, world_size, is_distributed = _setup_distributed(cleanup)
+    is_main = rank == 0
+    fsdp_enabled = is_distributed and config.fsdp != "none"
+    if world_size > 1 and config.fsdp == "none":
+        raise ValueError("Multi-rank training requires fsdp='zero2' or 'zero3'.")
+    if config.batch_size % (config.num_micro_batches * world_size) != 0:
+        raise ValueError(
+            f"batch_size={config.batch_size} must be divisible by "
+            f"num_micro_batches * world_size ({config.num_micro_batches * world_size})."
+        )
+    diagnostics_enabled = config.resolved_metrics_backend != "none"
+    tracking_enabled = is_main and diagnostics_enabled
 
     train_dataset, val_dataset = load_train_and_val_datasets(config)
     train_dataset = select_train_sequences(train_dataset, config)
@@ -793,10 +920,11 @@ def _train(
     effective_train_sequences = len(train_dataset)
     seq_len = len(train_dataset[0]["input_ids"])
     train_tokens = effective_train_sequences * seq_len
-    print(
-        f"Training on {effective_train_sequences:,} sequences "
-        f"({train_tokens:,} tokens)."
-    )
+    if is_main:
+        print(
+            f"Training on {effective_train_sequences:,} sequences "
+            f"({train_tokens:,} tokens)."
+        )
     run_name = training_run_name(config)
     model_save_path = Path(config.model_dir) / training_checkpoint_name(config)
 
@@ -807,6 +935,7 @@ def _train(
         resume_from_checkpoint=config.resume_from_checkpoint,
         latest_checkpoint_frequency=config.latest_checkpoint_frequency,
         keep_checkpoint_steps=config.keep_checkpoint_steps,
+        is_main=is_main,
     )
 
     num_cuda_devices = torch.cuda.device_count()
@@ -821,16 +950,20 @@ def _train(
             "External diagnostics require profile=False (profile.model --external)."
         )
     torch_compile_enabled = (
-        num_cuda_devices == 1
+        num_cuda_devices > 0
+        and not fsdp_enabled
         and config.num_micro_batches == 1
         and not operator_diagnostics
     )
-    if operator_diagnostics:
+    if operator_diagnostics and is_main:
         print(
             "Deep operator diagnostics: eager execution; torch.compile disabled for exact operator attribution."
         )
     torch_compile_mode = config.torch_compile_mode if torch_compile_enabled else None
-    device = "cuda:0" if num_cuda_devices > 0 else "cpu"
+    if num_cuda_devices > 0:
+        device = f"cuda:{local_rank}" if is_distributed else "cuda:0"
+    else:
+        device = "cpu"
 
     completed_model = checkpointer.load_completed_model_if_available(
         device=device,
@@ -841,16 +974,27 @@ def _train(
         checkpointer.close()
         return completed_model
 
-    print(f"Found {num_cuda_devices} CUDA devices; using {device}")
-    if config.num_micro_batches > 1:
-        assert not torch_compile_enabled
-        print("Skipping torch.compile because num_micro_batches > 1.")
+    if is_main:
+        print(f"Found {num_cuda_devices} CUDA devices; using {device}")
+        if config.num_micro_batches > 1:
+            assert not torch_compile_enabled
+            print("Skipping torch.compile because num_micro_batches > 1.")
     base_model = build_model(config, device=device)
     base_model.train()
+    if fsdp_enabled:
+        if is_main:
+            print(
+                f"Using FSDP2 ({config.fsdp}, reshard_after_forward="
+                f"{config.fsdp == 'zero3'}) across {world_size} ranks"
+            )
+        apply_fsdp(
+            base_model,
+            mode=config.fsdp,
+            precision=config.precision,
+            device=device,
+            world_size=world_size,
+        )
     model: torch.nn.Module = base_model
-    if num_cuda_devices > 1:
-        print(f"Using DataParallel across {num_cuda_devices} CUDA devices")
-        model = DataParallel(base_model, device_ids=list(range(num_cuda_devices)))
 
     if optimizer_builder is None:
         optimizer_builder = build_optimizer
@@ -919,6 +1063,8 @@ def _train(
         "deterministic": config.deterministic,
         "torch_compile": torch_compile_enabled,
         "torch_compile_mode": torch_compile_mode,
+        "fsdp": config.fsdp if fsdp_enabled else "none",
+        "world_size": world_size,
         "checkpointing": checkpointer.mode,
         **precision_config(config.precision),
     }
@@ -962,10 +1108,11 @@ def _train(
 
     training_loss = CausalLMTrainingLoss(model)
     if torch_compile_enabled:
-        assert num_cuda_devices == 1
-        print(
-            f"Compiling training loss with torch.compile(mode={torch_compile_mode!r})"
-        )
+        assert not fsdp_enabled
+        if is_main:
+            print(
+                f"Compiling training loss with torch.compile(mode={torch_compile_mode!r})"
+            )
         if compiler_provenance:
             from profile.compiler import compile_with_provenance
 
@@ -973,11 +1120,16 @@ def _train(
         else:
             training_loss = torch.compile(training_loss, mode=torch_compile_mode)
 
+    tracker_config = (
+        config
+        if is_main
+        else replace(config, metrics_backend="none", wandb_online=None)
+    )
     tracker = start_metric_tracker(
-        config,
+        tracker_config,
         name=run_name,
         metadata=run_config,
-        output=metrics_output,
+        output=metrics_output if is_main else None,
         checkpointer=checkpointer,
         cleanup=cleanup,
     )
@@ -990,7 +1142,7 @@ def _train(
     try:
         rms_context = (
             ModuleRMS(base_model, config.module_rms_every)
-            if tracking_enabled and config.module_rms_every is not None
+            if diagnostics_enabled and config.module_rms_every is not None
             else nullcontext()
         )
         sharpness = (
@@ -1033,7 +1185,20 @@ def _train(
                         train_batches
                     )
                     timeline.phase("data_to_device")
-                    input_ids = train_batches[batch_idx].to(device, non_blocking=True)
+                    batch = train_batches[batch_idx]
+                    local_batch = (
+                        torch.tensor_split(batch, world_size, dim=0)[rank]
+                        if world_size > 1
+                        else batch
+                    )
+                    input_ids = local_batch.to(device, non_blocking=True)
+                    if (
+                        isinstance(base_model, FSDPModule)
+                        and config.num_micro_batches > 1
+                    ):
+                        base_model.set_requires_gradient_sync(
+                            micro_batch == config.num_micro_batches - 1
+                        )
                     if torch_compile_enabled and hasattr(
                         torch.compiler,
                         "cudagraph_mark_step_begin",
@@ -1082,8 +1247,10 @@ def _train(
                 completed_training = completed_steps >= end_step
 
                 is_eval_step = (step + 1) % eval_steps == 0 or step == end_step - 1
+                if is_distributed:
+                    dist.all_reduce(current_loss_tensor, op=dist.ReduceOp.AVG)
                 current_loss = None
-                if tracking_enabled or is_eval_step:
+                if tracking_enabled or (is_main and is_eval_step):
                     current_loss = current_loss_tensor.item()
 
                 if tracking_enabled:
@@ -1113,7 +1280,7 @@ def _train(
                     print_str = (
                         f"Step {step + 1}/{end_step}, "
                         f"Progress: {(step + 1) / end_step:.2%}, "
-                        f"Loss: {current_loss:.6f}, "
+                        f"Loss: {0.0 if current_loss is None else current_loss:.6f}, "
                         f"Elapsed: {format_duration(elapsed_seconds)}, "
                         f"ETA: {format_duration(eta_seconds)}"
                     )
@@ -1133,8 +1300,18 @@ def _train(
                             for decay, ema_loss in ema_losses.items():
                                 stats[f"{split}_ema{decay:g}_loss"] = ema_loss
                                 print_str += f", {split} EMA{decay:g}: {ema_loss:.6f}"
-                    print(print_str)
+                    if is_main:
+                        print(print_str)
                     tracker.log(stats, step=step, event="eval")
+
+                stop_requested = interrupt_state.stop_requested
+                if is_distributed:
+                    stop_flag = torch.tensor(
+                        1 if stop_requested else 0, dtype=torch.int64, device=device
+                    )
+                    dist.all_reduce(stop_flag, op=dist.ReduceOp.MAX)
+                    stop_requested = bool(stop_flag.item())
+                    interrupt_state.stop_requested = stop_requested
 
                 checkpoint_saved = checkpointer.maybe_save_training_checkpoint(
                     completed_steps=completed_steps,
@@ -1142,7 +1319,7 @@ def _train(
                     model=base_model,
                     optimizer=optimizer,
                     metrics_run=tracker.checkpoint_state,
-                    force=interrupt_state.stop_requested,
+                    force=stop_requested,
                     extra_state=None
                     if ema is None
                     else {"ema_state": ema.state_dict()},
@@ -1154,14 +1331,15 @@ def _train(
                 if profiler is not None:
                     profiler.step()
 
-                if interrupt_state.stop_requested:
+                if stop_requested:
                     interrupted = True
-                    checkpointer.report_interrupted(
-                        interrupt_state,
-                        completed_steps=completed_steps,
-                        total_steps=end_step,
-                        checkpoint_saved=checkpoint_saved,
-                    )
+                    if is_main:
+                        checkpointer.report_interrupted(
+                            interrupt_state,
+                            completed_steps=completed_steps,
+                            total_steps=end_step,
+                            checkpoint_saved=checkpoint_saved,
+                        )
                     break
     finally:
         checkpointer.close()
@@ -1187,13 +1365,14 @@ def _train(
         "timing/total_seconds": train_end_time - train_start_time,
         "timing/completed_steps": last_completed_step - start_step,
     }
-    print(
-        "Timing summary: "
-        f"startup={timing_stats['timing/startup_seconds']:.2f}s, "
-        f"first_step={timing_stats['timing/first_step_seconds']:.2f}s, "
-        f"training={timing_stats['timing/training_seconds']:.2f}s, "
-        f"total={timing_stats['timing/total_seconds']:.2f}s"
-    )
+    if is_main:
+        print(
+            "Timing summary: "
+            f"startup={timing_stats['timing/startup_seconds']:.2f}s, "
+            f"first_step={timing_stats['timing/first_step_seconds']:.2f}s, "
+            f"training={timing_stats['timing/training_seconds']:.2f}s, "
+            f"total={timing_stats['timing/total_seconds']:.2f}s"
+        )
     tracker.finish(
         timing_stats,
         step=max(last_completed_step - 1, 0),

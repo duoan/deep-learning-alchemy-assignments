@@ -13,12 +13,21 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from types import FrameType, TracebackType
-from typing import TYPE_CHECKING, TypedDict, cast
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 import numpy as np
 import torch
+import torch.distributed as dist
 from numpy.typing import NDArray
 from torch import Tensor, nn
+from torch.distributed.checkpoint.state_dict import (
+    StateDictOptions,
+    get_model_state_dict,
+    get_optimizer_state_dict,
+    set_model_state_dict,
+    set_optimizer_state_dict,
+)
+from torch.distributed.fsdp import FSDPModule
 from torch.optim import Optimizer
 from torch.optim.lr_scheduler import LRScheduler
 
@@ -73,6 +82,51 @@ class TrainingCheckpoint(_OptionalCheckpointState):
     completed_steps: int
     model_state: dict[str, object]
     optimizer_state: dict[str, object]
+
+
+def is_fsdp_module(model: nn.Module) -> bool:
+    return isinstance(model, FSDPModule)
+
+
+def get_training_state_dicts(
+    model: nn.Module, optimizer: Optimizer
+) -> tuple[dict[str, object], dict[str, object]]:
+    if is_fsdp_module(model):
+        options = StateDictOptions(full_state_dict=True, cpu_offload=True)
+        model_state = cast(
+            "dict[str, object]",
+            get_model_state_dict(model, options=options),
+        )
+        optimizer_state = cast(
+            "dict[str, object]",
+            get_optimizer_state_dict(model, optimizer, options=options),
+        )
+        return model_state, optimizer_state
+    return model.state_dict(), optimizer.state_dict()
+
+
+def set_training_state_dicts(
+    model: nn.Module,
+    optimizer: Optimizer,
+    model_state: dict[str, object],
+    optimizer_state: dict[str, object],
+) -> None:
+    if is_fsdp_module(model):
+        options = StateDictOptions(full_state_dict=True, broadcast_from_rank0=True)
+        set_model_state_dict(
+            model,
+            cast("dict[str, Any]", model_state),
+            options=options,
+        )
+        set_optimizer_state_dict(
+            model,
+            optimizer,
+            optim_state_dict=cast("Any", optimizer_state),
+            options=options,
+        )
+        return
+    model.load_state_dict(model_state)
+    optimizer.load_state_dict(optimizer_state)
 
 
 def _to_cpu_snapshot(obj: object) -> object:
@@ -403,6 +457,7 @@ class TrainingCheckpointer:
         latest_checkpoint_frequency: int | None = 1000,
         keep_checkpoint_steps: Iterable[int] = (),
         metadata: Mapping[str, object] | None = None,
+        is_main: bool = True,
     ) -> None:
         self.run_dir = Path(run_dir)
         self.run_name = run_name
@@ -420,9 +475,13 @@ class TrainingCheckpointer:
         self.step_checkpoints_enabled = save_model and bool(self.keep_checkpoint_steps)
         self.enabled = self.latest_enabled or self.step_checkpoints_enabled
         self.metadata = metadata or {}
-        self.manager = AsyncCheckpointManager(self.run_dir, enabled=self.enabled)
+        self.is_main = is_main
+        self.manager = AsyncCheckpointManager(
+            self.run_dir, enabled=self.enabled and self.is_main
+        )
         self.latest_checkpoint: TrainingCheckpoint | None = None
-        self.manager.cleanup_stale_temp_files()
+        if self.is_main:
+            self.manager.cleanup_stale_temp_files()
 
     @property
     def mode(self) -> str:
@@ -489,8 +548,53 @@ class TrainingCheckpointer:
         if not (self.resume_from_checkpoint and self.latest_enabled):
             return 0
 
-        checkpoint = self.manager.load_latest()
+        checkpoint = self.manager.load_latest() if self.is_main else None
         self.latest_checkpoint = checkpoint
+        if is_fsdp_module(model):
+            meta_list: list[dict[str, object] | None] = [
+                None
+                if checkpoint is None
+                else {
+                    "version": checkpoint.get("version"),
+                    "completed_steps": int(checkpoint["completed_steps"]),
+                    "checkpoint_run_name": checkpoint.get("metadata", {}).get(
+                        "run_name"
+                    ),
+                    "rng_state": checkpoint.get("rng_state"),
+                }
+            ]
+            dist.broadcast_object_list(meta_list, src=0)
+            meta = meta_list[0]
+            if meta is None:
+                return 0
+            version = meta["version"]
+            if version != CHECKPOINT_VERSION:
+                raise ValueError(f"Unsupported checkpoint version: {version}")
+            checkpoint_run_name = meta["checkpoint_run_name"]
+            if checkpoint_run_name is not None and checkpoint_run_name != self.run_name:
+                raise ValueError(
+                    f"Checkpoint run_name mismatch: {checkpoint_run_name} != {self.run_name}"
+                )
+            start_step = int(cast(int, meta["completed_steps"]))
+            if start_step > total_steps:
+                raise ValueError(
+                    f"Checkpoint completed_steps={start_step} exceeds submitted "
+                    f"total_steps={total_steps}"
+                )
+            set_training_state_dicts(
+                model,
+                optimizer,
+                checkpoint["model_state"] if checkpoint is not None else {},
+                checkpoint["optimizer_state"] if checkpoint is not None else {},
+            )
+            set_scheduler_to_completed_steps(scheduler, start_step)
+            restore_rng_state(cast("RNGState | None", meta["rng_state"]))
+            if self.is_main:
+                print(
+                    f"Resuming training from completed step {start_step}/{total_steps}"
+                )
+            return start_step
+
         if checkpoint is None:
             return 0
 
@@ -551,7 +655,7 @@ class TrainingCheckpointer:
         return None
 
     def write_metrics_run_state(self, metrics_run: _MetricsRun) -> None:
-        if self.latest_enabled:
+        if self.is_main and self.latest_enabled:
             self.manager.write_run_state(
                 {
                     "metrics_run": metrics_run,
@@ -586,11 +690,15 @@ class TrainingCheckpointer:
         if not (should_save_latest or should_save_step):
             return False
 
+        model_state, optimizer_state = get_training_state_dicts(model, optimizer)
+        if not self.is_main:
+            return False
+
         payload: TrainingCheckpoint = {
             "version": CHECKPOINT_VERSION,
             "completed_steps": completed_steps,
-            "model_state": model.state_dict(),
-            "optimizer_state": optimizer.state_dict(),
+            "model_state": model_state,
+            "optimizer_state": optimizer_state,
             "rng_state": capture_rng_state(),
             "metrics_run": metrics_run,
             "metadata": self.metadata,
@@ -615,9 +723,23 @@ class TrainingCheckpointer:
         total_steps: int,
     ) -> None:
         if self.save_model and completed_training:
-            print(f"Saving model to {self.run_dir}")
-            save_model(model, self.run_dir, metadata=self.metadata)
+            model_state: Mapping[str, object] | None = None
+            if is_fsdp_module(model):
+                model_state = get_model_state_dict(
+                    model,
+                    options=StateDictOptions(full_state_dict=True, cpu_offload=True),
+                )
+            if self.is_main:
+                print(f"Saving model to {self.run_dir}")
+                save_model(
+                    model,
+                    self.run_dir,
+                    metadata=self.metadata,
+                    model_state=model_state,
+                )
         elif self.save_model:
+            if not self.is_main:
+                return
             checkpoint_message = "no training checkpoint is configured"
             if self.latest_enabled:
                 checkpoint_message = (
@@ -631,7 +753,7 @@ class TrainingCheckpointer:
                 f"Not saving final model because training stopped at step "
                 f"{last_completed_step}/{total_steps}; {checkpoint_message}"
             )
-        else:
+        elif self.is_main:
             print("Not saving model since save_model is False")
 
     def report_interrupted(
