@@ -43,3 +43,9 @@ select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["profile"]
+
+[tool.pytest.ini_options]
+markers = [
+    "slow: slow or heavy integration tests disabled by default (run with -m slow)",
+]
+addopts = "-m 'not slow'"

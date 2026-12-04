@@ -5,6 +5,7 @@ import pytest
 from train import TrainConfig
 
 
+@pytest.mark.slow
 def test_local_launcher_trains_in_order_without_modal(monkeypatch):
     import modal_train
 
