@@ -1,8 +1,6 @@
 # CS312 Course Materials Index
 
-Organized by assignment scope from the [course website](https://deep-learning-alchemy.github.io/). Papers are assigned to lectures according to the reading lists in the course schedule. Last verified: 2026-11-12.
-
-All 64 original files have been retained, including 25 arXiv papers that have been renamed. The contents of the PDFs, PPTX files, and saved web resources are unchanged.
+This archive follows the Fall 2026 schedule and reading lists. Last verified on 2026-12-06. [Official course site](https://deep-learning-alchemy.github.io/)
 
 ## Directory Structure and Naming
 
@@ -10,22 +8,22 @@ All 64 original files have been retained, including 25 arXiv papers that have be
 - Papers are stored in each lecture's `papers/` directory. Quizzes and answer slides are stored in the assignment's `quizzes/` directory.
 - LLMs 101 materials are stored in A1's `supplementary/` directory. The saved Muon web page and its complete resource directory are stored in Lecture 04's `readings/` directory.
 - Paper filenames follow `Lecture NN <lecture name> - <full paper title> - <original arXiv basename>.pdf`. The arXiv version number is retained. Colons and question marks in titles are replaced with ` - `.
-- Original paths, new paths, and SHA-256 hashes are recorded in [file_manifest.json](file_manifest.json).
+- Local paths, SHA-256 hashes, and source URLs where available are recorded in [file_manifest.json](file_manifest.json).
 
-| Assignment | Scope | Lectures | Directory |
-| --- | --- | --- | --- |
-| A1 | Basics: Hyperparameter tuning and scaling | 01, 02 | [a1_basics](a1_basics/) |
-| A2 | Optimization 1: Hyperparameter invariants | 03, 04 | [a2_hyperparameter_scaling](a2_hyperparameter_scaling/) |
-| A3 | Optimization 2: Loss landscapes | 05, 06 | [a3_optimization2](a3_optimization2/) |
-| A4 | Architecture 1: Stability across depth/time | 07, 08 | [a4_stability](a4_stability/) |
-| A5 | Architecture 2: Extending model capacity | 09 | [a5_capacity](a5_capacity/) |
-| A6 | Generalization: Data-efficient algorithms | 10 | [a6_generalization](a6_generalization/) |
+| Assignment | Scope | Lectures | Local directory | Quiz materials |
+| --- | --- | --- | --- | --- |
+| [A1 PDF](a1_basics/a1_basics.pdf) | Basics: Hyperparameter tuning and scaling | 01, 02 | [a1_basics](a1_basics/) | [Questions](a1_basics/quizzes/basics_prediction_quiz.pdf) · [Answer slides](a1_basics/quizzes/basics_answer_slides.pdf) |
+| [A2 PDF](a2_hyperparameter_scaling/a2_hyperparameter_scaling.pdf) | Optimization 1: Hyperparameter invariants | 03, 04 | [a2_hyperparameter_scaling](a2_hyperparameter_scaling/) | [Questions](a2_hyperparameter_scaling/quizzes/hyperparameter_scaling_prediction_quiz.pdf) · [Answer slides](a2_hyperparameter_scaling/quizzes/hyperparameter_scaling_answer_slides.pdf) |
+| [A3 PDF](a3_optimization2/a3_optimization2.pdf) | Optimization 2: Loss landscapes | 05, 06 | [a3_optimization2](a3_optimization2/) | [Questions](a3_optimization2/quizzes/optimization2_prediction_quiz.pdf) · [Answer slides](a3_optimization2/quizzes/optimization2_answer_slides.pdf) |
+| [A4 PDF](a4_stability/a4_architecture1.pdf) | Architecture 1: Stability across depth/time | 07, 08 | [a4_stability](a4_stability/) | [Questions](a4_stability/quizzes/stability_prediction_quiz.pdf) · [Answer slides](a4_stability/quizzes/stability_answer_slides.pdf) |
+| [A5 PDF](a5_capacity/a5_capacity.pdf) | Architecture 2: Extending model capacity | 09 | [a5_capacity](a5_capacity/) | [Questions](a5_capacity/quizzes/capacity_prediction_quiz.pdf) · [Answer slides](a5_capacity/quizzes/capacity_answer_slides.pdf) |
+| [A6 PDF](a6_generalization/a6_generalization.pdf) | Generalization: Data-efficient algorithms | 10, 11 | [a6_generalization](a6_generalization/) | [Questions](a6_generalization/quizzes/generalization_prediction_quiz.pdf) · [Answer slides](a6_generalization/quizzes/generalization_answer_slides.pdf) |
+| [A7 PDF](a7_exotic_rl/a7_exotic_rl.pdf) | Exotic — Reinforcement Learning | 12 | [a7_exotic_rl](a7_exotic_rl/) | [Answer slides](a7_exotic_rl/quizzes/reinforcement_learning_answer_slides.pdf) |
 
-## Course Materials Not Available Locally
+## Materials Still Pending on the Course Site
 
-- Lecture 02 slides were missing from the original local directory. See the [official PDF](https://deep-learning-alchemy.github.io/assets/slides/lecture_02.pdf). All three assigned papers are available locally.
-- Lecture 03's [Weight decay blog](https://whenwen.github.io/wd_blog/public/weight-decay-part-2.html) and Lecture 08's [DeltaNet Explained](https://sustcsonglin.github.io/blog/2024/deltanet-1/) were not present in the original directory.
-- As of the verification date, the website lists the November 17 Generalization lecture materials and A7 Exotic materials as TBA. No corresponding files are available locally.
+- Lecture recordings and the YouTube playlist are listed as TBA.
+- The December 3 quiz entry provides answer slides only.
 
 ## Lectures and Papers
 
@@ -39,9 +37,11 @@ All 64 original files have been retained, including 25 arXiv papers that have be
 
 2026-09-24 · [Local directory](a1_basics/lecture_02_basics/)
 
+- Slides: [PDF](a1_basics/lecture_02_basics/lecture_02.pdf)
 - [Predictable Scale: Part I, Step Law -- Optimal Hyperparameter Scaling Law in Large Language Model Pretraining](a1_basics/lecture_02_basics/papers/Lecture%2002%20Basics%20-%20Predictable%20Scale%20-%20Part%20I%2C%20Step%20Law%20--%20Optimal%20Hyperparameter%20Scaling%20Law%20in%20Large%20Language%20Model%20Pretraining%20-%202503.04715v7.pdf) · [arXiv 2503.04715v7](https://arxiv.org/abs/2503.04715v7)
 - [Scaling Laws for Neural Language Models](a1_basics/lecture_02_basics/papers/Lecture%2002%20Basics%20-%20Scaling%20Laws%20for%20Neural%20Language%20Models%20-%202001.08361v1.pdf) · [arXiv 2001.08361v1](https://arxiv.org/abs/2001.08361v1)
 - [Nondeterminism and Instability in Neural Network Optimization](a1_basics/lecture_02_basics/papers/Lecture%2002%20Basics%20-%20Nondeterminism%20and%20Instability%20in%20Neural%20Network%20Optimization%20-%202103.04514v3.pdf) · [arXiv 2103.04514v3](https://arxiv.org/abs/2103.04514v3)
+- Supplementary paper: [Fantastic Pretraining Optimizers and Where to Find Them](a1_basics/lecture_02_basics/papers/Lecture%2002%20Bascis%20-%20Fantastic%20Pretraining%20Optimizers%20and%20Where%20to%20Find%20Them%20-%202509.02046v3.pdf) · [arXiv 2509.02046v3](https://arxiv.org/abs/2509.02046v3)
 
 ### Lecture 03: Optimizers 1: Invariances (and Hyperparameters)
 
@@ -51,7 +51,7 @@ All 64 original files have been retained, including 25 arXiv papers that have be
 - Slides: [PPTX](a2_hyperparameter_scaling/lecture_03_optimizer_invariances/lecture_03.pptx)
 - [Which Algorithmic Choices Matter at Which Batch Sizes? Insights From a Noisy Quadratic Model](a2_hyperparameter_scaling/lecture_03_optimizer_invariances/papers/Lecture%2003%20Optimizers%201%20-%20Invariances%20%28and%20Hyperparameters%29%20-%20Which%20Algorithmic%20Choices%20Matter%20at%20Which%20Batch%20Sizes%20-%20Insights%20From%20a%20Noisy%20Quadratic%20Model%20-%201907.04164v2.pdf) · [arXiv 1907.04164v2](https://arxiv.org/abs/1907.04164v2)
 - [Fantastic Pretraining Optimizers and Where to Find Them II: Hyperball Optimization](a2_hyperparameter_scaling/lecture_03_optimizer_invariances/papers/Lecture%2003%20Optimizers%201%20-%20Invariances%20%28and%20Hyperparameters%29%20-%20Fantastic%20Pretraining%20Optimizers%20and%20Where%20to%20Find%20Them%20II%20-%20Hyperball%20Optimization%20-%202606.16899v2.pdf) · [arXiv 2606.16899v2](https://arxiv.org/abs/2606.16899v2)
-- Supplementary reading: [Weight decay blog (online)](https://whenwen.github.io/wd_blog/public/weight-decay-part-2.html)
+- Supplementary reading: [The Hitchhiker’s Guide to the Weight Norm Theory (offline PDF)](a2_hyperparameter_scaling/lecture_03_optimizer_invariances/readings/weight_decay_part_2.pdf) · [Interactive article](https://whenwen.github.io/wd_blog/public/weight-decay-part-2.html)
 
 ### Lecture 04: Optimizers 1: Parametrization and Preconditioning
 
@@ -97,7 +97,7 @@ All 64 original files have been retained, including 25 arXiv papers that have be
 - Slides: [PDF](a4_stability/lecture_08_signal_propagation_in_time/lecture_08.pdf)
 - [On the difficulty of training Recurrent Neural Networks](a4_stability/lecture_08_signal_propagation_in_time/papers/Lecture%2008%20Architecture%201%20-%20Signal%20Propagation%20in%20Time%20-%20On%20the%20difficulty%20of%20training%20Recurrent%20Neural%20Networks%20-%201211.5063v2.pdf) · [arXiv 1211.5063v2](https://arxiv.org/abs/1211.5063v2)
 - [When Attention Sink Emerges in Language Models: An Empirical View](a4_stability/lecture_08_signal_propagation_in_time/papers/Lecture%2008%20Architecture%201%20-%20Signal%20Propagation%20in%20Time%20-%20When%20Attention%20Sink%20Emerges%20in%20Language%20Models%20-%20An%20Empirical%20View%20-%202410.10781v2.pdf) · [arXiv 2410.10781v2](https://arxiv.org/abs/2410.10781v2)
-- Supplementary reading: [DeltaNet Explained (online)](https://sustcsonglin.github.io/blog/2024/deltanet-1/)
+- Supplementary reading: [DeltaNet Explained (Part I) (offline PDF)](a4_stability/lecture_08_signal_propagation_in_time/readings/deltanet_explained_part_1.pdf) · [Original article](https://sustcsonglin.github.io/blog/2024/deltanet-1/)
 
 ### Lecture 09: Architecture 2: Expressivity
 
@@ -117,3 +117,15 @@ All 64 original files have been retained, including 25 arXiv papers that have be
 - [Surprises in High-Dimensional Ridgeless Least Squares Interpolation](a6_generalization/lecture_10_regularization_and_fine_tuning/papers/Lecture%2010%20Generalization%20Lecture%201%20-%20Regularization%20and%20fine-tuning%20-%20Surprises%20in%20High-Dimensional%20Ridgeless%20Least%20Squares%20Interpolation%20-%201903.08560v5.pdf) · [arXiv 1903.08560v5](https://arxiv.org/abs/1903.08560v5)
 - [Pre-training under infinite compute](a6_generalization/lecture_10_regularization_and_fine_tuning/papers/Lecture%2010%20Generalization%20Lecture%201%20-%20Regularization%20and%20fine-tuning%20-%20Pre-training%20under%20infinite%20compute%20-%202509.14786v1.pdf) · [arXiv 2509.14786v1](https://arxiv.org/abs/2509.14786v1)
 - [Scaling Laws for Transfer](a6_generalization/lecture_10_regularization_and_fine_tuning/papers/Lecture%2010%20Generalization%20Lecture%201%20-%20Regularization%20and%20fine-tuning%20-%20Scaling%20Laws%20for%20Transfer%20-%202102.01293v1.pdf) · [arXiv 2102.01293v1](https://arxiv.org/abs/2102.01293v1)
+
+### Lecture 11: Generalization Lecture 2 - Compression
+
+2026-11-17 · [Local directory](a6_generalization/lecture_11_compression/)
+
+- Slides: [PDF](a6_generalization/lecture_11_compression/lecture_11.pdf)
+
+### Lecture 12: Exotic - Reinforcement Learning
+
+2026-12-01 · [Local directory](a7_exotic_rl/lecture_12_reinforcement_learning/)
+
+- Slides: [PDF](a7_exotic_rl/lecture_12_reinforcement_learning/lecture_12.pdf)

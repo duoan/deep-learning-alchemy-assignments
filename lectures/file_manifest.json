@@ -46,7 +46,15 @@
       "directory": "a6_generalization",
       "scope": "Generalization: Data-efficient algorithms",
       "lectures": [
-        10
+        10,
+        11
+      ]
+    },
+    {
+      "directory": "a7_exotic_rl",
+      "scope": "Exotic — Reinforcement Learning",
+      "lectures": [
+        12
       ]
     }
   ],
@@ -254,6 +262,20 @@
           "path": "a6_generalization/lecture_10_regularization_and_fine_tuning/papers/Lecture 10 Generalization Lecture 1 - Regularization and fine-tuning - Scaling Laws for Transfer - 2102.01293v1.pdf"
         }
       ]
+    },
+    {
+      "number": 11,
+      "date": "2026-11-17",
+      "title": "Generalization Lecture 2 - Compression",
+      "directory": "a6_generalization/lecture_11_compression",
+      "papers": []
+    },
+    {
+      "number": 12,
+      "date": "2026-12-01",
+      "title": "Exotic - Reinforcement Learning",
+      "directory": "a7_exotic_rl/lecture_12_reinforcement_learning",
+      "papers": []
     }
   ],
   "files": [
@@ -856,6 +878,111 @@
       "kind": "reading",
       "lecture": 4,
       "source_url": "https://kellerjordan.github.io/posts/muon/"
+    },
+    {
+      "path": "lectures/a1_basics/lecture_02_basics/lecture_02.pdf",
+      "size": 4831313,
+      "sha256": "cb026804506fa4872d2e3c4a9646502a77940ded616b999882a1eba160b825b8",
+      "destination": "lectures/a1_basics/lecture_02_basics/lecture_02.pdf",
+      "kind": "slides",
+      "lecture": 2,
+      "source_url": "https://deep-learning-alchemy.github.io/assets/slides/lecture_02.pdf"
+    },
+    {
+      "path": "lectures/a6_generalization/lecture_11_compression/lecture_11.pdf",
+      "size": 5972035,
+      "sha256": "8cae11ee1f444f4fa4a9fa227eb03fbdea46ea724bc97a25079947a8c411f6b5",
+      "destination": "lectures/a6_generalization/lecture_11_compression/lecture_11.pdf",
+      "kind": "slides",
+      "lecture": 11,
+      "source_url": "https://deep-learning-alchemy.github.io/assets/slides/lecture_11.pdf"
+    },
+    {
+      "path": "lectures/a7_exotic_rl/lecture_12_reinforcement_learning/lecture_12.pdf",
+      "size": 5393504,
+      "sha256": "db0b5271e4acb030fd2d9347c62b41308e704d38d3cee04fc4b4d9eb8ba291e1",
+      "destination": "lectures/a7_exotic_rl/lecture_12_reinforcement_learning/lecture_12.pdf",
+      "kind": "slides",
+      "lecture": 12,
+      "source_url": "https://deep-learning-alchemy.github.io/assets/slides/lecture_12.pdf"
+    },
+    {
+      "path": "lectures/a7_exotic_rl/a7_exotic_rl.pdf",
+      "size": 216495,
+      "sha256": "5c3fe434bcecab71a40400e5070433bc353660aff53854783b74f91e7cbaae23",
+      "destination": "lectures/a7_exotic_rl/a7_exotic_rl.pdf",
+      "kind": "assignment",
+      "source_url": "https://deep-learning-alchemy.github.io/assets/assignments/a7_exotic_rl.pdf"
+    },
+    {
+      "path": "lectures/a5_capacity/quizzes/capacity_prediction_quiz.pdf",
+      "size": 776459,
+      "sha256": "b20958a9a0a08a95371b9be06de6260db5aac5e44e8c630cc5c2835a8fc28845",
+      "destination": "lectures/a5_capacity/quizzes/capacity_prediction_quiz.pdf",
+      "kind": "quiz",
+      "source_url": "https://deep-learning-alchemy.github.io/assets/quizzes/capacity_prediction_quiz.pdf"
+    },
+    {
+      "path": "lectures/a5_capacity/quizzes/capacity_answer_slides.pdf",
+      "size": 4092425,
+      "sha256": "6eee11e5f1de8bf692e985c030b53e0caa318ef5a36c42a0cdd2ee732b2489d8",
+      "destination": "lectures/a5_capacity/quizzes/capacity_answer_slides.pdf",
+      "kind": "quiz",
+      "source_url": "https://deep-learning-alchemy.github.io/assets/quizzes/capacity_answer_slides.pdf"
+    },
+    {
+      "path": "lectures/a6_generalization/quizzes/generalization_prediction_quiz.pdf",
+      "size": 600024,
+      "sha256": "84bf13552cc30c3a5ed8957178beb928966644e7a89d7de27c5c496b810b3c5d",
+      "destination": "lectures/a6_generalization/quizzes/generalization_prediction_quiz.pdf",
+      "kind": "quiz",
+      "source_url": "https://deep-learning-alchemy.github.io/assets/quizzes/generalization_prediction_quiz.pdf"
+    },
+    {
+      "path": "lectures/a6_generalization/quizzes/generalization_answer_slides.pdf",
+      "size": 5673096,
+      "sha256": "3487a046566328ae2abfc8e9682643a5df1b06dcb82001beb4f981fb387000fb",
+      "destination": "lectures/a6_generalization/quizzes/generalization_answer_slides.pdf",
+      "kind": "quiz",
+      "source_url": "https://deep-learning-alchemy.github.io/assets/quizzes/generalization_answer_slides.pdf"
+    },
+    {
+      "path": "lectures/a7_exotic_rl/quizzes/reinforcement_learning_answer_slides.pdf",
+      "size": 3542393,
+      "sha256": "dcc44c2f4b4e29adc56305dbbf45248afca8ab57258eab0b13b1d82971ba3db3",
+      "destination": "lectures/a7_exotic_rl/quizzes/reinforcement_learning_answer_slides.pdf",
+      "kind": "quiz",
+      "source_url": "https://deep-learning-alchemy.github.io/assets/quizzes/reinforcement_learning_answer_slides.pdf"
+    },
+    {
+      "path": "lectures/a1_basics/lecture_02_basics/papers/Lecture 02 Bascis - Fantastic Pretraining Optimizers and Where to Find Them - 2509.02046v3.pdf",
+      "size": 1468353,
+      "sha256": "c9fad29244fb6019ea1cc7e73ed487133c5e2fefbe8a0e5c72966e3ed58197fb",
+      "destination": "lectures/a1_basics/lecture_02_basics/papers/Lecture 02 Bascis - Fantastic Pretraining Optimizers and Where to Find Them - 2509.02046v3.pdf",
+      "kind": "paper",
+      "lecture": 2,
+      "title": "Fantastic Pretraining Optimizers and Where to Find Them",
+      "arxiv": "2509.02046v3",
+      "supplementary": true,
+      "source_url": "https://arxiv.org/abs/2509.02046v3"
+    },
+    {
+      "path": "lectures/a2_hyperparameter_scaling/lecture_03_optimizer_invariances/readings/weight_decay_part_2.pdf",
+      "size": 19651738,
+      "sha256": "0178de78a9853ae58916eeded0a234888e69c2b1dad26da6e0aca64a78a35e74",
+      "destination": "lectures/a2_hyperparameter_scaling/lecture_03_optimizer_invariances/readings/weight_decay_part_2.pdf",
+      "kind": "reading",
+      "lecture": 3,
+      "source_url": "https://whenwen.github.io/wd_blog/public/weight-decay-part-2.html"
+    },
+    {
+      "path": "lectures/a4_stability/lecture_08_signal_propagation_in_time/readings/deltanet_explained_part_1.pdf",
+      "size": 690829,
+      "sha256": "a752c9765f06ddc76b1a3d1b3c95312a86badd70b4ac716c969b35a4b85568fb",
+      "destination": "lectures/a4_stability/lecture_08_signal_propagation_in_time/readings/deltanet_explained_part_1.pdf",
+      "kind": "reading",
+      "lecture": 8,
+      "source_url": "https://sustcsonglin.github.io/blog/2024/deltanet-1/"
     }
   ]
 }
