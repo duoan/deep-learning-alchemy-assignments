@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -271,32 +272,46 @@ def _modal(*args: str) -> str:
     return done.stdout
 
 
-def _list_dir(volume: str, path: str) -> list[str]:
-    return [
-        entry["filename"] for entry in json.loads(_modal("ls", "--json", volume, path))
-    ]
+def _list_dir(volume: str, path: str) -> list[dict[str, str]]:
+    return json.loads(_modal("ls", "--json", volume, path))
+
+
+def _is_fresh(local: Path, entry: dict[str, str]) -> bool:
+    """True when ``local`` was downloaded after the remote file's last write.
+
+    Modal reports modification times only to the minute, in local time, so a
+    copy counts as fresh only if it is at least a minute newer than that stamp.
+    """
+    if not local.exists():
+        return False
+    stamp = entry.get("created_modified")
+    if stamp is None:
+        return True
+    modified = datetime.strptime(stamp.rsplit(" ", 1)[0], "%Y-%m-%d %H:%M")
+    return local.stat().st_mtime >= modified.timestamp() + 60
 
 
 def sync_volume(volume: str, cache: Path) -> None:
-    """Mirror metrics JSONL and checkpoint metadata, skipping cached files."""
-    wanted: list[str] = []
+    """Mirror metrics JSONL and checkpoint metadata, skipping fresh cached files."""
+    wanted: list[dict[str, str]] = []
     for folder in _list_dir(volume, "/metrics"):
-        wanted += _list_dir(volume, f"/{folder}")
+        wanted += _list_dir(volume, f"/{folder['filename']}")
     for folder in _list_dir(volume, "/ckpts"):
         # Unfinished or diverged runs leave checkpoints without metadata.json.
         wanted += [
-            name
-            for name in _list_dir(volume, f"/{folder}")
-            if name.endswith("/metadata.json")
+            entry
+            for entry in _list_dir(volume, f"/{folder['filename']}")
+            if entry["filename"].endswith("/metadata.json")
         ]
     failures = []
-    for remote in wanted:
+    for entry in wanted:
+        remote = entry["filename"]
         local = cache / remote
-        if local.exists():
+        if _is_fresh(local, entry):
             continue
         local.parent.mkdir(parents=True, exist_ok=True)
         try:
-            _modal("get", volume, f"/{remote}", str(local))
+            _modal("get", volume, f"/{remote}", str(local), "--force")
         except RuntimeError as error:
             failures.append(remote)
             print(f"failed to fetch {remote}: {error}", file=sys.stderr)

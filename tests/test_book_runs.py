@@ -1,5 +1,7 @@
 import json
 import math
+import os
+from datetime import datetime
 from pathlib import Path
 
 from book.tools.runs import (
@@ -164,6 +166,44 @@ def test_sync_skips_checkpoints_without_metadata(tmp_path: Path, monkeypatch) ->
     monkeypatch.setattr(runs, "_modal", fake_modal)
     runs.sync_volume("vol", tmp_path)
     assert sorted(fetched) == ["/ckpts/done/metadata.json", "/metrics/fc-1/a.jsonl"]
+
+
+def test_sync_refetches_files_written_after_the_cached_copy(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from book.tools import runs
+
+    # A copy fetched while its run was still training must not be kept forever.
+    modified = {
+        "metrics/fc-1/partial.jsonl": "2026-12-07 22:39 CST",
+        "metrics/fc-1/settled.jsonl": "2026-12-07 20:00 CST",
+    }
+    listing = {
+        "/metrics": [{"filename": "metrics/fc-1"}],
+        "/metrics/fc-1": [
+            {"filename": name, "created_modified": stamp}
+            for name, stamp in modified.items()
+        ],
+        "/ckpts": [],
+    }
+    downloaded_at = datetime(2026, 12, 7, 22, 39, 28).timestamp()
+    for name in modified:
+        cached = tmp_path / name
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        cached.write_text("{}")
+        os.utime(cached, (downloaded_at, downloaded_at))
+    fetched: list[str] = []
+
+    def fake_modal(*args: str) -> str:
+        if args[0] == "ls":
+            return json.dumps(listing[args[-1]])
+        fetched.append(args[2])
+        Path(args[3]).write_text("{}")
+        return ""
+
+    monkeypatch.setattr(runs, "_modal", fake_modal)
+    runs.sync_volume("vol", tmp_path)
+    assert fetched == ["/metrics/fc-1/partial.jsonl"]
 
 
 def test_compact_rms_keeps_block_level_modules_and_thins_steps() -> None:
