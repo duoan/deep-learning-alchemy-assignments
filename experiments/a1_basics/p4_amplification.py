@@ -4,6 +4,9 @@ from train import TrainConfig
 RUNS = [
     TrainConfig(deterministic=True),
     TrainConfig(deterministic=True, perturb_one_token=True),
+    # Bitwise rerun of the baseline: any loss gap here is the noise floor
+    # against which the one-token perturbation is measured.
+    TrainConfig(deterministic=True, run_name_suffix="rerun"),
 ]
 
 

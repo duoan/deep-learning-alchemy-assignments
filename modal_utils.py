@@ -93,6 +93,10 @@ IGNORED_SOURCE_PARTS = {
     "slurmjobs",
     "temp_scripts",
     "wandb",
+    # Book sources, lecture PDFs, and agent scratch space are not needed for training.
+    ".superpowers",
+    "book",
+    "lectures",
 }
 IGNORED_SOURCE_NAMES = {
     ".env",
@@ -124,7 +128,8 @@ def ignore_source_path(path: Path) -> bool:
 def build_image(*, include_tests: bool = False) -> modal.Image:
     image = (
         modal.Image.debian_slim(python_version="3.11")
-        .apt_install("wget", "gzip")
+        # git is required to install git-sourced dependencies such as trainxray.
+        .apt_install("wget", "gzip", "git")
         .uv_sync(uv_project_dir=str(REPO_ROOT))
         .workdir(str(MODAL_REPO_DIR))
         .env(

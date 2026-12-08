@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-12-07T22:45:31.555979</dc:date>
+    <dc:date>2026-12-07T23:07:46.708992</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -37,16 +37,16 @@ L 33.711328 18.971406
 z
 " style="fill: #ffffff"/>
    </g>
-   <g clip-path="url(#pcbcad66472)">
+   <g clip-path="url(#p435fbba887)">
     <image xlink:href="data:image/png;base64,
-iVBORw0KGgoAAAANSUhEUgAAAR4AAAD3CAYAAADL9TsoAAAD0UlEQVR4nO3WMWpVURhGUa8JFha+zsZYW0rAwkYQJCMIOIG0jsDCQShI5pCAQ9DKQqysAynshTRCEL0WTsGzD9ysNYLvcd/Z/MutG+D+y7N19obRHj9/MXtC4svZ6ewJw119fL3M3jDa7dkDgJtHeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiC3zB5QOHr/Y529YbSTp3dnT0h8vryePWG4t8e7zb9LFw+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+Q27/37M06e8RoR4/uzJ4w3IPd3uwJicOD7X/LV+dXm3+TLh4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QW2YP4P/4+v33OntD4cnDPf/ZDXDxADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwALll9oDCp4tf6+wNo/3Z/C/858O3n7MnDPfueLf5d+niAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwALm/b+0ir4ywf+IAAAAASUVORK5CYII=" id="imagec9be2121cd" transform="scale(1 -1) translate(0 -177.84)" x="33.711328" y="-18.539406" width="205.92" height="177.84"/>
+iVBORw0KGgoAAAANSUhEUgAAAR4AAAD3CAYAAADL9TsoAAAD4ElEQVR4nO3WMYpUQRhG0W5HDAzszESNDUUwMBEEmRUMuAFTV2DgIhRk9jCCS9DIQIyMBQPBUOhEEHHawB28gls8+pwVfBQ/l9puVu7m04vD7A1L3Xv8ZPaEIZ8uzmdPGLJ//2I7e8OxujJ7AHB8hAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFy29kDRp2++XmYvWGpZw+vz54w5OO337MnDHl1tlv9/a+VHw+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+Qu3rj0cvD7BEjTu9emz1hsVu7k9kThty/vd6332w2m+dv96u9/R/7y9kThvjxADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gNx29oBj9vn738PsDSMe3DlxPyzixwPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPktrMHjPrw9c9h9oalLle7/L93X37NnjDk9dlu9fe/Vn48QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeICc8QE54gJzwADnhAXLCA+SEB8gJD5ATHiAnPEBOeICc8AA54QFywgPkhAfICQ+QEx4gJzxATniAnPAAOeEBcsID5IQHyAkPkBMeIPcPHsMlhCsNXSQAAAAASUVORK5CYII=" id="imagefb6e9aacdb" transform="scale(1 -1) translate(0 -177.84)" x="33.711328" y="-18.539406" width="205.92" height="177.84"/>
    </g>
    <g id="matplotlib.axis_1">
     <g id="xtick_1">
      <g id="line2d_1"/>
      <g id="text_1">
       <!-- 0.0003 -->
-      <g style="fill: #666666" transform="translate(41.214166 206.474875) scale(0.085 -0.085)">
+      <g style="fill: #666666" transform="translate(37.791766 206.474875) scale(0.085 -0.085)">
        <defs>
         <path id="UbuntuSans-Regular-30" d="M 1805 -96 
 Q 1350 -96 1027 173 
@@ -140,7 +140,7 @@ z
      <g id="line2d_2"/>
      <g id="text_2">
       <!-- 0.001 -->
-      <g style="fill: #666666" transform="translate(84.680231 206.474875) scale(0.085 -0.085)">
+      <g style="fill: #666666" transform="translate(74.413031 206.474875) scale(0.085 -0.085)">
        <defs>
         <path id="UbuntuSans-Regular-31" d="M 1818 0 
 L 1818 3731 
@@ -168,7 +168,7 @@ z
      <g id="line2d_3"/>
      <g id="text_3">
       <!-- 0.003 -->
-      <g style="fill: #666666" transform="translate(125.749031 206.474875) scale(0.085 -0.085)">
+      <g style="fill: #666666" transform="translate(108.637031 206.474875) scale(0.085 -0.085)">
        <use xlink:href="#UbuntuSans-Regular-30"/>
        <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
        <use xlink:href="#UbuntuSans-Regular-30" transform="translate(80.999985 0)"/>
@@ -181,7 +181,7 @@ z
      <g id="line2d_4"/>
      <g id="text_4">
       <!-- 0.009 -->
-      <g style="fill: #666666" transform="translate(166.817831 206.474875) scale(0.085 -0.085)">
+      <g style="fill: #666666" transform="translate(142.861031 206.474875) scale(0.085 -0.085)">
        <defs>
         <path id="UbuntuSans-Regular-39" d="M 621 -13 
 L 602 384 
@@ -233,7 +233,7 @@ z
      <g id="line2d_5"/>
      <g id="text_5">
       <!-- 0.027 -->
-      <g style="fill: #666666" transform="translate(207.886631 206.474875) scale(0.085 -0.085)">
+      <g style="fill: #666666" transform="translate(177.085031 206.474875) scale(0.085 -0.085)">
        <defs>
         <path id="UbuntuSans-Regular-32" d="M 499 0 
 Q 499 19 496 64 
@@ -292,7 +292,19 @@ z
       </g>
      </g>
     </g>
-    <g id="text_6">
+    <g id="xtick_6">
+     <g id="line2d_6"/>
+     <g id="text_6">
+      <!-- 0.03 -->
+      <g style="fill: #666666" transform="translate(213.706297 206.474875) scale(0.085 -0.085)">
+       <use xlink:href="#UbuntuSans-Regular-30"/>
+       <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
+       <use xlink:href="#UbuntuSans-Regular-30" transform="translate(80.999985 0)"/>
+       <use xlink:href="#UbuntuSans-Regular-33" transform="translate(137.399979 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="text_7">
      <!-- Peak learning rate -->
      <g style="fill: #666666" transform="translate(101.820867 218.642844) scale(0.085 -0.085)">
       <defs>
@@ -564,8 +576,8 @@ z
    </g>
    <g id="matplotlib.axis_2">
     <g id="ytick_1">
-     <g id="line2d_6"/>
-     <g id="text_7">
+     <g id="line2d_7"/>
+     <g id="text_8">
       <!-- 16 -->
       <g style="fill: #666666" transform="translate(20.622266 40.009941) scale(0.085 -0.085)">
        <defs>
@@ -613,8 +625,8 @@ z
      </g>
     </g>
     <g id="ytick_2">
-     <g id="line2d_7"/>
-     <g id="text_8">
+     <g id="line2d_8"/>
+     <g id="text_9">
       <!-- 32 -->
       <g style="fill: #666666" transform="translate(20.622266 75.491541) scale(0.085 -0.085)">
        <use xlink:href="#UbuntuSans-Regular-33"/>
@@ -623,8 +635,8 @@ z
      </g>
     </g>
     <g id="ytick_3">
-     <g id="line2d_8"/>
-     <g id="text_9">
+     <g id="line2d_9"/>
+     <g id="text_10">
       <!-- 64 -->
       <g style="fill: #666666" transform="translate(20.622266 110.973141) scale(0.085 -0.085)">
        <defs>
@@ -660,8 +672,8 @@ z
      </g>
     </g>
     <g id="ytick_4">
-     <g id="line2d_9"/>
-     <g id="text_10">
+     <g id="line2d_10"/>
+     <g id="text_11">
       <!-- 128 -->
       <g style="fill: #666666" transform="translate(15.827734 146.454741) scale(0.085 -0.085)">
        <defs>
@@ -725,8 +737,8 @@ z
      </g>
     </g>
     <g id="ytick_5">
-     <g id="line2d_10"/>
-     <g id="text_11">
+     <g id="line2d_11"/>
+     <g id="text_12">
       <!-- 256 -->
       <g style="fill: #666666" transform="translate(15.827734 181.936341) scale(0.085 -0.085)">
        <defs>
@@ -768,7 +780,7 @@ z
       </g>
      </g>
     </g>
-    <g id="text_12">
+    <g id="text_13">
      <!-- Batch size (sequences) -->
      <g style="fill: #666666" transform="translate(10.255234 150.478219) rotate(-90) scale(0.085 -0.085)">
       <defs>
@@ -1022,69 +1034,74 @@ z
      </g>
     </g>
    </g>
-   <g id="line2d_11">
+   <g id="line2d_12">
     <path d="M 33.711328 18.971406 
 L 239.055328 18.971406 
-" clip-path="url(#pcbcad66472)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
-   </g>
-   <g id="line2d_12">
-    <path d="M 33.711328 54.453006 
-L 239.055328 54.453006 
-" clip-path="url(#pcbcad66472)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
+" clip-path="url(#p435fbba887)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
    </g>
    <g id="line2d_13">
-    <path d="M 33.711328 89.934606 
-L 239.055328 89.934606 
-" clip-path="url(#pcbcad66472)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
+    <path d="M 33.711328 54.453006 
+L 239.055328 54.453006 
+" clip-path="url(#p435fbba887)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
    </g>
    <g id="line2d_14">
-    <path d="M 33.711328 125.416206 
-L 239.055328 125.416206 
-" clip-path="url(#pcbcad66472)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
+    <path d="M 33.711328 89.934606 
+L 239.055328 89.934606 
+" clip-path="url(#p435fbba887)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
    </g>
    <g id="line2d_15">
-    <path d="M 33.711328 160.897806 
-L 239.055328 160.897806 
-" clip-path="url(#pcbcad66472)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
+    <path d="M 33.711328 125.416206 
+L 239.055328 125.416206 
+" clip-path="url(#p435fbba887)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
    </g>
    <g id="line2d_16">
-    <path d="M 33.711328 196.379406 
-L 239.055328 196.379406 
-" clip-path="url(#pcbcad66472)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
+    <path d="M 33.711328 160.897806 
+L 239.055328 160.897806 
+" clip-path="url(#p435fbba887)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
    </g>
    <g id="line2d_17">
     <path d="M 33.711328 196.379406 
-L 33.711328 18.971406 
-" clip-path="url(#pcbcad66472)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
+L 239.055328 196.379406 
+" clip-path="url(#p435fbba887)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
    </g>
    <g id="line2d_18">
-    <path d="M 74.780128 196.379406 
-L 74.780128 18.971406 
-" clip-path="url(#pcbcad66472)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
+    <path d="M 33.711328 196.379406 
+L 33.711328 18.971406 
+" clip-path="url(#p435fbba887)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
    </g>
    <g id="line2d_19">
-    <path d="M 115.848928 196.379406 
-L 115.848928 18.971406 
-" clip-path="url(#pcbcad66472)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
+    <path d="M 67.935328 196.379406 
+L 67.935328 18.971406 
+" clip-path="url(#p435fbba887)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
    </g>
    <g id="line2d_20">
-    <path d="M 156.917728 196.379406 
-L 156.917728 18.971406 
-" clip-path="url(#pcbcad66472)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
+    <path d="M 102.159328 196.379406 
+L 102.159328 18.971406 
+" clip-path="url(#p435fbba887)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
    </g>
    <g id="line2d_21">
-    <path d="M 197.986528 196.379406 
-L 197.986528 18.971406 
-" clip-path="url(#pcbcad66472)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
+    <path d="M 136.383328 196.379406 
+L 136.383328 18.971406 
+" clip-path="url(#p435fbba887)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
    </g>
    <g id="line2d_22">
+    <path d="M 170.607328 196.379406 
+L 170.607328 18.971406 
+" clip-path="url(#p435fbba887)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_23">
+    <path d="M 204.831328 196.379406 
+L 204.831328 18.971406 
+" clip-path="url(#p435fbba887)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_24">
     <path d="M 239.055328 196.379406 
 L 239.055328 18.971406 
-" clip-path="url(#pcbcad66472)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
+" clip-path="url(#p435fbba887)" style="fill: none; stroke: #ffffff; stroke-width: 2; stroke-linecap: round"/>
    </g>
-   <g id="text_13">
+   <g id="text_14">
     <!-- — -->
-    <g style="fill: #ffffff" transform="translate(50.759947 38.780487) scale(0.07 -0.07)">
+    <g style="fill: #ffffff" transform="translate(47.337547 38.780487) scale(0.07 -0.07)">
      <defs>
       <path id="UbuntuSans-Regular-2014" d="M -13 1651 
 L -13 2067 
@@ -1097,9 +1114,9 @@ z
      <use xlink:href="#UbuntuSans-Regular-2014"/>
     </g>
    </g>
-   <g id="text_14">
+   <g id="text_15">
     <!-- 2.933 -->
-    <g style="fill: #191919" transform="translate(86.556872 38.780487) scale(0.07 -0.07)">
+    <g style="fill: #191919" transform="translate(76.289672 38.780487) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-32"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-39" transform="translate(80.999985 0)"/>
@@ -1107,9 +1124,9 @@ z
      <use xlink:href="#UbuntuSans-Regular-33" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_15">
+   <g id="text_16">
     <!-- 2.934 -->
-    <g style="fill: #191919" transform="translate(127.625672 38.780487) scale(0.07 -0.07)">
+    <g style="fill: #191919" transform="translate(110.513672 38.780487) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-32"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-39" transform="translate(80.999985 0)"/>
@@ -1117,9 +1134,9 @@ z
      <use xlink:href="#UbuntuSans-Regular-34" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_16">
+   <g id="text_17">
     <!-- 2.996 -->
-    <g style="fill: #191919" transform="translate(168.694472 38.780487) scale(0.07 -0.07)">
+    <g style="fill: #191919" transform="translate(144.737672 38.780487) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-32"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-39" transform="translate(80.999985 0)"/>
@@ -1127,27 +1144,33 @@ z
      <use xlink:href="#UbuntuSans-Regular-36" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_17">
-    <!-- — -->
-    <g style="fill: #ffffff" transform="translate(215.035147 38.780487) scale(0.07 -0.07)">
-     <use xlink:href="#UbuntuSans-Regular-2014"/>
-    </g>
-   </g>
    <g id="text_18">
     <!-- — -->
-    <g style="fill: #ffffff" transform="translate(50.759947 74.262088) scale(0.07 -0.07)">
+    <g style="fill: #ffffff" transform="translate(184.233547 38.780487) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-2014"/>
     </g>
    </g>
    <g id="text_19">
     <!-- — -->
-    <g style="fill: #ffffff" transform="translate(91.828747 74.262088) scale(0.07 -0.07)">
+    <g style="fill: #ffffff" transform="translate(218.457547 38.780487) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-2014"/>
     </g>
    </g>
    <g id="text_20">
+    <!-- — -->
+    <g style="fill: #ffffff" transform="translate(47.337547 74.262088) scale(0.07 -0.07)">
+     <use xlink:href="#UbuntuSans-Regular-2014"/>
+    </g>
+   </g>
+   <g id="text_21">
+    <!-- — -->
+    <g style="fill: #ffffff" transform="translate(81.561547 74.262088) scale(0.07 -0.07)">
+     <use xlink:href="#UbuntuSans-Regular-2014"/>
+    </g>
+   </g>
+   <g id="text_22">
     <!-- 2.923 -->
-    <g style="fill: #191919" transform="translate(127.625672 74.262088) scale(0.07 -0.07)">
+    <g style="fill: #191919" transform="translate(110.513672 74.262088) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-32"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-39" transform="translate(80.999985 0)"/>
@@ -1155,21 +1178,27 @@ z
      <use xlink:href="#UbuntuSans-Regular-33" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_21">
-    <!-- — -->
-    <g style="fill: #ffffff" transform="translate(173.966347 74.262088) scale(0.07 -0.07)">
-     <use xlink:href="#UbuntuSans-Regular-2014"/>
-    </g>
-   </g>
-   <g id="text_22">
-    <!-- — -->
-    <g style="fill: #ffffff" transform="translate(215.035147 74.262088) scale(0.07 -0.07)">
-     <use xlink:href="#UbuntuSans-Regular-2014"/>
-    </g>
-   </g>
    <g id="text_23">
+    <!-- — -->
+    <g style="fill: #ffffff" transform="translate(150.009547 74.262088) scale(0.07 -0.07)">
+     <use xlink:href="#UbuntuSans-Regular-2014"/>
+    </g>
+   </g>
+   <g id="text_24">
+    <!-- — -->
+    <g style="fill: #ffffff" transform="translate(184.233547 74.262088) scale(0.07 -0.07)">
+     <use xlink:href="#UbuntuSans-Regular-2014"/>
+    </g>
+   </g>
+   <g id="text_25">
+    <!-- — -->
+    <g style="fill: #ffffff" transform="translate(218.457547 74.262088) scale(0.07 -0.07)">
+     <use xlink:href="#UbuntuSans-Regular-2014"/>
+    </g>
+   </g>
+   <g id="text_26">
     <!-- 3.148 -->
-    <g style="fill: #ffffff" transform="translate(45.488072 109.743687) scale(0.07 -0.07)">
+    <g style="fill: #ffffff" transform="translate(42.065672 109.743687) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-33"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-31" transform="translate(80.999985 0)"/>
@@ -1177,9 +1206,9 @@ z
      <use xlink:href="#UbuntuSans-Regular-38" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_24">
+   <g id="text_27">
     <!-- 2.975 -->
-    <g style="fill: #191919" transform="translate(86.556872 109.743687) scale(0.07 -0.07)">
+    <g style="fill: #191919" transform="translate(76.289672 109.743687) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-32"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-39" transform="translate(80.999985 0)"/>
@@ -1187,9 +1216,9 @@ z
      <use xlink:href="#UbuntuSans-Regular-35" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_25">
+   <g id="text_28">
     <!-- 2.931 -->
-    <g style="fill: #191919" transform="translate(127.625672 109.743687) scale(0.07 -0.07)">
+    <g style="fill: #191919" transform="translate(110.513672 109.743687) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-32"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-39" transform="translate(80.999985 0)"/>
@@ -1197,9 +1226,9 @@ z
      <use xlink:href="#UbuntuSans-Regular-31" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_26">
+   <g id="text_29">
     <!-- 2.959 -->
-    <g style="fill: #191919" transform="translate(168.694472 109.743687) scale(0.07 -0.07)">
+    <g style="fill: #191919" transform="translate(144.737672 109.743687) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-32"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-39" transform="translate(80.999985 0)"/>
@@ -1207,9 +1236,9 @@ z
      <use xlink:href="#UbuntuSans-Regular-39" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_27">
+   <g id="text_30">
     <!-- 2.997 -->
-    <g style="fill: #191919" transform="translate(209.763272 109.743687) scale(0.07 -0.07)">
+    <g style="fill: #191919" transform="translate(178.961672 109.743687) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-32"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-39" transform="translate(80.999985 0)"/>
@@ -1217,15 +1246,25 @@ z
      <use xlink:href="#UbuntuSans-Regular-37" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_28">
+   <g id="text_31">
+    <!-- 3.014 -->
+    <g style="fill: #191919" transform="translate(213.185672 109.743687) scale(0.07 -0.07)">
+     <use xlink:href="#UbuntuSans-Regular-33"/>
+     <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-30" transform="translate(80.999985 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-31" transform="translate(137.399979 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-34" transform="translate(193.799973 0)"/>
+    </g>
+   </g>
+   <g id="text_32">
     <!-- — -->
-    <g style="fill: #ffffff" transform="translate(50.759947 145.225287) scale(0.07 -0.07)">
+    <g style="fill: #ffffff" transform="translate(47.337547 145.225287) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-2014"/>
     </g>
    </g>
-   <g id="text_29">
+   <g id="text_33">
     <!-- 3.023 -->
-    <g style="fill: #191919" transform="translate(86.556872 145.225287) scale(0.07 -0.07)">
+    <g style="fill: #191919" transform="translate(76.289672 145.225287) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-33"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-30" transform="translate(80.999985 0)"/>
@@ -1233,9 +1272,9 @@ z
      <use xlink:href="#UbuntuSans-Regular-33" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_30">
+   <g id="text_34">
     <!-- 2.952 -->
-    <g style="fill: #191919" transform="translate(127.625672 145.225287) scale(0.07 -0.07)">
+    <g style="fill: #191919" transform="translate(110.513672 145.225287) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-32"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-39" transform="translate(80.999985 0)"/>
@@ -1243,9 +1282,9 @@ z
      <use xlink:href="#UbuntuSans-Regular-32" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_31">
+   <g id="text_35">
     <!-- 2.995 -->
-    <g style="fill: #191919" transform="translate(168.694472 145.225287) scale(0.07 -0.07)">
+    <g style="fill: #191919" transform="translate(144.737672 145.225287) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-32"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-39" transform="translate(80.999985 0)"/>
@@ -1253,21 +1292,27 @@ z
      <use xlink:href="#UbuntuSans-Regular-35" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_32">
+   <g id="text_36">
     <!-- — -->
-    <g style="fill: #ffffff" transform="translate(215.035147 145.225287) scale(0.07 -0.07)">
+    <g style="fill: #ffffff" transform="translate(184.233547 145.225287) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-2014"/>
     </g>
    </g>
-   <g id="text_33">
+   <g id="text_37">
     <!-- — -->
-    <g style="fill: #ffffff" transform="translate(50.759947 180.706887) scale(0.07 -0.07)">
+    <g style="fill: #ffffff" transform="translate(218.457547 145.225287) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-2014"/>
     </g>
    </g>
-   <g id="text_34">
+   <g id="text_38">
+    <!-- — -->
+    <g style="fill: #ffffff" transform="translate(47.337547 180.706887) scale(0.07 -0.07)">
+     <use xlink:href="#UbuntuSans-Regular-2014"/>
+    </g>
+   </g>
+   <g id="text_39">
     <!-- 3.111 -->
-    <g style="fill: #ffffff" transform="translate(86.556872 180.706887) scale(0.07 -0.07)">
+    <g style="fill: #ffffff" transform="translate(76.289672 180.706887) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-33"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-31" transform="translate(80.999985 0)"/>
@@ -1275,9 +1320,9 @@ z
      <use xlink:href="#UbuntuSans-Regular-31" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_35">
+   <g id="text_40">
     <!-- 3.023 -->
-    <g style="fill: #191919" transform="translate(127.625672 180.706887) scale(0.07 -0.07)">
+    <g style="fill: #191919" transform="translate(110.513672 180.706887) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-33"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-30" transform="translate(80.999985 0)"/>
@@ -1285,9 +1330,9 @@ z
      <use xlink:href="#UbuntuSans-Regular-33" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_36">
+   <g id="text_41">
     <!-- 3.140 -->
-    <g style="fill: #ffffff" transform="translate(168.694472 180.706887) scale(0.07 -0.07)">
+    <g style="fill: #ffffff" transform="translate(144.737672 180.706887) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-33"/>
      <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
      <use xlink:href="#UbuntuSans-Regular-31" transform="translate(80.999985 0)"/>
@@ -1295,13 +1340,19 @@ z
      <use xlink:href="#UbuntuSans-Regular-30" transform="translate(193.799973 0)"/>
     </g>
    </g>
-   <g id="text_37">
+   <g id="text_42">
     <!-- — -->
-    <g style="fill: #ffffff" transform="translate(215.035147 180.706887) scale(0.07 -0.07)">
+    <g style="fill: #ffffff" transform="translate(184.233547 180.706887) scale(0.07 -0.07)">
      <use xlink:href="#UbuntuSans-Regular-2014"/>
     </g>
    </g>
-   <g id="text_38">
+   <g id="text_43">
+    <!-- — -->
+    <g style="fill: #ffffff" transform="translate(218.457547 180.706887) scale(0.07 -0.07)">
+     <use xlink:href="#UbuntuSans-Regular-2014"/>
+    </g>
+   </g>
+   <g id="text_44">
     <!-- Final validation loss: learning rate × batch size -->
     <g style="fill: #191919" transform="translate(33.711328 10.971406) scale(0.095 -0.095)">
      <defs>
@@ -1531,8 +1582,8 @@ z
    <g id="matplotlib.axis_3"/>
    <g id="matplotlib.axis_4">
     <g id="ytick_6">
-     <g id="line2d_23"/>
-     <g id="text_39">
+     <g id="line2d_25"/>
+     <g id="text_45">
       <!-- 2.925 -->
       <g style="fill: #666666" transform="translate(264.259728 198.385912) scale(0.085 -0.085)">
        <use xlink:href="#UbuntuSans-Regular-32"/>
@@ -1544,8 +1595,8 @@ z
      </g>
     </g>
     <g id="ytick_7">
-     <g id="line2d_24"/>
-     <g id="text_40">
+     <g id="line2d_26"/>
+     <g id="text_46">
       <!-- 2.950 -->
       <g style="fill: #666666" transform="translate(264.259728 178.620768) scale(0.085 -0.085)">
        <use xlink:href="#UbuntuSans-Regular-32"/>
@@ -1557,8 +1608,8 @@ z
      </g>
     </g>
     <g id="ytick_8">
-     <g id="line2d_25"/>
-     <g id="text_41">
+     <g id="line2d_27"/>
+     <g id="text_47">
       <!-- 2.975 -->
       <g style="fill: #666666" transform="translate(264.259728 158.855625) scale(0.085 -0.085)">
        <use xlink:href="#UbuntuSans-Regular-32"/>
@@ -1570,8 +1621,8 @@ z
      </g>
     </g>
     <g id="ytick_9">
-     <g id="line2d_26"/>
-     <g id="text_42">
+     <g id="line2d_28"/>
+     <g id="text_48">
       <!-- 3.000 -->
       <g style="fill: #666666" transform="translate(264.259728 139.090482) scale(0.085 -0.085)">
        <use xlink:href="#UbuntuSans-Regular-33"/>
@@ -1583,8 +1634,8 @@ z
      </g>
     </g>
     <g id="ytick_10">
-     <g id="line2d_27"/>
-     <g id="text_43">
+     <g id="line2d_29"/>
+     <g id="text_49">
       <!-- 3.025 -->
       <g style="fill: #666666" transform="translate(264.259728 119.325339) scale(0.085 -0.085)">
        <use xlink:href="#UbuntuSans-Regular-33"/>
@@ -1596,8 +1647,8 @@ z
      </g>
     </g>
     <g id="ytick_11">
-     <g id="line2d_28"/>
-     <g id="text_44">
+     <g id="line2d_30"/>
+     <g id="text_50">
       <!-- 3.050 -->
       <g style="fill: #666666" transform="translate(264.259728 99.560196) scale(0.085 -0.085)">
        <use xlink:href="#UbuntuSans-Regular-33"/>
@@ -1609,8 +1660,8 @@ z
      </g>
     </g>
     <g id="ytick_12">
-     <g id="line2d_29"/>
-     <g id="text_45">
+     <g id="line2d_31"/>
+     <g id="text_51">
       <!-- 3.075 -->
       <g style="fill: #666666" transform="translate(264.259728 79.795053) scale(0.085 -0.085)">
        <use xlink:href="#UbuntuSans-Regular-33"/>
@@ -1622,8 +1673,8 @@ z
      </g>
     </g>
     <g id="ytick_13">
-     <g id="line2d_30"/>
-     <g id="text_46">
+     <g id="line2d_32"/>
+     <g id="text_52">
       <!-- 3.100 -->
       <g style="fill: #666666" transform="translate(264.259728 60.02991) scale(0.085 -0.085)">
        <use xlink:href="#UbuntuSans-Regular-33"/>
@@ -1635,8 +1686,8 @@ z
      </g>
     </g>
     <g id="ytick_14">
-     <g id="line2d_31"/>
-     <g id="text_47">
+     <g id="line2d_33"/>
+     <g id="text_53">
       <!-- 3.125 -->
       <g style="fill: #666666" transform="translate(264.259728 40.264767) scale(0.085 -0.085)">
        <use xlink:href="#UbuntuSans-Regular-33"/>
@@ -1647,7 +1698,7 @@ z
       </g>
      </g>
     </g>
-    <g id="text_48">
+    <g id="text_54">
      <!-- Validation loss -->
      <g style="fill: #666666" transform="translate(296.123791 135.254586) rotate(-90) scale(0.085 -0.085)">
       <defs>
@@ -1693,7 +1744,7 @@ z
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
-iVBORw0KGgoAAAANSUhEUgAAAAwAAAD3CAYAAAApILU9AAABKUlEQVR4nO2Y0Q0DMQhD0yr7T9YtOkfvusK9SEZPJP3GIjZguL4+3989wG/eKHyMCeNXMkDEvFgCKWkKYPELsgpVuuJPuvIq+WTldWDxPZpPWId7pGXNT5xygKisPEMawO4Ap6xbNh8n3cBblZVOm8BCpSmAxdecDr6VZexW3Rla8JXlk1XpSxBgLJzPNZQmAAEFNx9XSXdKd1i7Qg4FdytLUKKSUdY0IL9QsGsIVcofJwMD4lu04klYJRS/8KcaJx13voonxesQ7yVOGs8Db2/mrkfWZwD+JAZ4o+iVDMfun2VoYfdp0r4BKlEp73wo3mnGKLxkHuKuwd17SxMQdqvQ7oWL3dh8Ley+wQAd0okM/DtuS9LGLZqXNa2SkvSWlc5bpW7iGlyVf5e+xa2IgEsZAAAAAElFTkSuQmCC" id="image8a1b279c73" transform="scale(1 -1) translate(0 -177.84)" x="252" y="-18" width="8.64" height="177.84"/>
+iVBORw0KGgoAAAANSUhEUgAAAAwAAAD3CAYAAAApILU9AAABKUlEQVR4nO2Y0Q0DMQhD0yr7T9YtOkfvusK9SEZPJP3GIjZguL4+3989wG/eKHyMCeNXMkDEvFgCKWkKYPELsgpVuuJPuvIq+WTldWDxPZpPWId7pGXNT5xygKisPEMawO4Ap6xbNh8n3cBblZVOm8BCpSmAxdecDr6VZexW3Rla8JXlk1XpSxBgLJzPNZQmAAEFNx9XSXdKd1i7Qg4FdytLUKKSUdY0IL9QsGsIVcofJwMD4lu04klYJRS/8KcaJx13voonxesQ7yVOGs8Db2/mrkfWZwD+JAZ4o+iVDMfun2VoYfdp0r4BKlEp73wo3mnGKLxkHuKuwd17SxMQdqvQ7oWL3dh8Ley+wQAd0okM/DtuS9LGLZqXNa2SkvSWlc5bpW7iGlyVf5e+xa2IgEsZAAAAAElFTkSuQmCC" id="imagea2f2dcbaaa" transform="scale(1 -1) translate(0 -177.84)" x="252" y="-18" width="8.64" height="177.84"/>
    <g id="LineCollection_1"/>
    <g id="patch_4">
     <path d="M 251.889328 196.379406 
@@ -1709,7 +1760,7 @@ z
   </g>
  </g>
  <defs>
-  <clipPath id="pcbcad66472">
+  <clipPath id="p435fbba887">
    <rect x="33.711328" y="18.971406" width="205.344" height="177.408"/>
   </clipPath>
  </defs>
