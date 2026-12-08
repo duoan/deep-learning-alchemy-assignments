@@ -14,8 +14,9 @@ from book.tools.lint import lint_book
 
 BOOK_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = BOOK_ROOT / "template.typ"
+PANDOC_TEMPLATE = BOOK_ROOT / "pandoc.typ"
 MARKDOWN_FORMAT = (
-    "markdown+tex_math_dollars+pipe_tables+implicit_figures-auto_identifiers"
+    "markdown+tex_math_dollars+pipe_tables+implicit_figures-auto_identifiers-smart"
 )
 
 
@@ -30,6 +31,7 @@ def build_pdf(
     source = "\n\n".join(Path(c).read_text(encoding="utf-8") for c in chapters)
     extra_args = [
         "--standalone",
+        f"--template={PANDOC_TEMPLATE}",
         f"--include-in-header={TEMPLATE}",
         "--wrap=none",
     ]

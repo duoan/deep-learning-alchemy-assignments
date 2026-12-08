@@ -11,7 +11,7 @@ from pathlib import Path
 from book.tools.slides import (
     LECTURES,
     SLIDE_REF,
-    lecture_page_count,
+    deck_page_count,
     render_slides,
     slide_refs,
 )
@@ -26,20 +26,20 @@ def lint_chapter(path: Path, root: Path, lectures_root: Path = LECTURES) -> list
     """Return human-readable problems found in one chapter."""
     errors: list[str] = []
     lines = path.read_text(encoding="utf-8").splitlines()
-    page_counts: dict[int, int] = {}
+    page_counts: dict[str, int] = {}
     for number, line in enumerate(lines, start=1):
         for match in IMAGE.finditer(line):
             target = match[1]
             where = f"{path.name}:{number}"
             slide = SLIDE_REF.fullmatch(target)
             if slide is not None:
-                lecture, page = int(slide[1]), int(slide[2])
-                if lecture not in page_counts:
-                    page_counts[lecture] = lecture_page_count(lecture, lectures_root)
-                if not 1 <= page <= page_counts[lecture]:
+                deck, page = slide[1], int(slide[2])
+                if deck not in page_counts:
+                    page_counts[deck] = deck_page_count(deck, lectures_root)
+                if not 1 <= page <= page_counts[deck]:
                     errors.append(
-                        f"{where}: {target} is out of range; Lecture {lecture:02d} "
-                        f"has {page_counts[lecture]} pages"
+                        f"{where}: {target} is out of range; deck {deck} "
+                        f"has {page_counts[deck]} pages"
                     )
             elif not (root / target).exists():
                 errors.append(f"{where}: missing image {target}")
@@ -57,15 +57,15 @@ def lint_book(config_path: Path, lectures_root: Path = LECTURES) -> list[str]:
     config = json.loads(config_path.read_text(encoding="utf-8"))
     root = config_path.parent
     chapters = [root / chapter for chapter in config["chapters"]]
-    refs: set[tuple[int, int]] = set()
+    refs: set[tuple[str, int]] = set()
     errors: list[str] = []
     for chapter in chapters:
         refs |= slide_refs(chapter.read_text(encoding="utf-8"))
         errors += lint_chapter(chapter, root, lectures_root)
     in_range = {
-        (lecture, page)
-        for lecture, page in refs
-        if 1 <= page <= lecture_page_count(lecture, lectures_root)
+        (deck, page)
+        for deck, page in refs
+        if 1 <= page <= deck_page_count(deck, lectures_root)
     }
     render_slides(in_range, lectures_root, root / "assets" / "slides")
     return errors

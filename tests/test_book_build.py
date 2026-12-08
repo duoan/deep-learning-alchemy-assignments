@@ -41,3 +41,18 @@ def test_build_renders_chinese_and_math(tmp_path: Path) -> None:
     text = "".join(page.get_text() for page in document)
     assert "学习率与批量大小" in text
     assert "第一章" in text
+    # No blank leading page: the chapter starts on page one.
+    assert "第一章" in document[0].get_text()
+
+
+def test_figure_numbers_follow_chapter_title(tmp_path: Path) -> None:
+    (tmp_path / "figures").mkdir()
+    _tiny_png(tmp_path / "figures" / "dot.png")
+    chapter = tmp_path / "ch03.md"
+    chapter.write_text(
+        "# 第 3 章 优化\n\n![一个点](figures/dot.png)\n\n来源：测试。\n",
+        encoding="utf-8",
+    )
+    out = build_pdf([chapter], tmp_path / "book.pdf", root=tmp_path)
+    text = "".join(page.get_text() for page in fitz.open(out)).replace("\xa0", " ")
+    assert "图 3.1" in text

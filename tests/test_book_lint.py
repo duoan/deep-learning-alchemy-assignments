@@ -17,12 +17,13 @@ def _chapter(tmp_path: Path, body: str) -> Path:
 
 
 def test_slide_refs_parsed() -> None:
-    assert slide_refs("![a](assets/slides/l02_p017.png)") == {(2, 17)}
+    markdown = "![a](assets/slides/l02_p017.png) ![b](assets/slides/qa01_p006.png)"
+    assert slide_refs(markdown) == {("l02", 17), ("qa01", 6)}
 
 
 def test_render_slides_writes_png(tmp_path: Path) -> None:
-    paths = render_slides({(2, 1)}, LECTURES, tmp_path, dpi=40)
-    assert [p.name for p in paths] == ["l02_p001.png"]
+    paths = render_slides({("l02", 1), ("qa01", 6)}, LECTURES, tmp_path, dpi=40)
+    assert [p.name for p in paths] == ["l02_p001.png", "qa01_p006.png"]
     assert fitz.open(paths[0]).page_count == 1
 
 
@@ -51,3 +52,9 @@ def test_page_out_of_range_is_error(tmp_path: Path) -> None:
     chapter = _chapter(tmp_path, "![x](assets/slides/l02_p999.png)\n\n来源：L02。\n")
     errors = lint_chapter(chapter, tmp_path, LECTURES)
     assert any("57" in error for error in errors)
+
+
+def test_quiz_answer_page_out_of_range_is_error(tmp_path: Path) -> None:
+    chapter = _chapter(tmp_path, "![x](assets/slides/qa01_p999.png)\n\n来源：答案。\n")
+    errors = lint_chapter(chapter, tmp_path, LECTURES)
+    assert any("52" in error for error in errors)
