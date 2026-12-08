@@ -2,7 +2,7 @@ import struct
 import zlib
 from pathlib import Path
 
-import fitz
+import pymupdf
 import pytest
 
 pytest.importorskip("pypandoc")
@@ -36,7 +36,7 @@ def test_build_renders_chinese_and_math(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     out = build_pdf([chapter], tmp_path / "book.pdf", root=tmp_path)
-    document = fitz.open(out)
+    document = pymupdf.open(out)
     assert document.page_count >= 1
     text = "".join(page.get_text() for page in document)
     assert "学习率与批量大小" in text
@@ -54,5 +54,5 @@ def test_figure_numbers_follow_chapter_title(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     out = build_pdf([chapter], tmp_path / "book.pdf", root=tmp_path)
-    text = "".join(page.get_text() for page in fitz.open(out)).replace("\xa0", " ")
+    text = "".join(page.get_text() for page in pymupdf.open(out)).replace("\xa0", " ")
     assert "图 3.1" in text

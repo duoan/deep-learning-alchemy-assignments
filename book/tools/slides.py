@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import fitz
+import pymupdf
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LECTURES = REPO_ROOT / "lectures"
@@ -41,7 +41,7 @@ def deck_pdf(deck: str, lectures_root: Path = LECTURES) -> Path:
 
 
 def deck_page_count(deck: str, lectures_root: Path = LECTURES) -> int:
-    with fitz.open(deck_pdf(deck, lectures_root)) as document:
+    with pymupdf.open(deck_pdf(deck, lectures_root)) as document:
         return document.page_count
 
 
@@ -54,7 +54,7 @@ def render_slides(
     for deck, page in sorted(refs):
         target = out_dir / slide_filename(deck, page)
         if not target.exists():
-            with fitz.open(deck_pdf(deck, lectures_root)) as document:
+            with pymupdf.open(deck_pdf(deck, lectures_root)) as document:
                 pixmap = document[page - 1].get_pixmap(dpi=dpi)
                 pixmap.save(target)
         written.append(target)

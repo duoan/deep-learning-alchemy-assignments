@@ -1,6 +1,6 @@
 from pathlib import Path
 
-import fitz
+import pymupdf
 
 from book.tools.lint import lint_chapter
 from book.tools.slides import render_slides, slide_refs
@@ -24,7 +24,7 @@ def test_slide_refs_parsed() -> None:
 def test_render_slides_writes_png(tmp_path: Path) -> None:
     paths = render_slides({("l02", 1), ("qa01", 6)}, LECTURES, tmp_path, dpi=40)
     assert [p.name for p in paths] == ["l02_p001.png", "qa01_p006.png"]
-    assert fitz.open(paths[0]).page_count == 1
+    assert pymupdf.open(paths[0]).page_count == 1
 
 
 def test_missing_image_is_error(tmp_path: Path) -> None:
