@@ -38,10 +38,10 @@ def _run(run_id: str, **overrides: object) -> dict:
 
 def _fixture(root: Path) -> Path:
     runs = [
-        _run("base"),
+        _run("base", late_jitter=0.04),
         _run("lr_low", learning_rate=0.001, final_val_loss=3.6),
         _run("lr_high", learning_rate=0.027, final_val_loss=math.nan, diverged=True),
-        _run("bs16", batch_size=16, final_val_loss=3.55),
+        _run("bs16", batch_size=16, final_val_loss=3.55, late_jitter=0.08),
         _run("wd03", weight_decay=0.3, final_val_loss=3.52),
         _run("cos", lr_schedule="cos", final_val_loss=3.51),
         _run("b2", beta2=0.99, final_val_loss=3.49),
@@ -108,3 +108,12 @@ def test_unfinished_attempts_are_excluded(tmp_path: Path) -> None:
     pd.concat([runs, aborted]).to_csv(rundata / "runs.csv", index=False)
     assert "aborted" not in set(load_runs(rundata)["run_id"])
     assert "lr_high" in set(load_runs(rundata)["run_id"])
+
+
+def test_jitter_ratio_is_relative_to_batch_64(tmp_path: Path) -> None:
+    rundata = _fixture(tmp_path)
+    make_figures(rundata, tmp_path / "out")
+    points = pd.read_csv(tmp_path / "out" / "jitter_points.csv")
+    ratio = points.set_index("batch_size")["ratio_to_bs64"]
+    assert ratio[64] == 1.0
+    assert abs(ratio[16] - 2.0) < 1e-9

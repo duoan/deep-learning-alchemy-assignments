@@ -4,6 +4,7 @@ from pathlib import Path
 
 from book.tools.runs import (
     curve_frame,
+    late_jitter,
     read_metric_records,
     rms_frame,
     summarize_run,
@@ -190,3 +191,26 @@ def test_compact_rms_keeps_block_level_modules_and_thins_steps() -> None:
     frame = compact_rms(pd.DataFrame(rows), every=500)
     assert sorted(frame["step"].unique()) == [0, 500, 1000]
     assert set(frame["module"]) == set(modules[:8])
+
+
+def test_late_jitter_measures_step_noise_in_the_tail() -> None:
+    # A smooth decline plus alternating +-0.04 noise only in the last 2000 steps.
+    losses = [3.0 - 1e-5 * step for step in range(5000)]
+    noisy = [
+        loss + (0.04 if step % 2 else -0.04) if step >= 3000 else loss
+        for step, loss in enumerate(losses)
+    ]
+    assert abs(late_jitter(noisy) - 0.04) < 0.002
+    assert late_jitter(losses) < 1e-6
+    assert math.isnan(late_jitter(losses[:100]))
+
+
+def test_summary_reports_late_jitter(tmp_path: Path) -> None:
+    rows = [
+        {"step": step, "train_loss": 3.0 + (0.01 if step % 2 else -0.01)}
+        for step in range(2100)
+    ]
+    path = _write_jsonl(tmp_path / "m.jsonl", "r1", "model-d8-tok614M", rows)
+    records = read_metric_records([path])["r1"]
+    summary = summarize_run("r1", records, None)
+    assert abs(summary["late_jitter"] - 0.01) < 0.001

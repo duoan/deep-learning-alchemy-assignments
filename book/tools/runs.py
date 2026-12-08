@@ -62,6 +62,7 @@ SUMMARY_COLUMNS = [
     "diverged",
     "finished",
     "steps_completed",
+    "late_jitter",
     "extra",
 ]
 
@@ -168,6 +169,21 @@ def _finite(value: Any) -> bool:
     return isinstance(value, (int, float)) and math.isfinite(value)
 
 
+def late_jitter(train_losses: list[float], tail: int = 2000, window: int = 51) -> float:
+    """Quiz 1 jitter: population SD of loss minus its centered running mean.
+
+    Only the final ``tail`` steps count; steps whose centered window is cut
+    off by the end of the run are skipped. Runs shorter than ``tail`` steps
+    have no jitter (NaN).
+    """
+    if len(train_losses) < tail:
+        return math.nan
+    series = pd.Series(train_losses, dtype=float)
+    smooth = series.rolling(window, center=True, min_periods=window).mean()
+    residual = (series - smooth).iloc[-tail:].dropna()
+    return float(residual.std(ddof=0))
+
+
 def summarize_run(
     run_id: str, records: list[dict[str, Any]], metadata: dict[str, Any] | None
 ) -> dict[str, Any]:
@@ -191,6 +207,7 @@ def summarize_run(
     summary["diverged"] = diverged
     summary["finished"] = any("timing/finished" in r for r in records)
     summary["steps_completed"] = max((r["step"] for r in records), default=-1) + 1
+    summary["late_jitter"] = late_jitter(train) if not diverged else math.nan
     return {key: summary.get(key) for key in SUMMARY_COLUMNS}
 
 

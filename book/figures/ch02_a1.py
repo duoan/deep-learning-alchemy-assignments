@@ -25,6 +25,8 @@ FIGURES = [
     "betas_clip.png",
     "curve_anatomy.png",
     "rms_depth.png",
+    "lr_wd_product.png",
+    "jitter_vs_batch.png",
 ]
 # Recipe defaults of the course's d8 run (A1 handout).
 DEFAULTS = {
@@ -281,6 +283,80 @@ def plot_rms_depth(runs: pd.DataFrame, rundata: Path, out: Path) -> Path:
     return path
 
 
+def plot_lr_wd_product(runs: pd.DataFrame, out: Path) -> Path:
+    """Loss against the effective decay rate lr * wd, one line per LR."""
+    points = vary(runs, "learning_rate", "weight_decay")
+    points = points[(points["weight_decay"] > 0) & ~points["diverged"]].copy()
+    points["product"] = points["learning_rate"] * points["weight_decay"]
+    fig, ax = plt.subplots(figsize=(4.6, 3.2))
+    for color, (lr, group) in zip(PALETTE, points.groupby("learning_rate")):
+        group = group.sort_values("product")
+        ax.plot(
+            group["product"],
+            group["final_val_loss"],
+            "o-",
+            color=color,
+            label=f"LR={lr:g}",
+        )
+    ax.axvspan(5e-4, 1.5e-3, color="0.85", alpha=0.5, lw=0)
+    ax.set_xscale("log")
+    ax.set_xlabel("学习率 × weight decay（对数刻度）")
+    ax.set_ylabel("最终验证损失")
+    ax.set_title("把 weight decay 换算成“每步衰减量”")
+    ax.legend()
+    path = out / "lr_wd_product.png"
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
+def plot_jitter_vs_batch(runs: pd.DataFrame, out: Path) -> Path:
+    """Late-training jitter against batch size, with a 1/sqrt(B) reference."""
+    points = vary(runs, "batch_size")
+    points = points[
+        np.isclose(points["learning_rate"].astype(float), 0.003)
+        & points["late_jitter"].notna()
+    ]
+    points = points.groupby("batch_size", as_index=False)["late_jitter"].mean()
+    reference = float(points.loc[points["batch_size"] == 64, "late_jitter"].item())
+    points["ratio_to_bs64"] = points["late_jitter"] / reference
+    points.to_csv(out / "jitter_points.csv", index=False)
+    fig, ax = plt.subplots(figsize=(4.6, 3.2))
+    sizes = np.array([points["batch_size"].min(), points["batch_size"].max()])
+    ax.plot(
+        sizes,
+        reference * np.sqrt(64 / sizes),
+        "--",
+        color="0.5",
+        label="1/√B 参考线",
+    )
+    ax.plot(
+        points["batch_size"],
+        points["late_jitter"],
+        "o-",
+        color=PALETTE[0],
+        label="我们的运行",
+    )
+    for _, row in points.iterrows():
+        ax.annotate(
+            f"×{row['ratio_to_bs64']:.2f}",
+            (row["batch_size"], row["late_jitter"]),
+            textcoords="offset points",
+            xytext=(6, 4),
+            fontsize=7,
+        )
+    ax.set_xscale("log", base=2)
+    ax.set_yscale("log")
+    ax.set_xlabel("batch size（序列数，对数刻度）")
+    ax.set_ylabel("后期抖动（最后 2000 步）")
+    ax.set_title("训练损失的抖动随 batch size 变化（LR=0.003）")
+    ax.legend()
+    path = out / "jitter_vs_batch.png"
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
 def make_figures(rundata: Path, out_dir: Path) -> list[Path]:
     apply_style()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -307,6 +383,8 @@ def make_figures(rundata: Path, out_dir: Path) -> list[Path]:
         plot_betas_clip(runs, out_dir),
         plot_curve_anatomy(runs, rundata, out_dir),
         plot_rms_depth(runs, rundata, out_dir),
+        plot_lr_wd_product(runs, out_dir),
+        plot_jitter_vs_batch(runs, out_dir),
     ]
 
 
