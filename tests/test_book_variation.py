@@ -26,6 +26,7 @@ def _row(**overrides: object) -> pd.Series:
         "data_seed": 42,
         "deterministic": False,
         "perturb_one_token": False,
+        "extra": None,
     }
     row.update(overrides)
     return pd.Series(row)
@@ -69,3 +70,46 @@ def test_seed_group_separates_sources() -> None:
     assert seed_group(reference) == "control"
     assert seed_group(_row()) is None
     assert seed_group(_row(deterministic=True, perturb_one_token=True)) is None
+
+
+def test_recipe_of_ignores_runs_from_other_experiments() -> None:
+    # P3 reruns keep every default but carry a run-name suffix.
+    rerun = _row(run_name="model-d8-lr0.003-tok614M-nondet-rep1", extra="nondet-rep1")
+    assert recipe_of(rerun) is None
+    assert recipe_of(_row(extra="noqknorm")) is None
+
+
+def test_seed_group_requires_the_base_d8_recipe() -> None:
+    assert seed_group(_row(model_seed=1, data_seed=1, learning_rate=0.03)) is None
+    assert seed_group(_row(model_seed=1, data_seed=1, depth=6)) is None
+    assert seed_group(_row(model_seed=1, data_seed=1, dropout=0.2)) is None
+
+
+def test_scaling_fit_uses_only_the_recipe_runs(tmp_path) -> None:
+    from book.figures.ch02_variation import RECIPES, plot_scaling_law
+
+    rows = []
+    for name, (lr, schedule, dropout) in RECIPES.items():
+        for depth in range(4, 10):
+            loss = 1.5 * (ladder_params(depth) / 1e6) ** -0.3 + 2.5 + dropout
+            rows.append(
+                _row(
+                    run_name=f"d{depth}-{name}",
+                    depth=depth,
+                    learning_rate=lr,
+                    lr_schedule=schedule,
+                    dropout=dropout,
+                    final_val_loss=loss,
+                )
+            )
+    clean = pd.DataFrame(rows)
+    leaked = _row(
+        run_name="model-d8-lr0.003-tok614M-nondet-rep1",
+        extra="nondet-rep1",
+        final_val_loss=9.0,
+    )
+    plot_scaling_law(clean, tmp_path)
+    expected = pd.read_csv(tmp_path / "scaling_fits.csv")
+    plot_scaling_law(pd.concat([clean, leaked.to_frame().T]), tmp_path)
+    actual = pd.read_csv(tmp_path / "scaling_fits.csv")
+    assert np.allclose(actual["pred_d16"], expected["pred_d16"])

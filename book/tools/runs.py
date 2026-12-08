@@ -342,7 +342,7 @@ def write_rundata(cache: Path, out: Path) -> pd.DataFrame:
         rms["rms"] = rms["rms"].astype(float).map(lambda v: float(f"{v:.5g}"))
         rms.to_csv(out / "rms" / f"{run_id}.csv", index=False)
     table = pd.DataFrame(summaries, columns=pd.Index(SUMMARY_COLUMNS)).sort_values(
-        "run_name"
+        ["run_name", "run_id"]
     )
     table.to_csv(out / "runs.csv", index=False)
     return table

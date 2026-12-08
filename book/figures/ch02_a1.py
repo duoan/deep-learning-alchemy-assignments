@@ -50,6 +50,8 @@ DEFAULTS = {
     "grad_norm": 1.0,
     "dropout": 0.0,
 }
+# The P1 handout sweeps learning rate on a x3 grid; other values come from P2.
+P1_LEARNING_RATES = (0.0003, 0.001, 0.003, 0.009, 0.027)
 # P3/P4 seed and determinism experiments are not part of the P1 sweeps.
 _NOT_SWEEP = re.compile(r"-(ds|ms)\d|deterministic|perturb|nondet")
 SCHEDULE_LABELS = {
@@ -71,7 +73,22 @@ def load_runs(rundata: Path) -> pd.DataFrame:
         & ~runs["run_name"].map(lambda n: bool(_NOT_SWEEP.search(n)))
     )
     sweep &= runs["extra"].isna() | (runs["extra"] == "")
-    return runs[sweep].copy()
+    return _merge_repeats(runs[sweep])
+
+
+def _merge_repeats(runs: pd.DataFrame) -> pd.DataFrame:
+    """Collapse runs of the same config into one row with mean losses.
+
+    The representative run (for curves and RMS) is the one with the smallest
+    run_id, so the choice does not depend on row order in runs.csv.
+    """
+    averaged = ["final_val_loss", "min_val_loss", "late_jitter"]
+    ordered = runs.sort_values(["run_name", "run_id"])
+    first = ordered.drop_duplicates("run_name").set_index("run_name")
+    grouped = ordered.groupby("run_name")
+    first[averaged] = grouped[averaged].mean()
+    first["repeats"] = grouped.size()
+    return first.reset_index()
 
 
 def vary(runs: pd.DataFrame, *free: str) -> pd.DataFrame:
@@ -97,6 +114,10 @@ def _loss_ceiling(points: pd.DataFrame) -> float:
 
 def plot_lr_sweep(runs: pd.DataFrame, out: Path) -> Path:
     points = vary(runs, "learning_rate").sort_values("learning_rate")
+    on_grid = points["learning_rate"].map(
+        lambda lr: any(math.isclose(lr, g) for g in P1_LEARNING_RATES)
+    )
+    points = points[on_grid]
     points[
         ["run_id", "run_name", "learning_rate", "final_val_loss", "diverged"]
     ].to_csv(out / "lr_sweep_points.csv", index=False)

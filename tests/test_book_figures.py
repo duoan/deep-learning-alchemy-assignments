@@ -117,3 +117,32 @@ def test_jitter_ratio_is_relative_to_batch_64(tmp_path: Path) -> None:
     ratio = points.set_index("batch_size")["ratio_to_bs64"]
     assert ratio[64] == 1.0
     assert abs(ratio[16] - 2.0) < 1e-9
+
+
+def test_repeated_config_is_averaged_into_one_point(tmp_path: Path) -> None:
+    from book.figures.ch02_a1 import load_runs
+
+    rundata = _fixture(tmp_path)
+    runs = pd.read_csv(rundata / "runs.csv")
+    repeat = runs.iloc[[0]].copy()
+    repeat["run_id"] = "base_repeat"
+    repeat["final_val_loss"] = 3.7
+    # The repeat comes first in the file; the representative run must not.
+    pd.concat([repeat, runs]).to_csv(rundata / "runs.csv", index=False)
+    base = load_runs(rundata).query("run_name == 'base'")
+    assert len(base) == 1
+    assert abs(base["final_val_loss"].item() - 3.6) < 1e-12
+    assert base["run_id"].item() == "base"
+
+
+def test_lr_sweep_keeps_only_the_p1_grid(tmp_path: Path) -> None:
+    rundata = _fixture(tmp_path)
+    runs = pd.read_csv(rundata / "runs.csv")
+    # P2's 10x learning rate sits next to the 0.027 grid point.
+    off_grid = runs.iloc[[0]].assign(
+        run_id="p2_lr", run_name="p2_lr", learning_rate=0.03
+    )
+    pd.concat([runs, off_grid]).to_csv(rundata / "runs.csv", index=False)
+    make_figures(rundata, tmp_path / "out")
+    points = pd.read_csv(tmp_path / "out" / "lr_sweep_points.csv")
+    assert "p2_lr" not in set(points["run_id"])

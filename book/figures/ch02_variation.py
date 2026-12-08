@@ -112,9 +112,26 @@ def _flag(row: pd.Series, key: str) -> bool:
     return bool(value) and not pd.isna(value) and str(value) != "False"
 
 
+def _no_extra(row: pd.Series) -> bool:
+    """True when the run name carries no suffix beyond the parsed config."""
+    value = row.get("extra")
+    return value is None or pd.isna(value) or str(value) == ""
+
+
+def _is_base_d8(row: pd.Series) -> bool:
+    return (
+        int(row["depth"]) == 8
+        and math.isclose(float(row["learning_rate"]), 0.003)
+        and row["lr_schedule"] == "linear"
+        and math.isclose(float(row["dropout"]), 0.0)
+    )
+
+
 def recipe_of(row: pd.Series) -> str | None:
     """Which P2 recipe a run belongs to, or None for any other run."""
     if not _keeps_fixed(row) or _seeds(row) != (DEFAULT_SEED, DEFAULT_SEED):
+        return None
+    if not _no_extra(row):
         return None
     if _flag(row, "deterministic") or _flag(row, "perturb_one_token"):
         return None
@@ -134,11 +151,15 @@ def seed_group(row: pd.Series) -> str | None:
     deterministic = _flag(row, "deterministic")
     if _flag(row, "perturb_one_token") or not _keeps_fixed(row):
         return None
+    if not _is_base_d8(row):
+        return None
     model_seed, data_seed = _seeds(row)
     if "deterministic-reference" in name:
         return "control"
     if "nondet-rep" in name:
         return "hardware"
+    if not _no_extra(row):
+        return None
     if deterministic and model_seed != DEFAULT_SEED and data_seed == DEFAULT_SEED:
         return "init"
     if deterministic and data_seed != DEFAULT_SEED and model_seed == DEFAULT_SEED:
