@@ -11,7 +11,7 @@ from train import TrainConfig, train
 
 def main() -> None:
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: python -m profile.cupti_train <config.pkl>")
+        raise SystemExit("Usage: python -m profiling.cupti_train <config.pkl>")
     config_path = Path(sys.argv[1])
     config = pickle.loads(config_path.read_bytes())
     if not isinstance(config, TrainConfig):

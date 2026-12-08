@@ -1,6 +1,6 @@
 """Capture torch.profiler traces from real local model training and token data.
 
-Run: uv run python -m profile.model
+Run: uv run python -m profiling.model
 Edit CONFIG for a different model, batch size, data, or profiling window.
 """
 

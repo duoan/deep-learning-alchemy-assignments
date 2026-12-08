@@ -16,6 +16,9 @@ import torch.distributed as dist
 from torch.distributed.device_mesh import init_device_mesh
 from torch.distributed.fsdp import FSDPModule, MixedPrecisionPolicy, fully_shard
 from torch.nn import functional as F
+from trainxray.operators import OperatorCapture
+from trainxray.pytorch import training_profiler
+from trainxray.semantics import TrainingTimeline
 
 from checkpointing import (
     TrainingCheckpointer,
@@ -53,9 +56,6 @@ from model_config import (
 from model_io import load_model, load_model_config, resolve_model_builder
 from modeling import AutoregressiveLM, initialize_model
 from optimizers import build_optimizer
-from profile.operators import OperatorCapture
-from profile.pytorch import training_profiler
-from profile.semantics import TrainingTimeline
 from utils import (
     MODEL_DIR,
     WANDB_ENTITY,
@@ -939,15 +939,15 @@ def _train(
     )
 
     num_cuda_devices = torch.cuda.device_count()
-    operator_diagnostics = os.environ.get("DL_ALCHEMY_PROFILE_OPERATORS") == "1"
-    compiler_provenance = os.environ.get("DL_ALCHEMY_PROFILE_PROVENANCE") == "1"
+    operator_diagnostics = os.environ.get("TRAINXRAY_OPERATORS") == "1"
+    compiler_provenance = os.environ.get("TRAINXRAY_PROVENANCE") == "1"
     if operator_diagnostics and compiler_provenance:
         raise ValueError(
             "Choose eager operator diagnostics or compiled provenance separately."
         )
     if (operator_diagnostics or compiler_provenance) and config.profile:
         raise ValueError(
-            "External diagnostics require profile=False (profile.model --external)."
+            "External diagnostics require profile=False (profiling.model --external)."
         )
     torch_compile_enabled = (
         num_cuda_devices > 0
@@ -1114,7 +1114,7 @@ def _train(
                 f"Compiling training loss with torch.compile(mode={torch_compile_mode!r})"
             )
         if compiler_provenance:
-            from profile.compiler import compile_with_provenance
+            from trainxray.compiler import compile_with_provenance
 
             training_loss = compile_with_provenance(training_loss, torch_compile_mode)
         else:

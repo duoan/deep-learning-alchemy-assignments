@@ -737,6 +737,7 @@ dependencies = [
     { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "tqdm" },
     { name = "trackio" },
+    { name = "trainxray" },
     { name = "wandb" },
 ]
 
@@ -768,6 +769,7 @@ requires-dist = [
     { name = "torch", specifier = ">=2.9" },
     { name = "tqdm" },
     { name = "trackio", specifier = "==0.46.0" },
+    { name = "trainxray", git = "https://github.com/duoan/trainxray.git?branch=main" },
     { name = "wandb", specifier = "==0.31.0" },
 ]
 
@@ -3634,6 +3636,11 @@ dependencies = [
 wheels = [
     { url = "https://files.pythonhosted.org/packages/5a/96/9bf32fa3a1c011cb638f8e47fc84666168106d0d76d647d8c96cab1625c4/trackio-0.46.0-py3-none-any.whl", hash = "sha256:acf1124f6d2240cad615960a1038b6e76feeb18b4718f1c2a2d6c434cb2c17d0", size = 3193808, upload-time = "2026-12-01T19:34:10.992Z" },
 ]
+
+[[package]]
+name = "trainxray"
+version = "0.1.0"
+source = { git = "https://github.com/duoan/trainxray.git?branch=main#4dc665099ecf2388d30ba8a6f8b45149c67f4811" }
 
 [[package]]
 name = "traitlets"

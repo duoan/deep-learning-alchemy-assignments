@@ -1,12 +1,14 @@
 """Profile synthetic training steps using the project's existing model and SDPA.
 
-Run from the repository root: python -m profile.benchmark --help
+Run from the repository root: python -m profiling.benchmark --help
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,11 +16,17 @@ from typing import Any
 
 import torch
 from torch.profiler import ProfilerActivity, profile, record_function
+from trainxray.tracking import (
+    add_metrics_cli_args,
+    options_from_args,
+    publish_benchmark,
+)
 
+from metrics.tracker import PROFILE_TRACKIO_PROJECT
 from model_config import MODEL_CONFIGS, VALID_PRECISIONS
 from optimizers import build_optimizer
 from train import CausalLMTrainingLoss, TrainConfig, build_model
-from utils import autocast_context
+from utils import REPO_ROOT, WANDB_ENTITY, autocast_context
 
 
 def profile_training(
@@ -208,13 +216,12 @@ def main() -> None:
         help="Collect tensor shapes and memory events (higher overhead)",
     )
     parser.add_argument("--output", type=Path)
-    from profile.tracking import (
-        add_metrics_cli_args,
-        options_from_args,
-        publish_benchmark,
+    add_metrics_cli_args(
+        parser,
+        default_backend="trackio",
+        default_project=PROFILE_TRACKIO_PROJECT,
+        default_wandb_entity=WANDB_ENTITY,
     )
-
-    add_metrics_cli_args(parser, default_backend="trackio")
     args = parser.parse_args()
     output = args.output or Path("results/profiling") / datetime.now(
         timezone.utc
@@ -246,6 +253,8 @@ def main() -> None:
     print(f"Artifacts: {output.resolve()}")
     metrics_options = options_from_args(args)
     if metrics_options.backend != "none":
+        if metrics_options.backend == "trackio":
+            os.environ.setdefault("TRACKIO_DIR", str(REPO_ROOT / "cache" / "trackio"))
         try:
             run_id = publish_benchmark(output, metrics_options)
             print(
@@ -253,8 +262,6 @@ def main() -> None:
                 f"project={metrics_options.project} run_id={run_id}"
             )
         except Exception as exc:
-            import sys
-
             print(
                 f"Warning: failed to publish benchmark metrics ({metrics_options.backend}): {exc}",
                 file=sys.stderr,
