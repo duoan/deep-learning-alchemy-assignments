@@ -243,6 +243,6 @@ keep imports like `from train import TrainConfig, train` at module scope.
 
 ## Model profiling
 
-Profiling tools and launchers live in [../profile/](../profile/README.md).
-For real-data profiling use `uv run python -m profile.model`; for external CUPTI
-capture see [../profile/CUPTI.md](../profile/CUPTI.md).
+Profiling tools and launchers live in [../profiling/](../profiling/README.md).
+For real-data profiling use `uv run python -m profiling.model`; for external CUPTI
+capture use `uv run trainxray` (see [../profiling/README.md](../profiling/README.md)).

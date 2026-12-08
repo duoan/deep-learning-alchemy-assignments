@@ -12,10 +12,16 @@ RUNS = [
     ),
 ]
 
+SEEDS = (1, 2, 3)
 
-# TODO: Vary model_seed and data_seed separately and together.
-# For hardware nondeterminism, run the same config on at least two GPU
-# types by passing `gpu=...` to launch_training_jobs from a local experiment.
+# Each group isolates one source of run-to-run variation on the default d8 recipe.
+# Deterministic kernels pin hardware noise whenever we vary only a seed.
+RUNS += [TrainConfig(deterministic=True, model_seed=seed) for seed in SEEDS]
+RUNS += [TrainConfig(deterministic=True, data_seed=seed) for seed in SEEDS]
+# Same seeds, nondeterministic kernels: only GPU reduction order differs.
+RUNS += [TrainConfig(run_name_suffix=f"nondet-rep{seed}") for seed in SEEDS]
+# All three sources vary together.
+RUNS += [TrainConfig(model_seed=seed, data_seed=seed) for seed in SEEDS]
 
 
 def main() -> None:

@@ -83,7 +83,7 @@ def test_local_launcher_auto_cupti_for_short_run(tmp_path, monkeypatch):
 
     monkeypatch.setattr("torch.cuda.is_available", lambda: True)
     monkeypatch.setattr("torch.cuda.device_count", lambda: 1)
-    monkeypatch.setattr("profile.cupti.capture", fake_capture)
+    monkeypatch.setattr("trainxray.cupti.capture", fake_capture)
     train_fn = Mock()
     monkeypatch.setattr("train.train", train_fn)
 
@@ -97,7 +97,7 @@ def test_local_launcher_auto_cupti_for_short_run(tmp_path, monkeypatch):
 
     train_fn.assert_not_called()
     assert captured["output"] == tmp_path / "cap"
-    assert captured["command"][1:3] == ["-m", "profile.cupti_train"]
+    assert captured["command"][1:3] == ["-m", "profiling.cupti_train"]
     assert captured["config"].run_name == "short-cupti"
     assert captured["config"].batch_size == 32
     assert captured["kwargs"]["layers"] is True
@@ -110,7 +110,7 @@ def test_local_launcher_skips_auto_cupti_when_exceeding_max_steps(monkeypatch, c
     monkeypatch.setattr("torch.cuda.is_available", lambda: True)
     monkeypatch.setattr("torch.cuda.device_count", lambda: 1)
     capture_fn = Mock()
-    monkeypatch.setattr("profile.cupti.capture", capture_fn)
+    monkeypatch.setattr("trainxray.cupti.capture", capture_fn)
     train_fn = Mock()
     monkeypatch.setattr("train.train", train_fn)
 
@@ -130,7 +130,7 @@ def test_local_launcher_default_flight_mode_runs_for_long_run(tmp_path, monkeypa
     monkeypatch.setattr("torch.cuda.is_available", lambda: True)
     monkeypatch.setattr("torch.cuda.device_count", lambda: 1)
     capture_fn = Mock(return_value=0)
-    monkeypatch.setattr("profile.cupti.capture", capture_fn)
+    monkeypatch.setattr("trainxray.cupti.capture", capture_fn)
     train_fn = Mock()
     monkeypatch.setattr("train.train", train_fn)
 
@@ -152,7 +152,7 @@ def test_local_launcher_cupti_profile_false_disables_capture(monkeypatch):
     monkeypatch.setattr("torch.cuda.is_available", lambda: True)
     monkeypatch.setattr("torch.cuda.device_count", lambda: 1)
     capture_fn = Mock()
-    monkeypatch.setattr("profile.cupti.capture", capture_fn)
+    monkeypatch.setattr("trainxray.cupti.capture", capture_fn)
     train_fn = Mock()
     monkeypatch.setattr("train.train", train_fn)
 
@@ -171,7 +171,7 @@ def test_local_launcher_cupti_profile_true_forces_long_run(
     monkeypatch.setattr("torch.cuda.is_available", lambda: True)
     monkeypatch.setattr("torch.cuda.device_count", lambda: 1)
     capture_fn = Mock(return_value=0)
-    monkeypatch.setattr("profile.cupti.capture", capture_fn)
+    monkeypatch.setattr("trainxray.cupti.capture", capture_fn)
     train_fn = Mock()
     monkeypatch.setattr("train.train", train_fn)
 
@@ -205,7 +205,7 @@ def test_local_launcher_stops_on_cupti_keyboard_interrupt(tmp_path, monkeypatch)
     monkeypatch.setattr("torch.cuda.is_available", lambda: True)
     monkeypatch.setattr("torch.cuda.device_count", lambda: 1)
     capture_fn = Mock(return_value=130)
-    monkeypatch.setattr("profile.cupti.capture", capture_fn)
+    monkeypatch.setattr("trainxray.cupti.capture", capture_fn)
 
     configs = [
         TrainConfig(run_name="first", stop_at_step=5, cupti_output_dir=tmp_path / "c"),
