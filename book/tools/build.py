@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import pypandoc
 import typst
+
+from book.tools.lint import lint_book
 
 BOOK_ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = BOOK_ROOT / "template.typ"
@@ -53,6 +56,10 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=BOOK_ROOT / "book.json")
     args = parser.parse_args(argv)
+    errors = lint_book(args.config)
+    if errors:
+        print("\n".join(errors), file=sys.stderr)
+        raise SystemExit(f"lint failed with {len(errors)} problems; not building")
     config = json.loads(args.config.read_text(encoding="utf-8"))
     chapters = [BOOK_ROOT / chapter for chapter in config["chapters"]]
     out = build_pdf(
