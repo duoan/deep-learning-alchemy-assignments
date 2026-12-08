@@ -13,20 +13,31 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.ticker import NullFormatter
 
-from book.tools.plotstyle import DIVERGED_COLOR, PALETTE, apply_style
+from book.tools.plotstyle import (
+    BETTER,
+    BLUE_RAMP,
+    DIVERGED_COLOR,
+    NEUTRAL,
+    PALETTE,
+    TEXT,
+    WORSE,
+    apply_style,
+    lr_color,
+)
 
 BOOK_ROOT = Path(__file__).resolve().parents[1]
 FIGURES = [
-    "lr_sweep.png",
-    "lr_bs_heatmap.png",
-    "wd_sweep.png",
-    "warmup_sweep.png",
-    "betas_clip.png",
-    "curve_anatomy.png",
-    "rms_depth.png",
-    "lr_wd_product.png",
-    "jitter_vs_batch.png",
+    "lr_sweep.svg",
+    "lr_bs_heatmap.svg",
+    "wd_sweep.svg",
+    "warmup_sweep.svg",
+    "betas_clip.svg",
+    "curve_anatomy.svg",
+    "rms_depth.svg",
+    "lr_wd_product.svg",
+    "jitter_vs_batch.svg",
 ]
 # Recipe defaults of the course's d8 run (A1 handout).
 DEFAULTS = {
@@ -42,10 +53,10 @@ DEFAULTS = {
 # P3/P4 seed and determinism experiments are not part of the P1 sweeps.
 _NOT_SWEEP = re.compile(r"-(ds|ms)\d|deterministic|perturb|nondet")
 SCHEDULE_LABELS = {
-    "linear": "线性衰减",
-    "cos": "余弦",
-    "constant": "常数",
-    "wsd0.2": "WSD（最后 20% 衰减）",
+    "linear": "Linear decay",
+    "cos": "Cosine",
+    "constant": "Constant",
+    "wsd0.2": "WSD (decay in last 20%)",
 }
 
 
@@ -110,14 +121,17 @@ def plot_lr_sweep(runs: pd.DataFrame, out: Path) -> Path:
             marker="x",
             s=60,
             color=DIVERGED_COLOR,
-            label="发散",
+            label="Diverged",
         )
         ax.legend()
     ax.set_xscale("log")
-    ax.set_xlabel("峰值学习率（对数刻度）")
-    ax.set_ylabel("最终验证损失")
-    ax.set_title("d8 学习率扫描（其余超参数为默认值）")
-    path = out / "lr_sweep.png"
+    rates = sorted(float(v) for v in points["learning_rate"].unique())
+    ax.set_xticks(rates, [f"{v:g}" for v in rates])
+    ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.set_xlabel("Peak learning rate")
+    ax.set_ylabel("Final validation loss")
+    ax.set_title("d8 learning-rate sweep (all else default)")
+    path = out / "lr_sweep.svg"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -129,20 +143,31 @@ def plot_lr_bs_heatmap(runs: pd.DataFrame, out: Path) -> Path:
         index="batch_size", columns="learning_rate", values="final_val_loss"
     )
     fig, ax = plt.subplots(figsize=(4.6, 3.2))
-    image = ax.imshow(grid.to_numpy(), cmap="viridis_r", aspect="auto")
+    image = ax.imshow(grid.to_numpy(), cmap=BLUE_RAMP, aspect="auto")
     ax.set_xticks(range(grid.shape[1]), [f"{v:g}" for v in grid.columns])
     ax.set_yticks(range(grid.shape[0]), [str(int(v)) for v in grid.index])
+    low, high = np.nanmin(grid.to_numpy()), np.nanmax(grid.to_numpy())
     for i in range(grid.shape[0]):
         for j in range(grid.shape[1]):
             value = grid.iat[i, j]
             text = "—" if math.isnan(value) else f"{value:.3f}"
-            ax.text(j, i, text, ha="center", va="center", fontsize=7, color="white")
+            # Light (low-loss) cells get dark text, dark cells get white text.
+            light = not math.isnan(value) and value < (low + high) / 2
+            color = TEXT if light else "white"
+            ax.text(j, i, text, ha="center", va="center", fontsize=7, color=color)
+    # A white gap between cells, like the surface gap between bars.
+    for i in range(grid.shape[0] + 1):
+        ax.axhline(i - 0.5, color="white", lw=2)
+    for j in range(grid.shape[1] + 1):
+        ax.axvline(j - 0.5, color="white", lw=2)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
     ax.grid(False)
-    ax.set_xlabel("峰值学习率")
-    ax.set_ylabel("batch size（序列数）")
-    ax.set_title("学习率 × batch size 的最终验证损失")
-    fig.colorbar(image, ax=ax, label="验证损失")
-    path = out / "lr_bs_heatmap.png"
+    ax.set_xlabel("Peak learning rate")
+    ax.set_ylabel("Batch size (sequences)")
+    ax.set_title("Final validation loss: learning rate × batch size")
+    fig.colorbar(image, ax=ax, label="Validation loss")
+    path = out / "lr_bs_heatmap.svg"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -153,13 +178,19 @@ def _lines_by_lr(
 ) -> Path:
     points = vary(runs, "learning_rate", field)
     fig, ax = plt.subplots(figsize=(4.6, 3.2))
-    for color, (lr, group) in zip(PALETTE, points.groupby("learning_rate")):
-        group = group.sort_values(field)
+    for lr in sorted(points["learning_rate"].unique()):
+        group = points[points["learning_rate"] == lr].sort_values(field)
         ok = group[~group["diverged"]]
-        ax.plot(ok[field], ok["final_val_loss"], "o-", color=color, label=f"LR={lr:g}")
+        ax.plot(
+            ok[field],
+            ok["final_val_loss"],
+            "o-",
+            color=lr_color(float(lr)),
+            label=f"LR {lr:g}",
+        )
     ax.set_xscale("symlog", linthresh=1e-3)
     ax.set_xlabel(xlabel)
-    ax.set_ylabel("最终验证损失")
+    ax.set_ylabel("Final validation loss")
     ax.set_title(title)
     ax.legend()
     path = out / name
@@ -177,8 +208,8 @@ def plot_betas_clip(runs: pd.DataFrame, out: Path) -> Path:
         ("beta1", 0.95, "β₁=0.95"),
         ("beta2", 0.99, "β₂=0.99"),
         ("beta2", 0.999, "β₂=0.999"),
-        ("grad_norm", 0.5, "裁剪阈值 0.5"),
-        ("grad_norm", None, "不裁剪"),
+        ("grad_norm", 0.5, "Clip threshold 0.5"),
+        ("grad_norm", None, "No clipping"),
     ]
     labels, deltas = [], []
     for field, value, label in variants:
@@ -192,14 +223,16 @@ def plot_betas_clip(runs: pd.DataFrame, out: Path) -> Path:
             labels.append(label)
             deltas.append(float(group["final_val_loss"].iloc[0]) - reference)
     fig, ax = plt.subplots(figsize=(4.6, 3.0))
-    colors = [PALETTE[0] if d <= 0 else PALETTE[3] for d in deltas]
+    colors = [BETTER if d <= 0 else WORSE for d in deltas]
     ax.barh(labels, deltas, color=colors)
     ax.axvline(0, color="black", linewidth=0.8)
     for y, delta in enumerate(deltas):
         ax.text(delta, y, f" {delta:+.4f}", va="center", fontsize=7)
-    ax.set_xlabel("相对默认配置的最终验证损失变化（越小越好）")
-    ax.set_title(f"Adam 动量与梯度裁剪（LR=0.003，默认 {reference:.3f}）")
-    path = out / "betas_clip.png"
+    ax.set_xlabel("Change in final validation loss vs default (lower is better)")
+    ax.set_title(
+        f"Adam betas and gradient clipping (LR 0.003, default {reference:.3f})"
+    )
+    path = out / "betas_clip.svg"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -224,12 +257,12 @@ def plot_curve_anatomy(runs: pd.DataFrame, rundata: Path, out: Path) -> Path:
     finite = points["final_val_loss"].dropna()
     if len(finite):
         top.set_ylim(finite.min() - 0.05, finite.min() + 0.8)
-    top.set_ylabel("验证损失")
-    top.set_title("同一峰值学习率下，不同学习率调度的损失曲线")
+    top.set_ylabel("Validation loss")
+    top.set_title("Same peak learning rate, four schedules")
     top.legend()
-    bottom.set_ylabel("学习率")
-    bottom.set_xlabel("优化器步数")
-    path = out / "curve_anatomy.png"
+    bottom.set_ylabel("Learning rate")
+    bottom.set_xlabel("Optimizer step")
+    path = out / "curve_anatomy.svg"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -261,23 +294,27 @@ def plot_rms_depth(runs: pd.DataFrame, rundata: Path, out: Path) -> Path:
     steps = sorted(rms["step"].unique())
     chosen = [steps[0], steps[len(steps) // 2], steps[-1]]
     for ax, kind in zip(axes, kinds):
-        for color, step in zip(PALETTE, chosen):
+        for color, step in zip(PALETTE[:3], chosen):
             rows = rms[(rms["kind"] == kind) & (rms["step"] == step)].sort_values(
                 "layer"
             )
             ax.plot(
-                rows["layer"], rows["rms"], "o-", color=color, label=f"第 {step} 步"
+                rows["layer"],
+                rows["rms"],
+                "o-",
+                color=color,
+                label=f"Step {step}",
             )
         ax.set_yscale("log")
-        ax.set_xlabel("层编号（Transformer block）")
-        ax.set_ylabel("RMS（对数刻度）")
+        ax.set_xlabel("Layer (Transformer block)")
+        ax.set_ylabel("RMS")
         ax.set_title(
-            "各层输出的激活 RMS"
+            "Activation RMS of each block output"
             if kind == "activation"
-            else "各层 MLP 输出矩阵的梯度 RMS"
+            else "Gradient RMS of each MLP down_proj"
         )
         ax.legend()
-    path = out / "rms_depth.png"
+    path = out / "rms_depth.svg"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -289,22 +326,22 @@ def plot_lr_wd_product(runs: pd.DataFrame, out: Path) -> Path:
     points = points[(points["weight_decay"] > 0) & ~points["diverged"]].copy()
     points["product"] = points["learning_rate"] * points["weight_decay"]
     fig, ax = plt.subplots(figsize=(4.6, 3.2))
-    for color, (lr, group) in zip(PALETTE, points.groupby("learning_rate")):
-        group = group.sort_values("product")
+    for lr in sorted(points["learning_rate"].unique()):
+        group = points[points["learning_rate"] == lr].sort_values("product")
         ax.plot(
             group["product"],
             group["final_val_loss"],
             "o-",
-            color=color,
-            label=f"LR={lr:g}",
+            color=lr_color(float(lr)),
+            label=f"LR {lr:g}",
         )
-    ax.axvspan(5e-4, 1.5e-3, color="0.85", alpha=0.5, lw=0)
+    ax.axvspan(5e-4, 1.5e-3, color="#efefef", lw=0)
     ax.set_xscale("log")
-    ax.set_xlabel("学习率 × weight decay（对数刻度）")
-    ax.set_ylabel("最终验证损失")
-    ax.set_title("把 weight decay 换算成“每步衰减量”")
+    ax.set_xlabel("Learning rate × weight decay")
+    ax.set_ylabel("Final validation loss")
+    ax.set_title("Weight decay as per-step shrinkage (lr × wd)")
     ax.legend()
-    path = out / "lr_wd_product.png"
+    path = out / "lr_wd_product.svg"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -326,16 +363,16 @@ def plot_jitter_vs_batch(runs: pd.DataFrame, out: Path) -> Path:
     ax.plot(
         sizes,
         reference * np.sqrt(64 / sizes),
-        "--",
-        color="0.5",
-        label="1/√B 参考线",
+        color=NEUTRAL,
+        linestyle=(0, (4, 3)),
+        label="1/√B reference",
     )
     ax.plot(
         points["batch_size"],
         points["late_jitter"],
         "o-",
         color=PALETTE[0],
-        label="我们的运行",
+        label="Our runs",
     )
     for _, row in points.iterrows():
         ax.annotate(
@@ -347,11 +384,17 @@ def plot_jitter_vs_batch(runs: pd.DataFrame, out: Path) -> Path:
         )
     ax.set_xscale("log", base=2)
     ax.set_yscale("log")
-    ax.set_xlabel("batch size（序列数，对数刻度）")
-    ax.set_ylabel("后期抖动（最后 2000 步）")
-    ax.set_title("训练损失的抖动随 batch size 变化（LR=0.003）")
+    sizes_seen = [int(b) for b in points["batch_size"]]
+    ax.set_xticks(sizes_seen, [str(b) for b in sizes_seen])
+    ax.set_yticks(
+        [0.02, 0.03, 0.04, 0.06, 0.08], ["0.02", "0.03", "0.04", "0.06", "0.08"]
+    )
+    ax.yaxis.set_minor_formatter(NullFormatter())
+    ax.set_xlabel("Batch size (sequences)")
+    ax.set_ylabel("Late-training jitter (last 2000 steps)")
+    ax.set_title("Train-loss jitter vs batch size (LR 0.003)")
     ax.legend()
-    path = out / "jitter_vs_batch.png"
+    path = out / "jitter_vs_batch.svg"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -368,17 +411,17 @@ def make_figures(rundata: Path, out_dir: Path) -> list[Path]:
             runs,
             "weight_decay",
             out_dir,
-            "wd_sweep.png",
-            "weight decay 系数",
-            "weight decay 扫描（按学习率分组）",
+            "wd_sweep.svg",
+            "Weight decay",
+            "Weight-decay sweep by learning rate",
         ),
         _lines_by_lr(
             runs,
             "warmup_percent",
             out_dir,
-            "warmup_sweep.png",
-            "warmup 占总步数的比例",
-            "warmup 长度扫描（按学习率分组）",
+            "warmup_sweep.svg",
+            "Warmup fraction of total steps",
+            "Warmup sweep by learning rate",
         ),
         plot_betas_clip(runs, out_dir),
         plot_curve_anatomy(runs, rundata, out_dir),
