@@ -19,4 +19,4 @@ uv run python -m experiments.a5_capacity.book_measure --out cache/a5_capacity/me
 uv run python -m experiments.a5_capacity.book_fetch --measure cache/a5_capacity/measure.json
 ```
 
-The dense d8 reference is the A1 default run (`book/rundata/a1`, `model-d8-lr0.003-tok614M`, mean of three repeats); its checkpoint is also the dense model in the measurements.
+The dense d8 reference is the A1 default run (`book/rundata/a1`, `model-d8-lr0.003-tok614M`, mean of four reruns of the same configuration and seed); its checkpoint is also the dense model in the measurements.
