@@ -27,8 +27,9 @@ def test_run_table_marks_divergence_and_final_loss():
             dict(step=1, train_loss=math.nan, val_loss=math.nan),
         ],
         "other": [dict(run_name="model-d8-lr0.003", step=0, val_loss=1.0)],
+        "cancelled": [dict(run_name="a4-gru-lr0.002", step=0, val_loss=8.0)],
     }
-    table, curves = book_rundata.run_table(records)
+    table, curves = book_rundata.run_table(records, total_steps=3)
     rows = table.set_index("run")
     assert set(rows.index) == {"a4-d8-lr0.003", "a4-rnn4-lr0.001"}
     assert rows.loc["a4-d8-lr0.003", "final_val_loss"] == 3.0

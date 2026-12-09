@@ -1,6 +1,6 @@
 """Checkpoint diagnostics for the book's A4 runs (chapters 7 and 8).
 
-    uv run python -m experiments.a4_stability.book_measure OUT_DIR [RUN ...]
+    uv run python -m experiments.a4_stability.book_measure [--cpu] OUT_DIR [RUN ...]
 
 For every run this rebuilds the seed-42 initialization and loads the step-100
 and final checkpoints from our Modal volume, then measures on the same held-out
@@ -10,6 +10,7 @@ validation sequences:
 * per-position gradient RMS at the token embeddings, for the last-token and
   full-sequence losses, so transformers and RNNs share one time axis;
 * GRU write/reset gate statistics, when the model has learned gates;
+* cosine similarity of the readout input between positions at fixed lags;
 * for the final checkpoint, the paired context-removal curve on 128 targets.
 
 Each run's measurements are written as one JSON file under OUT_DIR.
@@ -30,6 +31,11 @@ PROFILE_SEQUENCES = 4
 CONTEXT_SEQUENCES = 128
 CONTEXT_KEEPS = (1, 4, 16, 64, 256)
 GATE_BINS = 20
+# The probes are small FP32 passes, so any of these GPUs will do; Modal takes
+# the first one available.
+GPUS = ["H100", "A100-80GB", "L40S", "A10G"]
+# CPU containers avoid the shared GPU queue when training jobs hold every slot.
+CPU_CORES = 16
 
 
 def rms_per_position(x):
@@ -68,6 +74,30 @@ def embedding_gradients(model, tokens):
         model.zero_grad(set_to_none=True)
         model.train(training)
     return result
+
+
+@torch.no_grad()
+def readout_lag_cosine(model, tokens, lags=(1, 4, 16, 64)):
+    """Mean cosine between head inputs at positions t and t - lag."""
+    captured = []
+
+    def keep(module, args):
+        captured.append(args[0].detach().float())
+
+    training = model.training
+    model.eval()
+    handle = model.get_output_embeddings().register_forward_pre_hook(keep)
+    try:
+        model(tokens[:, :-1])
+    finally:
+        handle.remove()
+        model.train(training)
+    h = captured[-1]
+    return {
+        str(lag): F.cosine_similarity(h[:, lag:], h[:, :-lag], dim=-1).mean().item()
+        for lag in lags
+        if lag < h.shape[1]
+    }
 
 
 def gate_statistics(model, tokens):
@@ -149,6 +179,7 @@ def mix_weights(model):
 def measure_model(model, profile_tokens, context_tokens=None):
     stats = profile(model, profile_tokens)
     stats["mix_weights"] = mix_weights(model)
+    stats["readout_lag_cosine"] = readout_lag_cosine(model, profile_tokens)
     stats["embedding_gradient"] = embedding_gradients(model, profile_tokens)
     stats["gates"] = gate_statistics(model, profile_tokens)
     if context_tokens is not None:
@@ -210,17 +241,26 @@ def remote_measure(run):
     return measure_run(run, MODAL_MODEL_DIR)
 
 
-def main(out_dir, runs):
+def remote_measure_cpu(run):
+    from modal_utils import MODAL_MODEL_DIR
+
+    torch.set_num_threads(CPU_CORES)
+    return measure_run(run, MODAL_MODEL_DIR, device="cpu")
+
+
+def main(out_dir, runs, cpu=False):
     import modal
 
     from modal_utils import MODAL_ENVIRONMENT, VOLUME_MOUNTS, app, build_image
 
-    probe = app.function(
-        image=build_image(), volumes=VOLUME_MOUNTS, gpu="H100", timeout=3600
-    )(remote_measure)
+    options = dict(image=build_image(), volumes=VOLUME_MOUNTS, timeout=3 * 3600)
+    if cpu:
+        probe = app.function(cpu=CPU_CORES, memory=32768, **options)(remote_measure_cpu)
+    else:
+        probe = app.function(gpu=GPUS, **options)(remote_measure)
     out = Path(out_dir)
     with modal.enable_output(), app.run(environment_name=MODAL_ENVIRONMENT):
-        for result in probe.map(runs, return_exceptions=True):
+        for result in probe.map(runs, return_exceptions=True, order_outputs=False):
             if isinstance(result, BaseException):
                 print(f"failed: {result!r}")
                 continue
@@ -232,7 +272,10 @@ if __name__ == "__main__":
     from .book_runs import RUNS
     from .sweeps import VARIANTS, run_name
 
-    names = sys.argv[2:] or [
+    args = sys.argv[1:]
+    cpu = "--cpu" in args
+    args = [a for a in args if a != "--cpu"]
+    names = args[1:] or [
         run_name(name, VARIANTS[name].center if lr is None else lr) for name, lr in RUNS
     ]
-    main(sys.argv[1], names)
+    main(args[0], names, cpu=cpu)

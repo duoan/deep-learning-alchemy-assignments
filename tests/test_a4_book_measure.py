@@ -77,6 +77,22 @@ def test_context_curve_is_zero_when_all_context_is_kept():
     assert set(curve["increase"]) == {"2", "8"}
 
 
+def test_readout_lag_cosine_uses_the_head_input():
+    torch.manual_seed(0)
+    tokens = torch.randint(0, TINY.vocab_size, (2, 9))
+    for cls in (p1.Transformer, p2.ModernRNN):
+        model = build(cls)
+        cosine = book_measure.readout_lag_cosine(model, tokens, lags=(1, 4, 16))
+        assert set(cosine) == {"1", "4"}
+        assert all(-1.0 <= value <= 1.0 for value in cosine.values())
+    model = build(p2.ModernRNN)
+    with torch.no_grad():
+        h = model.output_norm(model.run_depth(model.embedding(tokens[:, :-1])))
+    expected = torch.nn.functional.cosine_similarity(h[:, 1:], h[:, :-1], dim=-1)
+    cosine = book_measure.readout_lag_cosine(model, tokens, lags=(1,))
+    assert cosine["1"] == pytest.approx(expected.mean().item(), rel=1e-5)
+
+
 def test_run_names_and_dirs(tmp_path: Path):
     assert book_measure.parse_run_name("a4-rnn-no-residual-lr0.001") == (
         "rnn-no-residual",

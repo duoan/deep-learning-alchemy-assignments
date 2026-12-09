@@ -23,7 +23,7 @@ OUT = Path(__file__).resolve().parents[2] / "book" / "rundata" / "a4"
 PER_TOKEN_STAGES = ("init", "final")
 
 
-def sample_positions(length, every=16, edge=8):
+def sample_positions(length, every=32, edge=4):
     """Positions kept for per-token curves: both ends densely, the rest sparsely."""
     keep = set(range(min(edge, length))) | set(range(max(0, length - edge), length))
     keep |= set(range(0, length, every))
@@ -60,7 +60,8 @@ def _finite(value):
     return isinstance(value, (int, float)) and math.isfinite(value)
 
 
-def run_table(records_by_run):
+def run_table(records_by_run, total_steps=9375):
+    """One row per finished or diverged run; cancelled partial runs are dropped."""
     rows, curves = [], []
     for records in records_by_run.values():
         name = next((r["run_name"] for r in records if r.get("run_name")), None)
@@ -72,6 +73,9 @@ def run_table(records_by_run):
         last_step = max(r["step"] for r in records)
         final = evals[-1][1] if evals else math.nan
         finite = [v for _, v in evals if _finite(v)]
+        diverged = not _finite(final) or not all(_finite(v) for v in train)
+        if last_step + 1 < total_steps and not diverged:
+            continue
         rows.append(
             dict(
                 run=name,
@@ -81,7 +85,7 @@ def run_table(records_by_run):
                 learning_rate=lr,
                 final_val_loss=final,
                 min_val_loss=min(finite) if finite else math.nan,
-                diverged=not _finite(final) or not all(_finite(v) for v in train),
+                diverged=diverged,
                 steps=last_step + 1,
             )
         )
@@ -100,10 +104,14 @@ def depth_rows(run, stage, stats):
 
 
 def temporal_rows(run, stage, stats):
+    """Per-position recurrent-state statistics for the first and last layers."""
     rows = []
     for objective in ("full", "last"):
         block = stats[objective]
+        layers = len(block["hidden_gradient_rms"])
         for layer, grads in enumerate(block["hidden_gradient_rms"]):
+            if layer not in (0, layers - 1):
+                continue
             states = block["hidden_rms"][layer]
             saturated = block["fraction_abs_gt_095"][layer]
             for t in sample_positions(len(grads)):
@@ -204,11 +212,17 @@ def gate_rows(run, stage, stats):
 
 
 def temporal_cosine_rows(run, stage, stats):
-    return [
+    """Lagged cosines of recurrent states per layer; layer 0 is the readout input."""
+    rows = [
         dict(run=run, stage=stage, layer=layer + 1, lag=int(lag), cosine=value)
         for layer, lags in enumerate(stats.get("temporal_cosine", []))
         for lag, value in lags.items()
     ]
+    rows += [
+        dict(run=run, stage=stage, layer=0, lag=int(lag), cosine=value)
+        for lag, value in stats.get("readout_lag_cosine", {}).items()
+    ]
+    return rows
 
 
 def context_rows(run, stats):
@@ -261,8 +275,10 @@ def main(metrics_dir, probe_dir):
             if stage in PER_TOKEN_STAGES:
                 tables["temporal"] += temporal_rows(run, stage, stats)
                 tables["embedding_gradient"] += embedding_rows(run, stage, stats)
+            # Per-query rows only matter for the trained baseline's sink plot.
             by_query, by_head = attention_rows(run, stage, stats)
-            tables["attention_query"] += by_query
+            if run == "a4-d8-lr0.003":
+                tables["attention_query"] += by_query
             tables["attention_head"] += by_head
             tables["routing"] += routing_rows(run, stage, stats)
             tables["mix_weights"] += mix_weight_rows(run, stage, stats)
