@@ -104,3 +104,18 @@ def test_run_names_and_dirs(tmp_path: Path):
     assert found.name == "a4-d8-lr0.003-0123abcd"
     with pytest.raises(FileNotFoundError):
         book_measure.find_run_dir(tmp_path, "a4-rnn-lr0.001")
+
+
+def test_run_dir_prefers_the_single_finished_attempt(tmp_path: Path):
+    from model_io import model_config_path, model_weights_path
+
+    (tmp_path / "a4-d8-lr0.003-aaaa").mkdir()
+    finished = tmp_path / "a4-d8-lr0.003-bbbb"
+    finished.mkdir()
+    model_config_path(finished).write_text("{}")
+    model_weights_path(finished).write_bytes(b"")
+    assert book_measure.find_run_dir(tmp_path, "a4-d8-lr0.003") == finished
+    (tmp_path / "a4-rnn-lr0.001-aaaa").mkdir()
+    (tmp_path / "a4-rnn-lr0.001-bbbb").mkdir()
+    with pytest.raises(FileNotFoundError):
+        book_measure.find_run_dir(tmp_path, "a4-rnn-lr0.001")

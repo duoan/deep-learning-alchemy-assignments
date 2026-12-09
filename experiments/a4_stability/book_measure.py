@@ -200,6 +200,12 @@ def find_run_dir(root, run):
         for path in sorted(Path(root).glob(f"{run}-*"))
         if path.is_dir() and re.fullmatch(re.escape(run) + r"-[0-9a-f]+", path.name)
     ]
+    if len(candidates) > 1:
+        # A relaunch after a failed attempt leaves a partial dir; keep the
+        # attempt that saved a final model.
+        from model_io import is_native_model_dir
+
+        candidates = [path for path in candidates if is_native_model_dir(path)]
     if len(candidates) != 1:
         raise FileNotFoundError(f"Expected one checkpoint dir for {run}: {candidates}")
     return candidates[0]

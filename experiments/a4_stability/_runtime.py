@@ -14,6 +14,11 @@ from metrics.diagnostics.module_rms import (
 
 CHUNK_SIZE = 16
 
+# Training, evaluation, CUDA-graph warmup and the checkpoint probes each add a
+# guarded entry for the shared cell_steps code object. Two GRU variants hit the
+# default limit of 8 on Modal and failed with fullgraph=True, so allow more.
+torch._dynamo.config.recompile_limit = 64  # ty: ignore[invalid-assignment]
+
 
 @torch.compiler.disable
 def fused_tanh(sequence, x):
