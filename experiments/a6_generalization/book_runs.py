@@ -188,20 +188,26 @@ def fetch(out: Path, volume: str = "volume-dl_alchemy") -> list[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("list", "launch", "local", "fetch"))
-    parser.add_argument("groups", nargs="*")
+    parser.add_argument("groups", nargs="*", help="group keys or run names")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--root", type=Path, help="local A6 reference root")
     args = parser.parse_args()
     table = groups()
+    by_name = {c.name: c for configs in table.values() for c in configs}
+
+    def select(keys: list[str]) -> list[Config]:
+        """Expand group keys; any other key must be a single run name."""
+        return [c for key in keys for c in table.get(key, None) or [by_name[key]]]
+
     if args.command == "list":
         for key, configs in table.items():
             print(key, [c.name for c in configs])
     elif args.command == "launch":
-        launch([c for key in args.groups for c in table[key]])
+        launch(select(args.groups))
     elif args.command == "local":
         if args.out is None or args.root is None:
             parser.error("local needs --out and --root")
-        run_local([c for key in args.groups for c in table[key]], args.out, args.root)
+        run_local(select(args.groups), args.out, args.root)
     else:
         if args.out is None:
             parser.error("fetch needs --out")
