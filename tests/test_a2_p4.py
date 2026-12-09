@@ -228,3 +228,44 @@ def test_power_law_recovers_the_exponent():
     coefficient, exponent = power_law(widths, [0.5 * w**-0.9 for w in widths])
     assert exponent == pytest.approx(-0.9)
     assert coefficient == pytest.approx(0.5)
+
+
+def test_penalty_is_measured_loss_minus_fitted_minimum():
+    from experiments.a2_hparam_scaling.p4_analysis import penalty
+
+    lrs = [0.001, 0.002, 0.004, 0.008]
+    losses = [3.0 + (math.log(lr) - math.log(0.003)) ** 2 for lr in lrs]
+    assert penalty(lrs, losses, 0.008) == pytest.approx(losses[3] - 3.0)
+    assert penalty(lrs, losses, 0.0021) == pytest.approx(losses[1] - 3.0)
+
+
+def test_stress_residual_table_reads_block_positions(tmp_path):
+    import json
+
+    from experiments.a2_hparam_scaling.p4_analysis import stress_residuals
+
+    cell = {
+        "name": "cell",
+        "config": {
+            "width": 64,
+            "depth": 100,
+            "policy": "mup",
+            "tied": False,
+            "learning_rate": 0.01,
+        },
+        "history": [{"step": 0, "residual_rms": {"block0": 1.0, "block99": 3.0}}],
+    }
+    (tmp_path / "local_stress").mkdir()
+    (tmp_path / "local_stress" / "cell.json").write_text(json.dumps(cell))
+    table = stress_residuals(tmp_path)
+    assert table["relative_depth"].tolist() == [0.01, 1.0]
+    assert table["source"].unique().tolist() == ["local"]
+
+
+def test_run_into_skips_finished_cells(tmp_path):
+    from experiments.a2_hparam_scaling.p4_stress import run_into
+
+    c = _stress(learning_rate=3e-3)
+    (tmp_path / f"{c.name}.json").write_text("{}")
+    zeros = torch.zeros(4, 16, dtype=torch.long)
+    assert run_into([c], tmp_path, (zeros, zeros[:2]), torch.device("cpu")) == []

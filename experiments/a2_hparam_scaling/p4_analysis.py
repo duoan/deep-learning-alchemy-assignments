@@ -7,7 +7,9 @@ transfer penalty is the loss at a transferred LR minus the fitted minimum.
 
 ``uv run python -m experiments.a2_hparam_scaling.p4_analysis fetch`` copies
 the per-run JSON from the Modal volume to a cache directory and writes the
-compact CSV/JSON summaries the book reads into ``book/rundata/a2/p4``.
+compact CSV/JSON summaries the book reads into ``book/rundata/a2/p4``. Stress
+cells run on the local GPU (``p4_stress_sweeps --local``) are read from
+``cache/a2p4/local_stress`` and marked ``source = local``.
 """
 
 from __future__ import annotations
@@ -96,17 +98,26 @@ def _finite(value: Any) -> float:
     return float(value) if value is not None and math.isfinite(value) else math.inf
 
 
+def _stress_results(cache: Path) -> list[tuple[str, dict[str, Any]]]:
+    """Stress cells from Modal (H100) and the local GPU; local wins on overlap."""
+    results: dict[str, tuple[str, dict[str, Any]]] = {}
+    for source, directory in (("h100", "stress"), ("local", "local_stress")):
+        for result in _load(cache / directory):
+            if "history" in result:
+                results[result["name"]] = (source, result)
+    return [results[name] for name in sorted(results)]
+
+
 def stress_tables(cache: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     """One row per stress cell, and one row per (cell, update, matrix) alpha."""
     rows, alphas = [], []
-    for result in _load(cache / "stress"):
-        if "history" not in result:
-            continue
+    for source, result in _stress_results(cache):
         c = result["config"]
         first, last = result["history"][0], result["history"][-1]
         rows.append(
             {
                 "name": result["name"],
+                "source": source,
                 "width": c["width"],
                 "depth": c["depth"],
                 "policy": c["policy"],
@@ -141,6 +152,32 @@ def stress_tables(cache: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     return pd.DataFrame(rows), pd.DataFrame(alphas)
 
 
+def stress_residuals(cache: Path) -> pd.DataFrame:
+    """Residual-stream RMS after selected blocks, per stress cell and update."""
+    rows = []
+    for source, result in _stress_results(cache):
+        c = result["config"]
+        for record in result["history"]:
+            for key, value in (record.get("residual_rms") or {}).items():
+                block = int(key.removeprefix("block"))
+                rows.append(
+                    {
+                        "name": result["name"],
+                        "source": source,
+                        "width": c["width"],
+                        "depth": c["depth"],
+                        "policy": c["policy"],
+                        "tied": c["tied"],
+                        "learning_rate": c["learning_rate"],
+                        "step": record["step"],
+                        "block": block,
+                        "relative_depth": (block + 1) / c["depth"],
+                        "residual_rms": value,
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
 def run_tables(cache: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Final losses, validation curves and probe records of the 153.6M runs."""
     rows, curves, probes = [], [], []
@@ -167,12 +204,15 @@ def run_tables(cache: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
 def summarize(cache: Path = CACHE, out: Path = RUNDATA) -> None:
     """Write the compact tables the chapter 4 figures read."""
     out.mkdir(parents=True, exist_ok=True)
-    if (cache / "stress").is_dir():
+    if (cache / "stress").is_dir() or (cache / "local_stress").is_dir():
         cells, alphas = stress_tables(cache)
         cells.sort_values(["depth", "width", "policy", "tied", "learning_rate"]).to_csv(
             out / "stress_cells.csv", index=False, float_format="%.6g"
         )
         alphas.to_csv(out / "stress_alignment.csv", index=False, float_format="%.5g")
+        stress_residuals(cache).to_csv(
+            out / "stress_residual.csv", index=False, float_format="%.5g"
+        )
     if (cache / "runs").is_dir():
         runs, curves, probes = run_tables(cache)
         runs.sort_values(

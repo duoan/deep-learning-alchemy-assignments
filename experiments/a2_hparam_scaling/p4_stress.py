@@ -376,29 +376,73 @@ def load_tokens(train_rows: int, val_rows: int) -> tuple[Tensor, Tensor]:
     return train_tokens, val_tokens
 
 
-def run_cells(cells: list[StressConfig]) -> list[str]:
-    """Modal worker: run cells in order, saving one JSON per cell."""
-    from modal_utils import MODAL_DATA_DIR, user_volume
+TOKENS_FILE = "a2p4/stress_tokens.pt"
 
-    out = Path(MODAL_DATA_DIR) / RESULTS_DIR
+
+def run_into(
+    cells: list[StressConfig],
+    out: Path,
+    tokens: tuple[Tensor, Tensor],
+    device: torch.device,
+    commit: Any = None,
+) -> list[str]:
+    """Run cells in order, saving one JSON per cell and skipping finished ones."""
     out.mkdir(parents=True, exist_ok=True)
-    train_tokens, val_tokens = load_tokens(5 * 64, 64)
-    device = torch.device("cuda")
     done = []
     for c in cells:
         path = out / f"{c.name}.json"
         if path.exists():
             continue
         try:
-            result = run(c, train_tokens, val_tokens, device)
+            result = run(c, *tokens, device)
         except torch.OutOfMemoryError as error:
             result = {"config": asdict(c), "name": c.name, "error": str(error)}
         path.write_text(json.dumps(result, allow_nan=True))
-        user_volume.commit()
+        if commit is not None:
+            commit()
         print(c.name, result.get("final_val_loss"), flush=True)
         done.append(c.name)
         torch.cuda.empty_cache()
     return done
+
+
+def run_cells(cells: list[StressConfig]) -> list[str]:
+    """Modal worker: run cells on the volume's results directory."""
+    from modal_utils import MODAL_DATA_DIR, user_volume
+
+    out = Path(MODAL_DATA_DIR) / RESULTS_DIR
+    tokens = load_tokens(5 * 64, 64)
+    return run_into(cells, out, tokens, torch.device("cuda"), user_volume.commit)
+
+
+def export_tokens() -> str:
+    """Modal CPU worker: save the stress-test batches so cells can run anywhere."""
+    from modal_utils import MODAL_DATA_DIR, user_volume
+
+    path = Path(MODAL_DATA_DIR) / TOKENS_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    train_tokens, val_tokens = load_tokens(5 * 64, 64)
+    torch.save({"train": train_tokens, "val": val_tokens}, path)
+    user_volume.commit()
+    return str(path)
+
+
+def run_local(cells: list[StressConfig], tokens_path: Path, out: Path) -> list[str]:
+    """Run cells on the local GPU from exported tokens (see ``export_tokens``)."""
+    saved = torch.load(tokens_path)
+    tokens = (saved["train"], saved["val"])
+    return run_into(cells, out, tokens, torch.device("cuda"))
+
+
+def launch_export() -> None:
+    """Run ``export_tokens`` on a Modal CPU container and wait for it."""
+    from modal_utils import MODAL_ENVIRONMENT, VOLUME_MOUNTS, app, build_image
+
+    remote = app.function(
+        image=build_image(), volumes=VOLUME_MOUNTS, cpu=8, memory=65536, timeout=3600
+    )(export_tokens)
+    with app.run(environment_name=MODAL_ENVIRONMENT):
+        print(remote.remote())
 
 
 def launch(batches: list[list[StressConfig]], *, dry_run: bool = False) -> None:
