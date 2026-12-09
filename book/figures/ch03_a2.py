@@ -452,7 +452,9 @@ def _matrix_norm_curve(rundata: Path, run_id: str) -> pd.Series:
 def plot_norm_equilibrium(rundata: Path, out: Path) -> Path:
     runs = vary(load_runs(rundata / "a1"), "learning_rate", "weight_decay")
     runs = runs[
-        runs["learning_rate"].isin([0.001, 0.003, 0.009]) & (runs["weight_decay"] > 0)
+        runs["learning_rate"].isin([0.001, 0.003, 0.009])
+        & (runs["weight_decay"] > 0)
+        & np.isclose(runs["train_tokens"], 614_400_000, rtol=1e-3)
     ]
     rows = []
     for _, run in runs.iterrows():
@@ -491,7 +493,7 @@ def plot_norm_equilibrium(rundata: Path, out: Path) -> Path:
         )
     left.set_xlabel("Step")
     left.set_ylabel("Weight RMS (o_proj, down_proj)")
-    left.set_title("Same η/λ = 0.03, different ηλ")
+    left.set_title("Same η/λ ≈ 0.03, different ηλ")
     left.legend(fontsize=7)
     shrinking = table["peak_step"] == 0
     settled = (table["relaxation"] >= 3) & ~shrinking
