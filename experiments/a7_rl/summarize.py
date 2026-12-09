@@ -5,7 +5,8 @@
 Reads every runs/<name>/{config.json, metrics.jsonl} and writes three CSV files
 into book/rundata/a7/:
 
-- runs.csv: one row per run, its key settings, the final (mean of the last
+- runs.csv: one row per finished or cancelled run (`complete`), its key
+  settings, the final (mean of the last
   three evaluations) and mean-over-training returns, and diagnostic medians.
 - evals.csv: every evaluation row (env step and all eval_*/ema_* fields).
 - diag.csv: per-update diagnostics, as medians over 50 equal-width bins of
@@ -61,6 +62,7 @@ MEDIAN_LATE = (
 # Settled values: mean of the last ten updates that log them.
 SETTLED = ("lr", "log_std", "param_norm", "kl_ref", "entropy")
 DIAG_KEYS = (
+    "surrogate_loss",
     "kl_update",
     "clip_frac",
     "lr",
@@ -215,10 +217,14 @@ def summarize(runs_dir: Path, out: Path = OUT) -> int:
     summary, evals, diags = [], [], []
     for run in sorted(p for p in Path(runs_dir).iterdir() if p.is_dir()):
         metrics, config_path = run / "metrics.jsonl", run / "config.json"
-        if not (metrics.exists() and config_path.exists() and (run / "DONE").exists()):
+        complete = (run / "DONE").exists()
+        if not (metrics.exists() and config_path.exists()):
+            continue
+        if not (complete or (run / "CANCELLED").exists()):
             continue
         rows, config = load_rows(metrics), json.loads(config_path.read_text())
-        summary.append(summarize_run(rows, config))
+        # Cancelled runs keep their partial metrics, flagged by complete=False.
+        summary.append(summarize_run(rows, config) | {"complete": complete})
         evals += _eval_rows(run.name, rows)
         diags += _diag_rows(run.name, rows, float(config["total_env_steps"]))
     _write(out / "runs.csv", summary)

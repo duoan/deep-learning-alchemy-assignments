@@ -206,6 +206,17 @@ def continuation_runs() -> list:
     return _upstream("experiments.p3_exploration").continuation_runs(seeds=SEEDS3)
 
 
+def curriculum_runs() -> list:
+    """P3(c): the walker's 2M-step checkpoint continued without the fall rule."""
+    return [c for c in continuation_runs() if c.name().startswith("p3-curriculum")]
+
+
+def walker_nofall_runs() -> list:
+    """P3(c): the final walker continued without the fall rule (seed 0 only, to
+    stay within the budget)."""
+    return [c for c in continuation_runs() if c.name() == "p3-walker-nofall-s0"]
+
+
 def averaging_runs() -> list:
     """P1(e): EMA runs and forks of p3-walk-s0 (identical to the upstream
     p1-parent) at 1M and 2.5M steps with two data seeds each."""
@@ -242,13 +253,21 @@ WAVES = {
     "wave1b": [off_policy_runs, escape_runs],
     # CoinLoop runs that read p4-ref (wave1).
     "p4": [coin_weight_runs, kl_runs],
-    # Read Humanoid checkpoints written by wave1.
-    "wave2": [continuation_runs, averaging_runs],
+    # Read mid-training Humanoid checkpoints written by wave1.
+    "wave2": [averaging_runs, curriculum_runs],
+    # Read final walker policies written by wave1.
+    "wave3": [walker_nofall_runs],
 }
 
 
 def configs_for(wave: str) -> list:
     return [cfg for build in WAVES[wave] for cfg in build()]
+
+
+# Runs cancelled part-way to stay within the budget, once their outcome was
+# clear (collapsed or making no progress). Their partial metrics are fetched
+# and marked with a CANCELLED file instead of DONE.
+CANCELLED = ("p1-lr0.0001-b8-s0", "p1-lr0.0001-b8-s1", "p3-train-noise0.3-s0")
 
 
 def fetch(names: list[str]) -> list[str]:
@@ -266,20 +285,23 @@ def fetch(names: list[str]) -> list[str]:
     done = []
     for name in names:
         local = runs_dir / name
-        if (local / "DONE").exists():
+        if (local / "DONE").exists() or (local / "CANCELLED").exists():
             done.append(name)
             continue
         try:
             entries = [e.path.split("/")[-1] for e in volume.listdir(name)]
         except Exception:  # not started yet
             continue
-        if "DONE" not in entries:
+        cancelled = name in CANCELLED
+        if "DONE" not in entries and not cancelled:
             continue
         local.mkdir(parents=True, exist_ok=True)
         keep = [e for e in entries if e.endswith((".json", ".jsonl", ".pt"))]
-        for entry in [*keep, "DONE"]:  # DONE last, so it marks a complete copy
+        for entry in keep:
             data = b"".join(volume.read_file(f"{name}/{entry}"))
             (local / entry).write_bytes(data)
+        # The marker comes last, so it means a complete copy.
+        (local / ("CANCELLED" if cancelled else "DONE")).write_text("")
         done.append(name)
     return done
 
@@ -301,15 +323,74 @@ def coinloop_predictions(out: Path) -> None:
         writer.writerows(rows)
 
 
+FALL = dict(terminate_when_unhealthy=True)
+NO_FALL = dict(terminate_when_unhealthy=False)
+# (label, kind, policy a, policy b, env_kwargs for evaluation)
+INTERP_PAIRS = (
+    [(f"walk{a}-walk{b}", "independent", f"p3-walk-s{a}", f"p3-walk-s{b}", FALL)
+     for a, b in ((0, 1), (1, 2), (0, 2))]
+    + [(f"fork{k}", f"fork at {k // 1000}k", f"p1-fork{k}-d0", f"p1-fork{k}-d1", FALL)
+       for k in (1_000_000, 2_500_000)]
+    + [(f"walk{s}-curr{s}", "walker to no-fall fork at 2M", f"p3-walk-s{s}",
+        f"p3-curriculum-s{s}", FALL) for s in SEEDS3]
+    + [("walk0-nofall0", "walker to no-fall continuation", "p3-walk-s0",
+        "p3-walker-nofall-s0", FALL)]
+    + [(f"crawl{s}-walk{s}", "crawler to walker", f"p3-crawl-s{s}", f"p3-walk-s{s}", env)
+       for s in (0,) for env in (FALL, NO_FALL)]
+)  # fmt: skip
+
+
+def interpolations(out: Path, episodes: int = 8) -> None:
+    """P1(e), P3(a) and quiz 5a: returns along straight lines between saved
+    policies (upstream analysis.interpolate), and P3(a)'s random directions
+    around a crawler. Runs locally on fetched policies."""
+    import csv
+
+    analysis = _upstream("analysis")
+    p3 = _upstream("experiments.p3_exploration")
+    runs_dir = _upstream("utils").runs_dir()
+    rows = []
+    for label, kind, a, b, env in INTERP_PAIRS:
+        if not (
+            (runs_dir / a / "pi_final.pt").exists()
+            and (runs_dir / b / "pi_final.pt").exists()
+        ):
+            print("skipping", label, "(policies not fetched)")
+            continue
+        fall = env["terminate_when_unhealthy"]
+        for row in analysis.interpolate(a, b, episodes=episodes, env_kwargs=env):
+            rows.append(dict(pair=label, kind=kind, fall_rule=fall, **row))
+        print(
+            "interpolated", label, "fall rule" if fall else "no fall rule", flush=True
+        )
+    directions = []
+    for env in (NO_FALL, FALL):
+        for row in p3.random_directions(
+            "p3-crawl-s0", episodes=episodes, env_kwargs=env
+        ):
+            directions.append(dict(fall_rule=env["terminate_when_unhealthy"], **row))
+    for name, table in (
+        ("interpolation.csv", rows),
+        ("random_directions.csv", directions),
+    ):
+        with (out / name).open("w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=list(table[0]))
+            writer.writeheader()
+            writer.writerows(table)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("wave", choices=[*WAVES, "fetch", "predict"])
+    parser.add_argument("wave", choices=[*WAVES, "fetch", "predict", "interp"])
     parser.add_argument("--detach", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    book_data = Path(__file__).resolve().parents[2] / "book" / "rundata" / "a7"
     if args.wave == "predict":
-        book_data = Path(__file__).resolve().parents[2] / "book" / "rundata" / "a7"
         coinloop_predictions(book_data)
+        return
+    if args.wave == "interp":
+        interpolations(book_data)
         return
     if args.wave == "fetch":
         names = sorted({c.name() for w in WAVES for c in configs_for(w)})
