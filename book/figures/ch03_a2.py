@@ -15,7 +15,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.axis import Axis
-from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
+from matplotlib.ticker import (
+    FixedLocator,
+    FuncFormatter,
+    LogLocator,
+    NullFormatter,
+    NullLocator,
+)
 
 from book.figures.ch02_a1 import load_runs, vary
 from book.tools.plotstyle import (
@@ -50,6 +56,23 @@ def _plain_log_axis(axis: Axis) -> None:
     axis.set_major_locator(LogLocator(subs=(1.0, 2.0, 5.0)))
     axis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
     axis.set_minor_formatter(NullFormatter())
+
+
+BUDGETS = (
+    153_600_000,
+    307_200_000,
+    614_400_000,
+    1_228_800_000,
+    1_843_200_000,
+    2_457_600_000,
+)
+
+
+def _token_axis(axis: Axis) -> None:
+    """Label a log token axis at the course budgets, in billions."""
+    axis.set_major_locator(FixedLocator(BUDGETS))
+    axis.set_major_formatter(FuncFormatter(lambda value, _: f"{value / 1e9:.2f}B"))
+    axis.set_minor_locator(NullLocator())
 
 
 def fit_surface(lr: np.ndarray, wd: np.ndarray, loss: np.ndarray) -> np.ndarray:
@@ -142,6 +165,7 @@ def plot_lr_vs_budget(course: pd.DataFrame, ours: pd.DataFrame, out: Path) -> Pa
         rows.append({"optimizer": "Hyperball (ours)", "tokens": tokens, "best_lr": lr})
     ax.axvspan(1.2e8, 7e8, color="#efefef", zorder=0)
     ax.set_xscale("log")
+    _token_axis(ax.xaxis)
     ax.set_yscale("log")
     _plain_log_axis(ax.yaxis)
     ax.text(
@@ -262,6 +286,7 @@ def plot_p2_product(course: pd.DataFrame, ours: pd.DataFrame, out: Path) -> Path
             }
         )
     left.set_xscale("log")
+    _token_axis(left.xaxis)
     left.set_yscale("log")
     _plain_log_axis(left.yaxis)
     left.set_xlabel("Training tokens")
@@ -290,7 +315,15 @@ def plot_p2_product(course: pd.DataFrame, ours: pd.DataFrame, out: Path) -> Path
         gaps = [loss - best for _, loss in bars]
         right.barh(names, gaps, color=[BETTER if g == 0 else WORSE for g in gaps])
         for y, (gap, (_, loss)) in enumerate(zip(gaps, bars)):
-            right.text(gap, y, f" {loss:.4f}", va="center", fontsize=7)
+            note = f"{loss:.4f}" + (" (best)" if gap == 0 else "")
+            right.annotate(
+                note,
+                (gap, y),
+                xytext=(4, 0),
+                textcoords="offset points",
+                va="center",
+                fontsize=7,
+            )
         right.invert_yaxis()
         right.set_xlabel("Loss above the best of the three")
         right.set_title("Our runs at 2.4576B tokens")

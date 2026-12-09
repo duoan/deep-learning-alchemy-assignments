@@ -323,26 +323,22 @@ A1 的 weight decay 扫描恰好可以检验这套理论。在 batch 64 时，�
 
 \section{作业 P1：小预算能不能指导大预算}
 
-% P1 section is completed once our Hyperball runs at 1.2288B finish.
-
 作业第 1 题就是开场那张图。课程提供了 AdamW 在六种预算上的扫描，每种预算三个学习率（0.0015、0.003、0.006），weight decay 0.1。在每种预算上对 log 学习率拟合一条抛物线，取最低点作为最优学习率：
 
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}lcc@{}}
-\toprule\noalign{}
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
 训练 token & 最优学习率 & 最好 loss \\
-\midrule\noalign{}
-\endhead
-\bottomrule\noalign{}
-\endlastfoot
+\midrule
 1.536 亿 & 0.00238 & 3.224 \\
 3.072 亿 & 0.00298 & 3.056 \\
 6.144 亿 & 0.00319 & 2.925 \\
 12.29 亿 & 0.00388 & 2.837 \\
 18.43 亿 & 0.00343 & 2.796 \\
 24.58 亿 & 0.00291 & 2.768 \\
-\end{longtable}
-}
+\bottomrule
+\end{tabular}
+\end{center}
 
 \source{A2 讲义附带的课程运行；拟合是我们做的。}
 
@@ -352,9 +348,39 @@ A1 的 weight decay 扫描恰好可以检验这套理论。在 batch 64 时，�
 
 Hyperball 去掉了范数这个变量。课程在三个小预算上各扫了 8 个学习率，最优值分别是 0.0137、0.0129、0.0121，指数为 −0.09，外推到 12.29 亿 token 预测 0.0114。
 
-\section{作业 P2：学习率和 weight decay 一起缩放}
+\subsection*{我们的检验：在 12.29 亿 token 上跑 Hyperball}
 
-% P2 section is completed once our 2.4576B runs finish.
+作业第 1(d) 题让我们自己往外推一步。我们在 12.29 亿 token 上用 Hyperball（weight decay 0）跑了三个学习率：预测值 0.0114，以及两侧的 0.008 和 0.016。
+
+\begin{center}
+\begin{tabular}{ccc}
+\toprule
+学习率 & 最终验证 loss & 比拟合最低点高 \\
+\midrule
+0.008 & 2.8314 & 0.0032 \\
+0.0114（预测值） & 2.8290 & 0.0009 \\
+0.016 & 2.8407 & 0.0125 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\source{我们在 Modal 上的三次运行（\texttt{model-d8-lr*-tok1.23B-wd0.0-hyperball}）。}
+
+对这三点拟合抛物线，最优学习率是 0.0101，比预测低 11\%；开场图里的橙色星号就是这个点。用预测值训练只比最低点高 0.0009，比第 2 章测到的种子噪声（约 0.003）还小。也就是说，\textbf{对 Hyperball 来说，小预算上的规律外推一步依然可用}。
+
+但要诚实地看这个证据：
+
+\begin{itemize}
+\tightlist
+\item
+  在 12.29 亿 token 这一步，AdamW 的外推也很准（预测 0.0038，实测 0.0039）。AdamW 真正失败是在 18.43 亿和 24.58 亿 token。我们只检验了一步，没有直接证明 Hyperball 在更远处不会拐弯。
+\item
+  课程在 24.58 亿 token 上测过 Hyperball（测验第 3 题，见 3.10 节）：最优学习率 0.00877。从 0.0121（6.144 亿）到我们的 0.0101 再到 0.00877，每翻一倍分别下降 17\% 和 13\%，比小预算上的 6\% 快，但一直是平稳单调的，没有 AdamW 那样的掉头。
+\item
+  loss 方面，Hyperball 的 2.828 比课程 AdamW 在同预算上的最好值（2.837）低。不过我们的运行整体比课程的高约 0.006（第 2 章 2.6 节，同一配置我们测得 2.9312，课程 2.9256），所以真实差距可能还要大一点。这只是一个粗略的对比，因为两边不是同一批机器跑的。
+\end{itemize}
+
+\section{作业 P2：学习率和 weight decay 一起缩放}
 
 第 1 题只调学习率，weight decay 固定为 0.1。但 3.6 节说，真正重要的是两者的乘积，那么就应该一起调。作业第 2 题给出了四种预算上的 3×3 网格（每种预算 9 个学习率和 weight decay 的组合），让我们对每个网格拟合一个二次曲面：
 
@@ -366,37 +392,20 @@ Hyperball 去掉了范数这个变量。课程在三个小预算上各扫了 8 �
 
 每张图里的等高线都是斜着拉长的椭圆，长轴几乎就沿着 \(\eta\lambda\) = 常数的方向。也就是说，\textbf{只要乘积不变，学习率和 weight decay 怎么分配影响不大}；乘积一变，loss 就明显上升。这正是 3.6 节理论的预测。
 
-{\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1579}}
-  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2105}}
-  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2105}}
-  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2105}}
-  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2105}}@{}}
-\toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-训练 token
-\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
-最优学习率
-\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
-最优 weight decay
-\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
-乘积
-\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
-一起调比只调学习率好多少
-\end{minipage} \\
-\midrule\noalign{}
-\endhead
-\bottomrule\noalign{}
-\endlastfoot
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+训练 token & 最优学习率 & 最优 weight decay & 乘积 & 一起调的收益 \\
+\midrule
 1.536 亿 & 0.00186 & 0.85 & 1.6e−3 & 0.045 \\
 3.072 亿 & 0.00160 & 0.52 & 8.3e−4 & 0.028 \\
 6.144 亿 & 0.00247 & 0.26 & 6.4e−4 & 0.008 \\
 12.29 亿 & 0.00270 & 0.16 & 4.4e−4 & 0.002 \\
-\end{longtable}
-}
+\bottomrule
+\end{tabular}
+\end{center}
 
-\source{同上。最后一列是网格里最好的 loss 减去第 1 题（weight decay 固定 0.1）最好的 loss。}
+\source{同上。“一起调的收益”是第 1 题（weight decay 固定 0.1）最好的 loss 减去网格里最好的 loss。}
 
 两个规律：
 
@@ -414,6 +423,24 @@ Hyperball 去掉了范数这个变量。课程在三个小预算上各扫了 8 �
 
 左图里，单看最优学习率，规律很乱（R² 只有 0.68）；最优 weight decay 和乘积都非常规整（R² 为 0.99 和 0.97）。作业说“乘积是最规整的量”，在我们的拟合里 weight decay 本身甚至略好一点，但结论是一样的：\textbf{应该外推乘积（或者固定学习率、外推 weight decay），不要外推学习率}。
 
+\subsection*{我们的检验：在 24.58 亿 token 上}
+
+作业第 2(c) 题让我们按乘积规律外推到 24.58 亿 token：乘积应该是 2.78e−4，固定学习率 0.003，就是 weight decay 0.0927。我们跑了这个预测值，另外跑了两个对照（右图）：
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{预测值（0.003, 0.0927）}：2.7701，三次里最好。
+\item
+  \textbf{中等预算的最优点（0.003, 0.2）}：2.7750，只差 0.005。它的乘积是预测值的 2.2 倍。
+\item
+  \textbf{最短预算的最优点（0.0015, 1.6）}：2.8574，差了 0.087。它的乘积是预测值的 8.6 倍，相当于把 1.5 亿 token 上调好的配置原封不动拿到 16 倍长的训练里用。
+\end{itemize}
+
+损失和“乘积偏离了多少”的关系，可以用课程在测验第 2 题答案里给的经验规则来估计：乘积每偏离 2 倍，代价约 \(0.0074 \times (\log_2 \text{偏离倍数})^2\)。偏离 2.2 倍时，规则给出 0.009，实测 0.005；偏离 8.6 倍时，规则给出 0.072，实测 0.087。量级都对得上：\textbf{乘积差几倍问题不大，差一个数量级就很贵}。
+
+还要注意一点：预测的 weight decay 0.0927 和默认的 0.1 几乎一样。这也是为什么前面的表格里“一起调的收益”越来越小：对 d8 来说，默认值本来就是按长训练选的。
+
 \subsection*{例题：能不能推迟 weight decay？}
 
 作业讲义第 8 页有一道例题：在 1.536 亿 token、学习率 0.0015、weight decay 0.4 的设置下，不在每一步都做 weight decay，而是每 \(K\) 步做一次更强的衰减，强度等于这 \(K\) 步本该衰减的乘积。\(K = 1\) 时最终 loss 约为 3.209，\(K = 2\) 和 \(K = 4\) 会是多少？
@@ -426,7 +453,112 @@ Hyperball 去掉了范数这个变量。课程在三个小预算上各扫了 8 �
 
 Quiz 2 共 7 题，其中第 2、3、4、7 题考的是这一章的内容（第 1、5、6 题属于第 4 章的 μP 和 Muon）。
 
-% Quiz Q2, Q3, Q4, Q7 and the batch-switch example are written with our data once the runs finish.
+\subsection*{第 2 题：余弦调度下的学习率--weight decay 网格}
+
+\begin{quotebox}
+在 12.29 亿 token、余弦学习率调度下，课程跑了一个 3×3 的学习率--weight decay 网格，最好的格子是（0.003, 0.2），loss 2.8354。考虑六个配置：A（0.006, 0.1）、B（0.0015, 0.4）、C（0.006, 0.4）、D（0.0015, 0.1）、E（0.006, 0.2）、F（0.003, 0.4）。(a) 哪个排序最接近实测？选项：1. A<B<F<E<D<C；2. D<B<F<E<A<C；3. F<E<A<B<C<D；4. C<E<F<A<B<D。(b) \(L_C - 2.8354\) 落在哪个区间：[0, 0.005)、[0.005, 0.015)、[0.015, 0.025)、[0.025, ∞)？
+\end{quotebox}
+
+\source{Quiz 2 第 3 页。}
+
+思路：沿着 \(\eta\lambda\) = 常数的方向 loss 变化很小，离开这条线才贵。最好格子的乘积是 6e−4。A（6e−4）和 B（6e−4）都在这条线上，所以最好；C 的乘积是 2.4e−3（4 倍），D 是 1.5e−4（1/4），所以最差。
+
+\bookfig{assets/slides/qa02_p013.png}
+  {第 2 题答案：每个格子比最好格子高多少，以及六个配置的实测 loss。实测顺序是 B<A<F<E<D<C，和选项 1 只差一次相邻交换。}
+  {Quiz 2 答案幻灯片第 13 页。}
+
+(a) 选 1。(b) 选 4：C 实测高 0.032。按 3.9 节用过的规则，乘积偏离 4 倍的代价是 \(0.0074 \times 2^2 \approx 0.03\)，正好落在最后一个区间：
+
+\bookfig{assets/slides/qa02_p016.png}
+  {第 2(b) 题的依据：loss 随“乘积相对最优值的倍数”的变化近似是 \(\log\) 乘积的二次函数，系数约 0.0074。}
+  {Quiz 2 答案幻灯片第 16 页。}
+
+\subsection*{第 3 题：Hyperball 在 24.58 亿 token 上的最优学习率}
+
+\begin{quotebox}
+用 Hyperball（weight decay 0）在 24.58 亿 token 上扫学习率 \{0.006, 0.01, 0.015\}，拟合出的最优学习率落在哪个区间：[0.0075, ∞)、[0.0055, 0.0075)、[0.004, 0.0055)、(0, 0.004)？
+\end{quotebox}
+
+\source{Quiz 2 第 4 页。}
+
+这道题考的正是 3.8 节的结论：Hyperball 的最优学习率随预算平稳地缓慢下降，可以放心外推；而 AdamW 的规律在这个预算上已经拐弯。
+
+\bookfig{assets/slides/qa02_p019.png}
+  {第 3 题答案。左：Hyperball 最优学习率随预算的变化，沿趋势线外推到 24.58 亿 token 约为 0.0096。右：24.58 亿 token 的实测扫描，最优值 0.00877。}
+  {Quiz 2 答案幻灯片第 19 页。}
+
+答案是选项 1，实测 0.00877（另外两个种子是 0.00889 和 0.00881）。我们在 12.29 亿 token 测到的 0.0101 正好落在课程的 6.144 亿（0.0121）和 24.58 亿（0.00877）之间。
+
+\subsection*{第 4 题：动量在小 batch 和大 batch 下的作用}
+
+\begin{quotebox}
+在 batch 8（学习率 0.00075、weight decay 0.1）和 batch 256（学习率 0.0015、weight decay 1.944）下，比较 \(\beta_1\) = 0（A）、0.9（B）、0.98（C）。(a) 每个 batch 下三者的排序：1. C<B<A；2. A<B<C；3. A<C<B；4. B<C<A。(b) \(L_A - L_B\) 落在哪个区间：(−∞, 0.01)、[0.01, 0.06)、[0.06, 0.15)、[0.15, ∞)？
+\end{quotebox}
+
+\source{Quiz 2 第 5 页。}
+
+3.4 节的 NQM 已经给出了答案的形状：小 batch 时噪声大，动量只相当于把学习率放大，调好学习率后几乎没有区别；大 batch 时动量才真正有用，而且动量太大也会出问题。
+
+\bookfig{assets/slides/qa02_p021.png}
+  {课程扫描的完整 \(\beta_1\) 曲线。batch 8（灰线）几乎是平的；batch 256（蓝线）是一个尖锐的 U 形，\(\beta_1\) = 0 和 0.99 都很差。}
+  {Quiz 2 答案幻灯片第 21 页。}
+
+\begin{center}
+\begin{tabular}{lccccccc}
+\toprule
+\(\beta_1\) & 0 & 0.5 & 0.8 & 0.9 & 0.95 & 0.98 & 0.99 \\
+\midrule
+batch 8 & 2.9725 & 2.9456 & 2.9419 & 2.9372 & 2.9348 & 2.9316 & 2.9360 \\
+batch 256 & 3.2327 & 3.0921 & 2.9925 & 2.9701 & 2.9753 & 3.0235 & 3.1257 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\source{Quiz 2 答案幻灯片第 21 页的表格。}
+
+(a) batch 8 选 1（C<B<A：2.9257 < 2.9366 < 2.9642），batch 256 选 4（B<C<A：2.9682 < 3.0182 < 3.2186）。(b) batch 8 选 2（0.0276），batch 256 选 4（0.2503），去掉动量的代价差了 9 倍。
+
+\bookfig{assets/slides/qa02_p024.png}
+  {第 4(b) 题答案：去掉动量的代价 \(L_A - L_B\)，batch 8 只有 0.028，batch 256 高达 0.25。}
+  {Quiz 2 答案幻灯片第 24 页。}
+
+这和我们 NQM 模拟里 Adam 的结果（3.4 节）是同一个形状：batch 16 时最好的 \(\beta_1\) 只比不用动量好 19\%，batch 256 时好 7 倍；而且大 batch 下 \(\beta_1\) 太接近 1 同样变差。
+
+% QUIZ4_OURS
+
+\subsection*{第 7 题：batch 从 64 加到 512，该怎么改超参数}
+
+\begin{quotebox}
+参照配置是 batch 64、学习率 0.003、weight decay 0.2（loss 2.9178），训练 6.144 亿 token。把 batch 加到 512（8 倍），考虑五种改法：A 不改；B 学习率 ×\(\sqrt 8\)；C 学习率 ×8；D weight decay ×8；E 两者都 ×\(\sqrt 8\)。(a) 哪种最好？(b) \(L_A\) 比五者中最好的高多少：[0, 0.02)、[0.02, 0.05)、[0.05, 0.15)、[0.15, ∞)？
+\end{quotebox}
+
+\source{Quiz 2 第 8 页。}
+
+\bookfig{assets/slides/qa02_p035.png}
+  {第 7 题答案：五种改法在三个种子下的 loss。D（weight decay ×8）在每个种子下都最好。}
+  {Quiz 2 答案幻灯片第 35 页。}
+
+(a) D 最好。(b) 选 3：三个种子的差距是 0.106、0.072、0.084。答案幻灯片的估算思路是：batch 大了 8 倍而超参数不改，相当于“每个 token 的”学习率--weight decay 乘积小了 \(2^3\) 倍；乘积每偏离一倍代价约 0.01，按二次规则就是 \((\log_2 8)^2 \times 0.01\)。幻灯片写的结果是约 0.082，按算式应为 0.09，两者都落在选项 3 的区间里。
+
+\bookfig{assets/slides/qa02_p036.png}
+  {第 7(b) 题答案：不改超参数（A）的代价在 0.07 到 0.11 之间。}
+  {Quiz 2 答案幻灯片第 36 页。}
+
+为什么改 weight decay 比改学习率好？这正是 3.5 节我们在 d8 上测到的：最优 weight decay 随 batch 平稳地按幂律增长，而最优学习率在 batch 64 之后就不再增长了。
+
+% QUIZ7_OURS
+
+\subsection*{例题：训练中途把 batch 翻倍}
+
+\begin{quotebox}
+用 batch 64、学习率 0.0015、weight decay 1.6 训练 6.144 亿 token。训练到一半时把 batch 改成 128，Adam 的状态保持不变，学习率调度按已经看过的 token 数继续。后半程有五种做法：A 什么都不改；B 学习率 ×\(\sqrt 2\)；C 学习率 ×2；D weight decay ×\(\sqrt 2\)；E weight decay ×2。哪种最好？
+\end{quotebox}
+
+\source{A2 讲义例题（Double batchsize during training）。}
+
+直觉上，batch 翻倍后每个 token 对应的更新步数减半，weight decay 施加的次数也减半，好像应该补偿。但答案是 \textbf{A：什么都不改}，loss 2.93867；第二好的是 B，2.94538。讲义的解释是：为“weight decay 次数变少”做补偿，并不一定能改善最终 loss。注意这里的 weight decay 1.6 本来就很大，后半程又有学习率衰减，范数的平衡点一直在移动；再往上加 weight decay，乘积就偏离最优值更远了。
+
+\source{A2 讲义例题答案页。}
 
 \section*{本章小结}
 \addcontentsline{toc}{section}{本章小结}
