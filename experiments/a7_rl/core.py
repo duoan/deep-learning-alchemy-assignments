@@ -340,48 +340,93 @@ INTERP_PAIRS = (
 )  # fmt: skip
 
 
-def interpolations(out: Path, episodes: int = 8) -> None:
+def _interp_job(job: tuple) -> list[dict]:
+    """One line (interpolation pair) or one environment (random directions),
+    single-threaded: the policies are tiny, so threads only contend."""
+    import torch
+
+    torch.set_num_threads(1)
+    if job[0] == "line":
+        _, label, kind, a, b, env, episodes = job
+        fall = env["terminate_when_unhealthy"]
+        rows = _upstream("analysis").interpolate(
+            a, b, episodes=episodes, env_kwargs=env
+        )
+        print("interpolated", label, "fall rule" if fall else "no fall", flush=True)
+        return [dict(pair=label, kind=kind, fall_rule=fall, **r) for r in rows]
+    _, run, env, episodes = job
+    rows = _upstream("experiments.p3_exploration").random_directions(
+        run, episodes=episodes, env_kwargs=env
+    )
+    return [dict(fall_rule=env["terminate_when_unhealthy"], **r) for r in rows]
+
+
+def interpolations(out: Path, episodes: int = 8, workers: int = 12) -> None:
     """P1(e), P3(a) and quiz 5a: returns along straight lines between saved
     policies (upstream analysis.interpolate), and P3(a)'s random directions
-    around a crawler. Runs locally on fetched policies."""
+    around a crawler. Runs locally on fetched policies, one process per job."""
     import csv
+    from concurrent.futures import ProcessPoolExecutor
 
-    analysis = _upstream("analysis")
-    p3 = _upstream("experiments.p3_exploration")
     runs_dir = _upstream("utils").runs_dir()
-    rows = []
+    lines = []
     for label, kind, a, b, env in INTERP_PAIRS:
-        if not (
-            (runs_dir / a / "pi_final.pt").exists()
-            and (runs_dir / b / "pi_final.pt").exists()
-        ):
+        if (runs_dir / a / "pi_final.pt").exists() and (
+            runs_dir / b / "pi_final.pt"
+        ).exists():
+            lines.append(("line", label, kind, a, b, env, episodes))
+        else:
             print("skipping", label, "(policies not fetched)")
-            continue
-        fall = env["terminate_when_unhealthy"]
-        for row in analysis.interpolate(a, b, episodes=episodes, env_kwargs=env):
-            rows.append(dict(pair=label, kind=kind, fall_rule=fall, **row))
-        print(
-            "interpolated", label, "fall rule" if fall else "no fall rule", flush=True
-        )
-    directions = []
-    for env in (NO_FALL, FALL):
-        for row in p3.random_directions(
-            "p3-crawl-s0", episodes=episodes, env_kwargs=env
-        ):
-            directions.append(dict(fall_rule=env["terminate_when_unhealthy"], **row))
-    for name, table in (
-        ("interpolation.csv", rows),
-        ("random_directions.csv", directions),
-    ):
+    directions = [("dirs", "p3-crawl-s0", env, episodes) for env in (NO_FALL, FALL)]
+    with ProcessPoolExecutor(workers) as pool:
+        results = list(pool.map(_interp_job, lines + directions))
+    tables = {
+        "interpolation.csv": [r for rows in results[: len(lines)] for r in rows],
+        "random_directions.csv": [r for rows in results[len(lines) :] for r in rows],
+    }
+    for name, table in tables.items():
         with (out / name).open("w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=list(table[0]))
             writer.writeheader()
             writer.writerows(table)
 
 
+# P3: still frames of one 1000-step episode per policy, in its own environment.
+FRAME_RUNS = ("p3-walk-s0", "p3-crawl-s0", "p3-walker-nofall-s0")
+FRAME_STEPS = (20, 240, 600, 960)  # environment steps shown, left to right
+
+
+def frames(out: Path, tile: tuple[int, int] = (320, 240)) -> None:
+    """Render one episode of each FRAME_RUNS policy with the upstream render
+    module (set MUJOCO_GL=egl without a display) and tile a few frames per run
+    into one PNG, a row per run."""
+    from PIL import Image
+
+    render = _upstream("render")
+    every = 2  # render keeps every second step
+    rows = []
+    for run in FRAME_RUNS:
+        summary = render.render(run, steps=1000, every=every)
+        gif = Image.open(summary["gif"])
+        row = []
+        for step in FRAME_STEPS:
+            gif.seek(min(step // every, gif.n_frames - 1))
+            row.append(gif.convert("RGB").resize(tile))
+        rows.append(row)
+        print(run, {k: summary[k] for k in ("steps", "fell", "distance_m")})
+    width, height = tile
+    sheet = Image.new("RGB", (width * len(FRAME_STEPS), height * len(rows)), "white")
+    for r, row in enumerate(rows):
+        for c, frame in enumerate(row):
+            sheet.paste(frame, (c * width, r * height))
+    sheet.save(out)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("wave", choices=[*WAVES, "fetch", "predict", "interp"])
+    parser.add_argument(
+        "wave", choices=[*WAVES, "fetch", "predict", "interp", "frames"]
+    )
     parser.add_argument("--detach", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
@@ -391,6 +436,9 @@ def main() -> None:
         return
     if args.wave == "interp":
         interpolations(book_data)
+        return
+    if args.wave == "frames":
+        frames(book_data.parents[1] / "figures" / "ch12" / "p3_frames.png")
         return
     if args.wave == "fetch":
         names = sorted({c.name() for w in WAVES for c in configs_for(w)})

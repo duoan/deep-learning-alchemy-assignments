@@ -6,9 +6,10 @@ Reads every runs/<name>/{config.json, metrics.jsonl} and writes three CSV files
 into book/rundata/a7/:
 
 - runs.csv: one row per finished or cancelled run (`complete`), its key
-  settings, the final (mean of the last
-  three evaluations) and mean-over-training returns, and diagnostic medians.
-- evals.csv: every evaluation row (env step and all eval_*/ema_* fields).
+  settings, the final (mean of the last three evaluations) and
+  mean-over-training returns, and diagnostic medians.
+- evals.csv: every evaluation row (env step, optimizer step `update`, and all
+  eval_*/ema_* fields).
 - diag.csv: per-update diagnostics, as medians over 50 equal-width bins of
   environment steps.
 """
@@ -177,7 +178,7 @@ def summarize_run(rows: list[dict], config: dict) -> dict:
 def _eval_rows(name: str, rows: list[dict]) -> list[dict]:
     keep = [r for r in rows if "eval_true_return" in r]
     return [
-        {"name": name, "env_step": r["env_step"]}
+        {"name": name, "env_step": r["env_step"], "update": r.get("update")}
         | {k: v for k, v in r.items() if k.startswith(("eval", "ema_"))}
         for r in keep
     ]
@@ -208,7 +209,7 @@ def _write(path: Path, rows: list[dict]) -> None:
 
 def _fmt(value: object) -> object:
     if isinstance(value, float):
-        return "" if math.isnan(value) else f"{value:.6g}"
+        return "" if math.isnan(value) else f"{value:.4g}"
     return "" if value is None else value
 
 
