@@ -1,9 +1,0 @@
-{
-  "title": "深度学习炼金术：CS312 自学伴读",
-  "output": "Deep_Learning_Alchemy_Companion.pdf",
-  "chapters": [
-    "chapters/ch00_model_organism.md",
-    "chapters/ch01_experimental_science.md",
-    "chapters/ch02_basics.md"
-  ]
-}

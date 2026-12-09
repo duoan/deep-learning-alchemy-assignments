@@ -36,10 +36,6 @@ dev = [
     "scipy>=1.11,<2",
     "ty>=1.0.0",
 ]
-book = [
-    "pypandoc-binary>=1.15",
-    "typst>=0.13",
-]
 
 [tool.ruff]
 target-version = "py310"

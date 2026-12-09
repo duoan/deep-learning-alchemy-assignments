@@ -30,13 +30,14 @@ from experiments.a2_hparam_scaling.p3_nqm import fit_power_law
 
 BOOK_ROOT = Path(__file__).resolve().parents[1]
 FIGURES = [
-    "p1_lr_vs_budget.svg",
-    "p2_contours.svg",
-    "p2_product.svg",
-    "nqm_lr_vs_batch.svg",
-    "nqm_sigma.svg",
-    "nqm_momentum.svg",
-    "norm_equilibrium.svg",
+    "p1_lr_vs_budget.pdf",
+    "p2_contours.pdf",
+    "p2_product.pdf",
+    "nqm_lr_vs_batch.pdf",
+    "nqm_sigma.pdf",
+    "nqm_momentum.pdf",
+    "norm_equilibrium.pdf",
+    "lm_batch.pdf",
 ]
 SOURCE_BUDGETS = (153_600_000, 307_200_000, 614_400_000)
 OPTIMIZER_LABELS = {"sgd": "SGD", "rmsprop": "RMSProp", "adam": "Adam"}
@@ -156,7 +157,7 @@ def plot_lr_vs_budget(course: pd.DataFrame, ours: pd.DataFrame, out: Path) -> Pa
     ax.set_title("Best LR vs budget, fitted on the shaded budgets")
     ax.legend(fontsize=8)
     pd.DataFrame(rows).to_csv(out / "p1_optima.csv", index=False)
-    path = out / "p1_lr_vs_budget.svg"
+    path = out / "p1_lr_vs_budget.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -224,7 +225,7 @@ def plot_p2_contours(course: pd.DataFrame, out: Path) -> Path:
         ax.set_title(f"{tokens / 1e9:.3g}B tokens")
         ax.set_xlabel("Learning rate")
     axes[0].set_ylabel("Weight decay")
-    path = out / "p2_contours.svg"
+    path = out / "p2_contours.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -295,7 +296,7 @@ def plot_p2_product(course: pd.DataFrame, ours: pd.DataFrame, out: Path) -> Path
         right.set_title("Our runs at 2.4576B tokens")
     else:
         right.set_axis_off()
-    path = out / "p2_product.svg"
+    path = out / "p2_product.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -339,7 +340,7 @@ def plot_nqm_lr_vs_batch(nqm: Path, out: Path) -> Path:
     right.set_ylabel("Final loss after tuning LR")
     right.set_title("Best loss at a fixed 8192 examples")
     left.legend(fontsize=7)
-    path = out / "nqm_lr_vs_batch.svg"
+    path = out / "nqm_lr_vs_batch.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -365,7 +366,7 @@ def plot_nqm_sigma(nqm: Path, out: Path) -> Path:
         ax.set_title(title)
     axes[0].set_ylabel("Fitted exponent p in LR ∝ B^p")
     axes[0].legend(fontsize=7)
-    path = out / "nqm_sigma.svg"
+    path = out / "nqm_sigma.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -401,7 +402,7 @@ def plot_nqm_momentum(nqm: Path, out: Path) -> Path:
         ax.set_title(f"B = {batch}")
     axes[0].set_ylabel("Best loss ÷ best loss without momentum")
     axes[0].legend(fontsize=7)
-    path = out / "nqm_momentum.svg"
+    path = out / "nqm_momentum.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -495,7 +496,93 @@ def plot_norm_equilibrium(rundata: Path, out: Path) -> Path:
     right.set_ylabel("Peak weight RMS")
     right.set_title("Peak norm tracks √(η/λ) once it settles")
     right.legend(fontsize=7)
-    path = out / "norm_equilibrium.svg"
+    path = out / "norm_equilibrium.pdf"
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
+SOURCE_BATCHES = (8, 16, 32, 64)
+
+
+def lm_batch_optima(runs: pd.DataFrame) -> pd.DataFrame:
+    """Best LR (WD 0.1) and best WD (LR 0.003) per batch size at 614.4M tokens."""
+    grid = vary(runs, "batch_size", "learning_rate", "weight_decay")
+    grid = grid[np.isclose(grid["train_tokens"], 614_400_000, rtol=1e-3)]
+    rows = []
+    for batch, group in grid.groupby("batch_size"):
+        row: dict[str, float] = {"batch": float(batch)}
+        for free, fixed, value in [
+            ("learning_rate", "weight_decay", 0.1),
+            ("weight_decay", "learning_rate", 0.003),
+        ]:
+            sweep = group[np.isclose(group[fixed], value) & (group[free] > 0)]
+            sweep = sweep.dropna(subset=["final_val_loss"]).sort_values(free)
+            if len(sweep) >= 3:
+                best, loss = _parabola_vertex(
+                    sweep[free].to_numpy(float), sweep["final_val_loss"].to_numpy(float)
+                )
+                row[f"best_{free}"] = best
+                row[f"best_loss_{free}"] = loss
+                row[f"n_{free}"] = len(sweep)
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def plot_lm_batch(runs: pd.DataFrame, out: Path) -> Path:
+    optima = lm_batch_optima(runs)
+    optima.to_csv(out / "lm_batch_optima.csv", index=False)
+    fig, axes = plt.subplots(1, 2, figsize=(9.0, 3.4))
+    grid = np.geomspace(6, 300, 50)
+    fits = []
+    for ax, column, label, color in [
+        (axes[0], "best_learning_rate", "Best LR (WD 0.1)", PALETTE[0]),
+        (axes[1], "best_weight_decay", "Best WD (LR 0.003)", PALETTE[2]),
+    ]:
+        if column not in optima:
+            ax.set_axis_off()
+            continue
+        known = optima.dropna(subset=[column])
+        source = known[known["batch"].isin(SOURCE_BATCHES)]
+        held_out = known[~known["batch"].isin(SOURCE_BATCHES)]
+        if len(source) >= 2:
+            c, p = fit_power_law(source["batch"].to_numpy(), source[column].to_numpy())
+            ax.plot(
+                grid,
+                c * grid**p,
+                "--",
+                color=color,
+                linewidth=1,
+                label=f"Fit on B ≤ 64: ∝ B^{p:.2f}",
+            )
+            fits.append(
+                {
+                    "quantity": column,
+                    "c": c,
+                    "p": p,
+                    **{f"pred_{int(b)}": c * b**p for b in (128, 256)},
+                }
+            )
+        ax.plot(
+            source["batch"], source[column], "o", color=color, label="Fitted batches"
+        )
+        ax.plot(
+            held_out["batch"],
+            held_out[column],
+            "o",
+            markerfacecolor="white",
+            markeredgecolor=color,
+            color=color,
+            label="Held-out batches",
+        )
+        ax.set_xscale("log", base=2)
+        ax.set_yscale("log")
+        _plain_log_axis(ax.yaxis)
+        ax.set_xlabel("Batch size (sequences)")
+        ax.set_title(label)
+        ax.legend(fontsize=7)
+    pd.DataFrame(fits).to_csv(out / "lm_batch_fits.csv", index=False)
+    path = out / "lm_batch.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -515,6 +602,7 @@ def make_figures(rundata: Path, out_dir: Path) -> list[Path]:
         plot_nqm_sigma(nqm, out_dir),
         plot_nqm_momentum(nqm, out_dir),
         plot_norm_equilibrium(rundata, out_dir),
+        plot_lm_batch(load_runs(rundata / "a1"), out_dir),
     ]
 
 

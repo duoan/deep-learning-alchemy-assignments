@@ -17,10 +17,10 @@ from book.tools.plotstyle import PALETTE, apply_style
 
 BOOK_ROOT = Path(__file__).resolve().parents[1]
 FIGURES = [
-    "d8_architecture.svg",
-    "param_breakdown.svg",
-    "lr_schedules.svg",
-    "default_loss_curve.svg",
+    "d8_architecture.pdf",
+    "param_breakdown.pdf",
+    "lr_schedules.pdf",
+    "default_loss_curve.pdf",
 ]
 VOCAB = 4096
 TOTAL_STEPS = 9375
@@ -102,7 +102,7 @@ def plot_architecture(out: Path) -> Path:
         "softmax → next-token probabilities; loss = −log p(correct token)",
         "#f2f2f2",
     )
-    path = out / "d8_architecture.svg"
+    path = out / "d8_architecture.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -136,7 +136,7 @@ def plot_param_breakdown(out: Path) -> Path:
     ax.set_ylabel("Parameters (millions)")
     ax.set_title("The dX ladder: width grows with depth")
     ax.legend(ncols=2)
-    path = out / "param_breakdown.svg"
+    path = out / "param_breakdown.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -182,7 +182,7 @@ def plot_lr_schedules(out: Path) -> Path:
     ax.set_ylabel("Learning rate")
     ax.set_title("Four schedules at peak learning rate 0.003")
     ax.legend(loc="lower left")
-    path = out / "lr_schedules.svg"
+    path = out / "lr_schedules.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -233,7 +233,7 @@ def plot_default_curve(rundata: Path, out: Path) -> Path:
         fontsize=7.5,
     )
     left.legend()
-    path = out / "default_loss_curve.svg"
+    path = out / "default_loss_curve.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path

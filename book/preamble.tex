@@ -1,0 +1,101 @@
+% Layout and macros for the CS312 companion book. Loaded by main.tex.
+
+% ---------- Fonts ----------
+\usepackage{amsmath}
+\usepackage{unicode-math}
+\setmainfont{Noto Serif}
+\setsansfont{Noto Sans}
+\setmonofont{DejaVu Sans Mono}[Scale=0.86]
+\setmathfont{Latin Modern Math}
+\setCJKmainfont{Noto Serif CJK SC}[BoldFont=Noto Serif CJK SC Bold]
+\setCJKsansfont{Noto Sans CJK SC}[BoldFont=Noto Sans CJK SC Bold]
+\setCJKmonofont{Noto Sans Mono CJK SC}
+
+% Symbols the Latin text font lacks are taken from the math font.
+\usepackage{newunicodechar}
+\newunicodechar{→}{\ensuremath{\rightarrow}}
+\newunicodechar{−}{\ensuremath{-}}
+\newunicodechar{√}{\ensuremath{\surd}}
+\newunicodechar{∝}{\ensuremath{\propto}}
+\newunicodechar{≈}{\ensuremath{\approx}}
+\newunicodechar{≤}{\ensuremath{\leq}}
+\newunicodechar{≥}{\ensuremath{\geq}}
+
+% ---------- Page ----------
+\usepackage[a4paper, hmargin=2.2cm, vmargin=2.4cm]{geometry}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\raggedbottom
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE,RO]{\small\thepage}
+\fancyhead[RE]{\small\nouppercase{\leftmark}}
+\fancyhead[LO]{\small\nouppercase{\rightmark}}
+\renewcommand{\headrulewidth}{0pt}
+\setlength{\parskip}{0.55em plus 0.2em}
+
+\ctexset{
+  chapter = {
+    name = {第,章},
+    number = \arabic{chapter},
+    format = \sffamily\bfseries\huge\raggedright,
+    nameformat = {},
+    titleformat = {},
+    aftername = \quad,
+    beforeskip = 1.5em,
+    afterskip = 1.8em,
+  },
+  section = {format = \sffamily\bfseries\Large\raggedright},
+  subsection = {format = \sffamily\bfseries\large\raggedright},
+}
+\setcounter{secnumdepth}{1}
+\setcounter{tocdepth}{1}
+
+% ---------- Packages ----------
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small, labelsep=quad]{caption}
+\usepackage{booktabs, longtable, array, calc}
+\usepackage{enumitem}
+\usepackage{fancyvrb}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+\usepackage{bookmark}
+
+% Pandoc-style tables set \LTcaptype to none so they stay unnumbered.
+\newcounter{none}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\setlist{topsep=0.3em}
+
+% ---------- Figures ----------
+% Every image goes through \bookfig, so every image carries its source.
+% Usage: \bookfig[width]{path}{caption}{source}. Figures stay where they are
+% written; change H to htbp here to let them float.
+\floatplacement{figure}{H}
+\newcommand{\source}[1]{%
+  \par{\small\color{black!65}\raggedright 来源：#1\par}}
+\NewDocumentCommand{\bookfig}{O{\linewidth} m m m}{%
+  \begin{figure}
+    \centering
+    \includegraphics[width=#1, height=0.45\textheight, keepaspectratio]{#2}
+    \caption{#3}
+    \vspace{-0.4em}
+    \source{#4}
+  \end{figure}}
+
+% ---------- Boxes ----------
+\tcbset{
+  bookbox/.style = {
+    breakable, enhanced, colback=black!4, colframe=black!4, boxrule=0pt,
+    arc=3pt, left=10pt, right=10pt, top=6pt, bottom=6pt,
+    before skip=0.8em, after skip=0.8em,
+  },
+}
+% A short summary of a paper; the argument is the box title.
+\newtcolorbox{paperbox}[1]{bookbox, before upper={{\bfseries #1}\par}}
+% Quoted text: quiz questions, epigraphs.
+\newtcolorbox{quotebox}{bookbox}
+
+\DefineVerbatimEnvironment{codeblock}{Verbatim}{fontsize=\small, xleftmargin=1em}

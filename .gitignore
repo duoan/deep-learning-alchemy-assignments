@@ -304,4 +304,4 @@ cython_debug/
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
-/book/.book_build.typ
+/book/build/

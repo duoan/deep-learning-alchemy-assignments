@@ -1,7 +1,7 @@
 """Shared matplotlib style for every figure in the book.
 
-Figures are vector SVG with text converted to outlines, so the PDF needs no
-fonts and stays sharp at any zoom. Colors follow the dataviz reference
+Figures are vector PDF with embedded TrueType fonts, so the book includes
+them directly and they stay sharp at any zoom. Colors follow the dataviz reference
 palette: a fixed categorical order, a one-hue blue ramp for magnitudes, and a
 blue/red diverging pair around a neutral gray.
 """
@@ -100,8 +100,8 @@ def apply_style() -> None:
             "lines.solid_joinstyle": "round",
             "legend.fontsize": 7.5,
             "legend.frameon": False,
-            "svg.fonttype": "path",
-            "savefig.format": "svg",
+            "pdf.fonttype": 42,
+            "savefig.format": "pdf",
             "savefig.bbox": "tight",
             "savefig.pad_inches": 0.05,
             "figure.dpi": 100,
