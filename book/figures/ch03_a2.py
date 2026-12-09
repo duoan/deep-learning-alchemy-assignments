@@ -539,7 +539,12 @@ SOURCE_BATCHES = (8, 16, 32, 64)
 
 
 def lm_batch_optima(runs: pd.DataFrame) -> pd.DataFrame:
-    """Best LR (WD 0.1) and best WD (LR 0.003) per batch size at 614.4M tokens."""
+    """Best LR (WD 0.1) and best WD (LR 0.003) per batch size at 614.4M tokens.
+
+    A sweep whose optimum is not inside its grid (two points only, or a parabola
+    vertex outside the sampled range) gets ``best_<free>`` NaN and
+    ``bound_<free>`` set to the grid point with the lowest loss.
+    """
     grid = vary(runs, "batch_size", "learning_rate", "weight_decay")
     grid = grid[np.isclose(grid["train_tokens"], 614_400_000, rtol=1e-3)]
     rows = []
@@ -551,13 +556,21 @@ def lm_batch_optima(runs: pd.DataFrame) -> pd.DataFrame:
         ]:
             sweep = group[np.isclose(group[fixed], value) & (group[free] > 0)]
             sweep = sweep.dropna(subset=["final_val_loss"]).sort_values(free)
+            if len(sweep) < 2:
+                continue
+            values = sweep[free].to_numpy(float)
+            losses = sweep["final_val_loss"].to_numpy(float)
+            row[f"n_{free}"] = len(sweep)
             if len(sweep) >= 3:
-                best, loss = _parabola_vertex(
-                    sweep[free].to_numpy(float), sweep["final_val_loss"].to_numpy(float)
-                )
-                row[f"best_{free}"] = best
-                row[f"best_loss_{free}"] = loss
-                row[f"n_{free}"] = len(sweep)
+                best, loss = _parabola_vertex(values, losses)
+                if values[0] < best < values[-1]:
+                    row[f"best_{free}"] = best
+                    row[f"best_loss_{free}"] = loss
+                    continue
+            lowest = int(np.argmin(losses))
+            row[f"best_{free}"] = np.nan
+            row[f"bound_{free}"] = float(values[lowest])
+            row[f"best_loss_{free}"] = float(losses[lowest])
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -599,15 +612,28 @@ def plot_lm_batch(runs: pd.DataFrame, out: Path) -> Path:
         ax.plot(
             source["batch"], source[column], "o", color=color, label="Fitted batches"
         )
-        ax.plot(
-            held_out["batch"],
-            held_out[column],
-            "o",
-            markerfacecolor="white",
-            markeredgecolor=color,
-            color=color,
-            label="Held-out batches",
-        )
+        if len(held_out):
+            ax.plot(
+                held_out["batch"],
+                held_out[column],
+                "o",
+                markerfacecolor="white",
+                markeredgecolor=color,
+                color=color,
+                label="Held-out batches",
+            )
+        bound_column = column.replace("best_", "bound_")
+        if bound_column in optima:
+            bounds = optima.dropna(subset=[bound_column])
+            ax.plot(
+                bounds["batch"],
+                bounds[bound_column],
+                "^",
+                markerfacecolor="white",
+                markeredgecolor=color,
+                color=color,
+                label="Best at grid edge (lower bound)",
+            )
         ax.set_xscale("log", base=2)
         ax.set_yscale("log")
         _plain_log_axis(ax.yaxis)

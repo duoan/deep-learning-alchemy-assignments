@@ -216,7 +216,78 @@ L03 先把所有优化器拆成同一个骨架：从随机梯度下降（SGD）�
 
 \section{作业 P3.2：在 d8 上改 batch size}
 
-% P3.2 section is written once the B=8/32 runs and wave 2 finish.
+3.3 节在玩具模型里看到：用 Adam 时，噪声越主导，最优学习率越接近随 \(\sqrt B\) 增长，而且这个规律在某个 batch 之后会失效。作业第 3.2 题在 d8 上检验这件事。训练量固定为 6.144 亿 token，所以 batch 翻倍，步数就减半。题目分三步：
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  在 batch 8 到 64 上，固定 weight decay 0.1 扫学习率，再固定学习率 0.003 扫 weight decay，分别找出每个 batch 的最优值。
+\item
+  用幂律拟合“最优值随 batch 的变化”，外推到 batch 128 和 256。
+\item
+  在大 batch 上用预测值真的训练一次，看外推准不准；另外比较去掉动量的影响。
+\end{enumerate}
+
+数据有两个来源：batch 16 到 256 的学习率扫描和 weight decay 扫描大多在第 2 章的 A1 运行里已经有了；我们新跑了 batch 8 和 32 的 9 次运行补齐小 batch 这一端。作业建议在学习率 0.0015 上扫 weight decay，我们改用 0.003，这样可以直接复用 A1 的扫描。
+
+\bookfig{figures/ch03/lm_batch.pdf}
+  {d8 上每个 batch 的最优学习率（左，weight decay 0.1）和最优 weight decay（右，学习率 0.003），都是对每个 batch 的扫描拟合抛物线得到的。实心点参与幂律拟合（batch ≤ 64），空心点是留出来检验的大 batch；三角形表示扫描的最好点落在网格边上，真正的最优值只能说不小于它。}
+  {我们在 Modal 上的运行：A1 的扫描、9 次新的 batch 8 和 32 运行，以及检验预测的 5 次运行；拟合是我们做的。}
+
+\begin{center}
+\begin{tabular}{ccccc}
+\toprule
+batch & 步数 & 最优学习率 & 对应的最好 loss & 最优 weight decay \\
+\midrule
+8 & 75000 & 0.00109 & 2.940 & 0.033 \\
+16 & 37500 & 0.00169 & 2.926 & 0.060 \\
+32 & 18750 & 0.00255 & 2.923 & 0.102 \\
+64 & 9375 & 0.00338 & 2.931 & 0.205 \\
+128 & 4688 & 0.00344 & 2.951 & ≥ 0.36 \\
+256 & 2344 & 0.00281 & 3.023 & ≥ 0.65 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\source{同上。batch 128 和 256 的 weight decay 扫描，最好的点都在网格最右端（0.36 和 0.65，正是下面检验的预测值），所以只能给出下界。}
+
+三个观察：
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{学习率规则：在 batch 64 以内是 \(\sqrt B\)}。拟合的指数是 0.55，和 3.3 节 NQM 里噪声主导时 Adam 的 0.47–0.59 几乎一样。这说明 d8 在这些 batch 下，梯度的“平方平均”主要由噪声决定，Adam 自己已经把步长放大了一部分。
+\item
+  \textbf{学习率规则在 batch 64 之后失效}。batch 128 的最优学习率几乎没涨，batch 256 反而下降。同时最好的 loss 从 batch 32 开始变差：batch 256 只有 2344 步，比 batch 32 差了 0.1。这就是 3.2 节说的“临界 batch”：过了这个点，加大 batch 不能再用更大的步长弥补步数的减少。
+\item
+  \textbf{weight decay 规则一直很规整}。最优 weight decay 的指数是 0.86，接近线性，四个点几乎落在一条直线上；batch 128 和 256 的最好值（≥ 0.36、≥ 0.65）也没有像学习率那样掉头。课程在测验第 7 题答案里给出了同样的结论（3.10 节）：大 batch 时，调 weight decay 比调学习率可靠。
+\end{itemize}
+
+为什么 weight decay 能继续缩放，学习率却不能？下一节（3.6 节）给出了一个线索：对归一化后面的矩阵来说，有效步长约为 \(\sqrt{2\eta\lambda}\)，增大 \(\lambda\) 和增大 \(\eta\) 都能加大有效步长；但增大 \(\eta\) 还会同时放大 embedding、输出层这些\emph{不受}归一化保护的参数的更新，而大 batch 下它们最先变得不稳定。这是我们的推测，课程没有给出定论。
+
+\subsection*{检验预测：在 batch 128 和 256 上真的训练}
+
+拟合给出了三个可以检验的预测：batch 256 的最优学习率 0.0076，batch 128 和 256 的最优 weight decay 0.36 和 0.65。我们在这三个设置上各训练了一次，其余超参数不变：
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+batch & 改动 & 默认值的 loss & 按预测改后的 loss \\
+\midrule
+256 & 学习率 0.003 → 0.0076 & 3.023 & 3.104（差 0.081） \\
+128 & weight decay 0.1 → 0.36 & 2.952 & 2.936（好 0.016） \\
+256 & weight decay 0.1 → 0.65 & 3.023 & 2.980（好 0.043） \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\source{我们在 Modal 上的 5 次运行（另 2 次是下面 3.10 节用到的去动量运行），d8，6.144 亿 token。}
+
+学习率的预测失败了：0.0076 比 batch 256 上实际的最优值（约 0.0028）大了 2.7 倍，loss 差了 0.08，几乎和扫描里 0.009 那次（3.140）一样差。weight decay 的预测则两次都赢了默认值，而且都是那个 batch 上到目前为止最好的结果。batch 128 加了 weight decay 后（2.936）甚至比只调学习率的最好结果（2.951）还好。
+
+但 weight decay 也救不回步数。batch 256 最好的 2.980 仍然比 batch 32 的 2.923 差了 0.06。在固定的 token 预算下，过了临界 batch，调什么超参数都只是少亏一点。
+
 
 \section{范数：weight decay 其实在控制学习率}
 
@@ -524,7 +595,8 @@ batch 256 & 3.2327 & 3.0921 & 2.9925 & 2.9701 & 2.9753 & 3.0235 & 3.1257 \\
 
 这和我们 NQM 模拟里 Adam 的结果（3.4 节）是同一个形状：batch 16 时最好的 \(\beta_1\) 只比不用动量好 19\%，batch 256 时好 7 倍；而且大 batch 下 \(\beta_1\) 太接近 1 同样变差。
 
-% QUIZ4_OURS
+我们在 d8 上也测了这两个格子（学习率和 weight decay 用各自 batch 上较好的值）：batch 8（学习率 0.001）去掉动量从 2.940 变成 2.979，代价 0.039；batch 256（weight decay 0.3）从 2.996 变成 3.229，代价 0.233。和课程的 0.028 和 0.250 很接近，比值是 6 倍（课程是 9 倍）。
+
 
 \subsection*{第 7 题：batch 从 64 加到 512，该怎么改超参数}
 
@@ -546,7 +618,8 @@ batch 256 & 3.2327 & 3.0921 & 2.9925 & 2.9701 & 2.9753 & 3.0235 & 3.1257 \\
 
 为什么改 weight decay 比改学习率好？这正是 3.5 节我们在 d8 上测到的：最优 weight decay 随 batch 平稳地按幂律增长，而最优学习率在 batch 64 之后就不再增长了。
 
-% QUIZ7_OURS
+我们的 d8 运行可以检验一个缩小版：batch 从 64 加到 256（4 倍，不是 8 倍）。什么都不改，loss 是 3.023；按幂律把 weight decay 改成 0.65，loss 降到 2.980；按幂律把学习率改成 0.0076，loss 反而升到 3.104。和答案的结论一致：大 batch 下该加的是 weight decay，不是学习率。
+
 
 \subsection*{例题：训练中途把 batch 翻倍}
 
@@ -563,4 +636,17 @@ batch 256 & 3.2327 & 3.0921 & 2.9925 & 2.9701 & 2.9753 & 3.0235 & 3.1257 \\
 \section*{本章小结}
 \addcontentsline{toc}{section}{本章小结}
 
-% Summary is written last.
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{学习率这个数字不是模型感受到的步长。}真正的步长还取决于 batch（梯度有多吵）和参数范数（归一化后面的矩阵越大，同样的更新越小）。
+\item
+  \textbf{batch 和学习率：先线性（SGD）或平方根（噪声主导时的 Adam），然后撞墙。}噪声二次模型预测了两堵墙：太小的步长被噪声吃掉，太大的步长不稳定。过了临界 batch，加大 batch 不再划算。d8 上的临界点大约在 batch 32–64。
+\item
+  \textbf{动量和预条件在大 batch 时才值钱。}小 batch 时动量只相当于放大学习率；大 batch 时去掉动量的代价是小 batch 的许多倍（课程测得 9 倍，我们在 d8 上测得 6 倍）。
+\item
+  \textbf{weight decay 是在控制有效学习率。}平衡时有效步长约为 \(\sqrt{2\eta\lambda}\)，所以学习率和 weight decay 要看乘积；乘积随训练预算按 \(D^{-0.59}\) 下降，差几倍问题不大，差一个数量级就很贵。
+\item
+  \textbf{外推之前先检验一步。}AdamW 的最优学习率在小预算上规整，长训练时却掉头；Hyperball 把范数固定住，让学习率有了与尺度无关的含义，外推更平稳。batch 也一样：从小 batch 外推的学习率在 batch 256 上错了 2.7 倍，外推的 weight decay 却两次都对。
+\end{enumerate}
