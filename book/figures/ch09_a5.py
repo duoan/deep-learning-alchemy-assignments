@@ -49,13 +49,14 @@ def load() -> dict[str, pd.DataFrame]:
 
 
 def a1_ladder() -> pd.DataFrame:
-    """Default-recipe d4-d9 runs at LR 0.003, repeats averaged."""
+    """Default-recipe d4-d9 runs at LR 0.003, same-seed reruns averaged."""
     runs = pd.read_csv(A1 / "runs.csv")
     names = [f"model-d{d}-lr0.003-tok614M" for d in range(4, 10)]
     ladder = runs[runs["run_name"].isin(names) & runs["finished"].astype(bool)]
     out = ladder.groupby("depth", as_index=False).agg(
         loss=("final_val_loss", "mean"), run_id=("run_id", "min")
     )
+    out["depth"] = out["depth"].astype(int)  # stored as float in a1/runs.csv
     out["flops"] = [training_flops(architecture(d, 64 * d)) for d in out["depth"]]
     return out
 
