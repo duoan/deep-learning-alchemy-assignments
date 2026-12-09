@@ -415,7 +415,7 @@ def plot_p4_temporal(data: dict[str, pd.DataFrame], out: Path) -> Path:
         ("a4-rnn-time-residual-lr0.001", PALETTE[7], "time residual"),
         ("a4-rnn-norm-time-residual-lr0.002", PALETTE[6], "normalized time residual"),
         (GRU, PALETTE[2], "GRU"),
-        ("a4-gru-keep-lr0.004", PALETTE[5], "GRU, write bias -1"),
+        ("a4-gru-keep-lr0.004", PALETTE[4], "GRU, write bias -1"),
     ]
     fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.1), layout="constrained")
     for run, color, label in shown:
