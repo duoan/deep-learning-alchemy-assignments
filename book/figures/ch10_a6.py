@@ -33,6 +33,7 @@ from experiments.a6_generalization.analysis import (
 from experiments.a6_generalization.quadratic_fit import fit_quadratic
 
 BOOK_ROOT = Path(__file__).resolve().parents[1]
+BASELINE_NLL = 1.262714
 INIT_LABELS = {
     "related": "Related DNA",
     "dclm": "DCLM text",
@@ -344,7 +345,7 @@ def plot_finetune_scaling(data: Path, out: Path) -> Path:
     fig, (left, right) = plt.subplots(1, 2, figsize=(9.0, 3.5))
     scratch = best[(best["initialization"] == "random") & (best["ntrain"] >= 1000)]
     fit = power_law(scratch["ntrain"], scratch["validation_nll"])
-    grid = np.geomspace(20, 1e5, 200)
+    grid = np.geomspace(800, 4e4, 200)
     left.plot(
         grid,
         predict(fit, grid),
@@ -352,12 +353,12 @@ def plot_finetune_scaling(data: Path, out: Path) -> Path:
         color=INIT_COLORS["random"],
         linewidth=1,
         label=(
-            f"scratch fit: {fit['offset']:.3f} + {fit['amplitude']:.2f}"
-            f"·n^-{fit['exponent']:.2f}"
+            f"scratch power-law fit, α = {fit['exponent']:.2f}"
+            " (grid edge: ≈ log-linear)"
         ),
     )
     for init, label in INIT_LABELS.items():
-        rows = best[best["initialization"] == init]
+        rows = best[(best["initialization"] == init) & (best["ntrain"] >= 1000)]
         left.plot(
             rows["ntrain"],
             rows["validation_nll"],
@@ -365,16 +366,32 @@ def plot_finetune_scaling(data: Path, out: Path) -> Path:
             color=INIT_COLORS[init],
             label=label,
         )
-    for init in ("related", "noise"):
-        value = probes[f"zero_shot_{init}"]
-        left.axhline(value, color=INIT_COLORS[init], linestyle=":", linewidth=0.8)
+    value = probes["zero_shot_related"]
+    left.axhline(value, color=INIT_COLORS["related"], linestyle=":", linewidth=0.8)
+    left.text(
+        3.5e4,
+        value,
+        "related DNA, no fine-tuning",
+        fontsize=6.5,
+        ha="right",
+        va="top",
+        color=TEXT_SECONDARY,
+    )
+    left.axhline(BASELINE_NLL, color=NEUTRAL, linestyle="--", linewidth=0.8)
+    left.text(
+        1000,
+        BASELINE_NLL,
+        "d8 baseline, 32 epochs",
+        fontsize=6.5,
+        va="bottom",
+        color=TEXT_SECONDARY,
+    )
     left.set_xscale("log")
-    left.set_yscale("log")
-    left.set_ylim(1.24, 2.6)
-    _plain_log_axis(left.yaxis, subs=(1.0, 1.25, 1.5, 2.0))
+    _plain_log_axis(left.xaxis, subs=(1.0, 3.0))
+    left.set_ylim(1.22, 1.38)
     left.set_xlabel("Fine-tuning sequences n (16 passes)")
     left.set_ylabel("Validation NLL")
-    left.set_title("Loss vs target data (dotted: before fine-tuning)")
+    left.set_title("Best LR per start and size")
     left.legend(fontsize=6.8)
     for init in ("related", "noise", "dclm"):
         rows = best[(best["initialization"] == init) & (best["ntrain"] >= 1000)]
@@ -398,6 +415,16 @@ def plot_finetune_scaling(data: Path, out: Path) -> Path:
                 )
     right.plot([1e3, 3e4], [1e3, 3e4], ":", color=NEUTRAL, linewidth=0.8)
     right.text(3e4, 3e4, " no transfer", fontsize=7, color=TEXT_SECONDARY)
+    right.axhspan(3e4, 1e6, color=NEUTRAL, alpha=0.12, linewidth=0)
+    right.text(
+        1.05e3,
+        7e5,
+        "above 30k: extrapolated scratch fit",
+        fontsize=6.5,
+        va="top",
+        color=TEXT_SECONDARY,
+    )
+    right.set_ylim(15, 1e6)
     right.set_xscale("log")
     right.set_yscale("log")
     right.set_xlabel("Fine-tuning sequences n")
@@ -416,12 +443,23 @@ def plot_finetune_passes(data: Path, out: Path) -> Path:
     fig, ax = plt.subplots(figsize=(5.6, 3.4))
     for init, label in INIT_LABELS.items():
         rows = best[best["initialization"] == init].sort_values("epochs")
+        if rows.empty:
+            continue
         ax.plot(
             rows["epochs"],
             rows["validation_nll"],
             "o-",
             color=INIT_COLORS[init],
             label=label,
+        )
+    probes = json.loads((data / "probes.json").read_text())
+    for value, text in (
+        (BASELINE_NLL, "d8 baseline, 32 epochs"),
+        (probes["zero_shot_related"], "related DNA, no fine-tuning"),
+    ):
+        ax.axhline(value, color=NEUTRAL, linestyle=":", linewidth=0.8)
+        ax.text(
+            1.1, value, text, ha="left", va="bottom", fontsize=6.5, color=TEXT_SECONDARY
         )
     ax.set_xscale("log", base=2)
     ax.set_xticks([1, 4, 16])
@@ -435,54 +473,58 @@ def plot_finetune_passes(data: Path, out: Path) -> Path:
 
 
 def plot_finetune_adapt(data: Path, out: Path) -> Path:
+    """Related-DNA adaptations at 3k sequences: best LR per variant, zoomed."""
     ft = _ft(data)
-    rel = ft[(ft["initialization"] == "related") & (ft["ntrain"] == 3000)]
-    rel = rel[rel["epochs"] == 16]
-    labels = {
-        "full": "full, WD 3.2",
-        "full-wd0": "full, WD 0",
-        "toward_initialization": "decay toward init",
-        "frozen_head": "frozen head",
-        "frozen_body": "frozen body",
+    rel = ft[
+        (ft["initialization"] == "related")
+        & (ft["ntrain"] == 3000)
+        & (ft["epochs"] == 16)
+    ]
+    variants = {
+        "full, WD 3.2": (rel["adaptation"] == "full") & (rel["wd"] == 3.2),
+        "full, WD 0": (rel["adaptation"] == "full") & (rel["wd"] == 0),
+        "decay toward init": rel["adaptation"] == "toward_initialization",
+        "frozen head": rel["adaptation"] == "frozen_head",
+        "frozen body": rel["adaptation"] == "frozen_body",
     }
-    fig, ax = plt.subplots(figsize=(6.4, 3.3))
-    for i, (key, label) in enumerate(labels.items()):
-        if key == "full-wd0":
-            rows = rel[(rel["adaptation"] == "full") & (rel["wd"] == 0)]
-        elif key == "full":
-            rows = rel[(rel["adaptation"] == "full") & (rel["wd"] == 3.2)]
-        else:
-            rows = rel[rel["adaptation"] == key]
-        for _, row in rows.sort_values("lr").iterrows():
-            ax.plot(
-                i,
-                row["validation_nll"],
-                "o",
-                color=PALETTE[0] if row["lr"] <= 1e-5 else PALETTE[1],
-            )
-            ax.annotate(
-                f"{row['lr']:g}",
-                (i, row["validation_nll"]),
-                textcoords="offset points",
-                xytext=(6, -2),
-                fontsize=6.5,
-                color=TEXT_SECONDARY,
-            )
     probes = json.loads((data / "probes.json").read_text())
+    fig, ax = plt.subplots(figsize=(6.6, 3.4))
+    for i, (label, mask) in enumerate(variants.items()):
+        rows = rel[mask].sort_values("validation_nll")
+        best, other = rows.iloc[0], rows.iloc[1]
+        ax.plot(i, best["validation_nll"], "o", color=PALETTE[0], zorder=3)
+        ax.annotate(
+            f"{best['validation_nll']:.4f}\nLR {best['lr']:g}",
+            (i, best["validation_nll"]),
+            textcoords="offset points",
+            xytext=(0, 8),
+            ha="center",
+            fontsize=6.5,
+            color=TEXT_SECONDARY,
+        )
+        ax.text(
+            i,
+            1.2470,
+            f"LR {other['lr']:g}:\n{other['validation_nll']:.3f}",
+            ha="center",
+            fontsize=6.5,
+            color=WORSE,
+        )
     ax.axhline(probes["zero_shot_related"], color=NEUTRAL, linestyle=":")
     ax.text(
-        len(labels) - 0.5,
+        len(variants) - 0.6,
         probes["zero_shot_related"],
-        "before fine-tuning",
+        "no fine-tuning",
         ha="right",
         va="bottom",
         fontsize=7,
         color=TEXT_SECONDARY,
     )
-    ax.set_xticks(range(len(labels)), list(labels.values()))
-    ax.set_xlim(-0.5, len(labels) - 0.3)
+    ax.set_xticks(range(len(variants)), list(variants))
+    ax.set_xlim(-0.5, len(variants) - 0.5)
+    ax.set_ylim(1.2425, 1.2585)
     ax.set_ylabel("Validation NLL")
-    ax.set_title("Related-DNA start, 3k sequences × 16 passes (labels: LR)")
+    ax.set_title("Related-DNA start, 3k sequences × 16 passes (red: other LR)")
     fig.tight_layout()
     return _save(fig, out, "ft_adapt.pdf")
 
