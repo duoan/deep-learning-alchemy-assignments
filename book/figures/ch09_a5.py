@@ -134,12 +134,28 @@ def fig_p1(data: dict[str, pd.DataFrame]) -> plt.Figure:
         color=PALETTE[1],
         label="≈34.6M params (ours)",
     )
-    _label_points(
-        ax1,
-        ours["train_flops"] / C0,
-        ours["final_val_loss"],
-        [f"D{d}·W{w}" for d, w in zip(ours["depth"], ours["width"])],
-    )
+    # Text positions in data coordinates; the d5-d13 cluster gets leader lines.
+    spots = {
+        1: (0.82, 3.42),
+        2: (0.89, 3.08),
+        5: (1.3, 3.06),
+        8: (1.3, 2.99),
+        13: (1.3, 3.025),
+    }
+    for d, w, x, y in zip(
+        ours["depth"], ours["width"], ours["train_flops"] / C0, ours["final_val_loss"]
+    ):
+        tx, ty = spots[int(d)]
+        arrow = dict(arrowstyle="-", color=NEUTRAL, lw=0.6) if d in (5, 8, 13) else None
+        ax1.annotate(
+            f"D{d}·W{w}",
+            (x, y),
+            xytext=(tx, ty),
+            fontsize=7,
+            color=TEXT_SECONDARY,
+            va="center",
+            arrowprops=arrow,
+        )
     ax1.set(
         xscale="log",
         xlabel="Training FLOPs (× d8)",
@@ -147,7 +163,7 @@ def fig_p1(data: dict[str, pd.DataFrame]) -> plt.Figure:
         title="Loss versus training compute",
     )
     ax1.set_xticks([0.2, 0.5, 1, 2], ["0.2", "0.5", "1", "2"])
-    ax1.legend(loc="upper right")
+    ax1.legend(loc="lower left")
 
     ax2.plot(
         matched["depth"],
@@ -170,9 +186,8 @@ def fig_p1(data: dict[str, pd.DataFrame]) -> plt.Figure:
         matched["depth"],
         matched["value"],
         [f"W{w}" for w in matched["width"]],
-        dx=5,
-        dy=0,
-        va="center",
+        dx=4,
+        dy=5,
     )
     ax2.set(
         xscale="log",
@@ -208,15 +223,10 @@ def fig_p2_energy(data: dict[str, pd.DataFrame]) -> plt.Figure:
         color=PALETTE[0],
         label="trained d8 heads",
     )
-    _label_points(
-        ax,
-        energy["rank"],
-        energy["suppressed_fraction"],
-        [f"{v:.1%}" for v in energy["suppressed_fraction"]],
-        dx=0,
-        dy=-12,
-        ha="center",
-    )
+    for rank, value in zip(energy["rank"], energy["suppressed_fraction"]):
+        # The last point sits where the line arrives from above; label it below.
+        dy = -12 if rank == energy["rank"].max() else 6
+        _label_points(ax, [rank], [value], [f"{value:.1%}"], dx=0, dy=dy, ha="center")
     ax.set(
         xscale="log",
         xlabel="Head rank r",
@@ -224,7 +234,7 @@ def fig_p2_energy(data: dict[str, pd.DataFrame]) -> plt.Figure:
         title="How much of the output gradient the head discards",
     )
     ax.set_xticks(ranks, [str(r) for r in ranks])
-    ax.set_ylim(0.5, 1.02)
+    ax.set_ylim(0.86, 1.005)
     ax.legend(loc="lower left")
     fig.tight_layout()
     return fig
@@ -424,8 +434,9 @@ def fig_p3_router(data: dict[str, pd.DataFrame]) -> plt.Figure:
         title="Router entropy per layer",
         ylim=(0, 1.05),
     )
-    ax1.legend(loc="upper right", fontsize=6.5)
-    fig.tight_layout()
+    handles, labels = ax1.get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=5, fontsize=7)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
     return fig
 
 
@@ -485,6 +496,9 @@ def fig_p4_loops(data: dict[str, pd.DataFrame]) -> plt.Figure:
         title="Changing the loop count at inference",
         yscale="log",
     )
+    ticks = [3.0, 3.2, 3.5, 4.0, 4.5]
+    ax2.set_yticks(ticks, [f"{t:.1f}" for t in ticks])
+    ax2.minorticks_off()
     ax2.legend(loc="upper right", fontsize=6.5)
     fig.tight_layout()
     return fig
@@ -510,7 +524,7 @@ def fig_p4_signals(data: dict[str, pd.DataFrame]) -> plt.Figure:
     for ax, (key, title) in zip(axes, keys):
         ax.set(title=title, xlabel="Block application")
         ax.set_xticks(range(1, 9))
-        if key == "gradient_rms":
+        if key in ("gradient_rms", "relative_update"):
             ax.set_yscale("log")
     axes[0].legend(loc="upper left", fontsize=6.5)
     fig.tight_layout()
@@ -551,7 +565,7 @@ def fig_p4_switch(data: dict[str, pd.DataFrame]) -> plt.Figure:
         title="Growing a looped model halfway",
         ylim=(2.9, 3.4),
     )
-    ax.legend(loc="center right", fontsize=7)
+    ax.legend(loc="lower left", fontsize=7)
     fig.tight_layout()
     return fig
 

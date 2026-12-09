@@ -2,7 +2,7 @@
 
 | File | Contents |
 |:--|:--|
-| `runs.csv` | One row per Modal run launched by `experiments/a5_capacity/book_runs.py`: final and best validation loss, steps, stored parameters, analytic training FLOPs |
+| `runs.csv` | One row per Modal run launched by `experiments/a5_capacity/book_runs.py`: final and best validation loss, steps, stored parameters, analytic training FLOPs (counting every active expert of a top-k MoE) |
 | `curves/<run_name>.csv` | Validation loss and train loss (every 50th update; every update for SpamLang) |
 | `energy.csv` | P2 gradient energy outside the head's column space, first 8 validation sequences at full context |
 | `routers.csv` | P3 per-layer router statistics; `course` = first 8 sequences × 128 positions (the course protocol), `large` = first 32 sequences at full context |

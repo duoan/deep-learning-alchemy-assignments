@@ -1,0 +1,6 @@
+run,nll,suppressed_fraction,rank,gradient_energy,random_subspace_reference
+dense,2.83412,0.87772,512,5718.54,0.875
+softmax-r32,3.16571,0.994637,32,5844.81,0.992188
+softmax-r64,3.01813,0.987205,64,5796.79,0.984375
+softmax-r128,2.91941,0.971271,128,5754.54,0.96875
+softmax-r256,2.87287,0.939743,256,5722.37,0.9375
