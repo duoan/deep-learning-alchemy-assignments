@@ -446,7 +446,8 @@ def plot_finetune_passes(data: Path, out: Path) -> Path:
     fig, ax = plt.subplots(figsize=(5.6, 3.4))
     for init, label in INIT_LABELS.items():
         rows = best[best["initialization"] == init].sort_values("epochs")
-        if rows.empty:
+        # Only starts trained for several pass counts form a curve here.
+        if len(rows) < 2:
             continue
         ax.plot(
             rows["epochs"],
