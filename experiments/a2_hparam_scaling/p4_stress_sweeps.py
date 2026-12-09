@@ -28,7 +28,7 @@ from experiments.a2_hparam_scaling.p4_stress import (
 
 WIDTH_LRS = tuple(1e-3 * 2.0**k for k in range(-2, 6))
 # Kaiming's optimum moves below the shared grid at large widths.
-WIDE_KAIMING_LRS = (1e-3 * 2.0**-4, 1e-3 * 2.0**-3)
+WIDE_KAIMING_LRS = tuple(1e-3 * 2.0**k for k in range(-6, -2))
 DEPTH_LRS = (2.5e-3, 5e-3, 1e-2, 2e-2, 4e-2, 8e-2)
 DEPTH_POLICIES: tuple[Policy, ...] = ("mup", "depth_mup", "completep")
 
