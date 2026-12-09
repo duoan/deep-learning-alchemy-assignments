@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from experiments.a3_optimization.book_data import (
+    complete_json_lines,
     connectivity_table,
     first_crossing,
     interpolate_at,
@@ -90,3 +91,8 @@ def test_symlog_is_odd_and_linear_near_zero() -> None:
     assert y[2] == 0.0
     assert y[3] == pytest.approx(1e-3, rel=1e-3)
     assert y[4] == pytest.approx(np.log10(100.0) + 1.0)
+
+
+def test_complete_json_lines_drops_blank_and_half_written_lines() -> None:
+    text = '{"a": 1}\n\n{"b": 2}\n{"c": '
+    assert complete_json_lines(text) == ['{"a": 1}\n', '{"b": 2}\n']

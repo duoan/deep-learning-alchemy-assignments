@@ -78,7 +78,10 @@ P2_RUNS = [
         TrainConfig(num_train_sequences=n, wandb_tags=(TAG2,))
         for n in (150_000, 300_000)
     ),
-    # Q3: constant LR at half and twice the peak with EMAs, and wsd0.5 with EMAs.
+]
+# Q3: constant LR at half and twice the peak with EMAs, and wsd0.5 with EMAs. Launched
+# only when GPUs are free (stage p2-quiz); the book falls back to the answer slides.
+P2_QUIZ_RUNS = [
     *(
         TrainConfig(
             lr_schedule="wsd0.0", learning_rate=lr, ema_decays=EMA, wandb_tags=(TAG2,)
@@ -128,15 +131,18 @@ SGDM = TrainConfig(
 P4_RUNS = [ADAMW, SGDM]
 
 # Existing runs on our volume (A1 weight decay sweeps) for (b) and Q6: the default
-# recipe at weight decay 0 and 0.3, and Q6(b)'s run S (peak LR .001, weight decay .3).
+# recipe at weight decay 0 and 0.3, and Q6(b)'s runs S (peak LR .001, weight decay .3)
+# and, approximately, T.
 WD_RUNS = {
     "wd0": "model-d8-lr0.003-tok614M-wd0.0-d21d15ee21bfe016",
     "wd0.3": "model-d8-lr0.003-tok614M-wd0.3-51817934bde9bb4e",
     "lr0.001-wd0.3": "model-d8-lr0.001-tok614M-wd0.3-4bc82e7c95913172",
+    # Stands in for Q6(b)'s run T (LR .01, weight decay .03), which we do not have.
+    "lr0.009-wd0.03": "model-d8-lr0.009-tok614M-wd0.03-7d0a475a534aa063",
 }
 
 # (a): a subset of the 13 checkpoints; densities at init, 10M, 100M and 614M tokens.
-LOOK_STEPS = (0, 15, 153, 763, 1526, 4578, 9375)
+LOOK_STEPS = (0, 15, 153, 1526, 4578, 9375)
 DENSITY_AT = (0, 153, 1526, 9375)
 FINAL = {"extremes": True, "families": True}
 # (b): the final RMSNorm gain scales the head's input, so scaling the gain by c and
@@ -147,7 +153,8 @@ RESCALE = {
     "up": {"model.norm.weight": 4.0, "lm_head.weight": 0.25},
 }
 RESCALED_TENSORS = ["model.norm.weight", "lm_head.weight"]
-START = {"step": 1526, "k": 10, "steps": 300, "refresh": 25, "reset_momentum": True}
+# 150 continuation steps instead of the handout's 300, to fit the GPU budget.
+START = {"step": 1526, "k": 10, "steps": 150, "refresh": 25, "reset_momentum": True}
 
 
 def p4_jobs():
@@ -231,6 +238,7 @@ def main():
             "p1-branches",
             "p1-measure",
             "p2",
+            "p2-quiz",
             "p3",
             "p4-train",
             "p4-measure",
@@ -254,6 +262,8 @@ def main():
         print(f"Wrote {len(rows)} cells to {path}")
     elif args.stage == "p2":
         _launch(P2_RUNS)
+    elif args.stage == "p2-quiz":
+        _launch(P2_QUIZ_RUNS)
     elif args.stage == "p3":
         _launch(P3_RUNS)
     elif args.stage == "p4-train":

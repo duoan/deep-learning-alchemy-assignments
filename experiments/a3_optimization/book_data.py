@@ -127,6 +127,21 @@ def fetch(call_ids: Sequence[str]) -> None:
         command += [f"/metrics/{call_id}", str(target), "--force"]
         done = subprocess.run(command, capture_output=True, text=True)
         print(call_id, "ok" if done.returncode == 0 else done.stderr.strip()[-200:])
+        for path in (target / call_id).glob("*.jsonl"):
+            # A run that is still training can leave a half-written last line.
+            path.write_text("".join(complete_json_lines(path.read_text())))
+
+
+def complete_json_lines(text: str) -> list[str]:
+    """The lines of a JSONL text that parse, each ending in a newline."""
+    keep = []
+    for line in text.splitlines():
+        try:
+            json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        keep.append(line + "\n")
+    return keep
 
 
 def load_metrics() -> dict[str, list[dict[str, Any]]]:
@@ -144,6 +159,15 @@ def load_metrics() -> dict[str, list[dict[str, Any]]]:
 
 
 # ---------- compaction ----------
+
+
+def _write(frame: pd.DataFrame, path: Path) -> None:
+    """Write a CSV, or remove a stale one when there is nothing to write."""
+    if frame.empty:
+        path.unlink(missing_ok=True)
+        print(f"skip {path.name}: no rows")
+        return
+    frame.to_csv(path, index=False, float_format="%.6g")
 
 
 def _bin_mean(steps: np.ndarray, values: np.ndarray, width: int) -> pd.DataFrame:
@@ -164,7 +188,7 @@ def compact_p1(out: Path) -> None:
 
 
 def _p2_labels() -> dict[str, str]:
-    from experiments.a3_optimization.book_core import P2_RUNS
+    from experiments.a3_optimization.book_core import P2_QUIZ_RUNS, P2_RUNS
     from train import training_run_name
 
     labels = [
@@ -182,9 +206,8 @@ def _p2_labels() -> dict[str, str]:
         "constant_lr0.006",
         "wsd0.5",
     ]
-    return {
-        training_run_name(c): label for c, label in zip(P2_RUNS, labels, strict=True)
-    }
+    runs = P2_RUNS + P2_QUIZ_RUNS
+    return {training_run_name(c): label for c, label in zip(runs, labels, strict=True)}
 
 
 def compact_p2(metrics: dict[str, list[dict[str, Any]]], out: Path) -> None:
@@ -231,8 +254,8 @@ def compact_p2(metrics: dict[str, list[dict[str, Any]]], out: Path) -> None:
             }
         )
     frame = pd.DataFrame(curves)
-    frame.to_csv(out / "p2_curves.csv", index=False, float_format="%.6g")
-    pd.DataFrame(finals).to_csv(out / "p2_finals.csv", index=False, float_format="%.6g")
+    _write(frame, out / "p2_curves.csv")
+    _write(pd.DataFrame(finals), out / "p2_finals.csv")
 
 
 def _p3_labels() -> dict[str, str]:
@@ -303,9 +326,7 @@ def compact_p3(metrics: dict[str, list[dict[str, Any]]], out: Path) -> None:
                         **mass,
                     }
                 )
-    pd.DataFrame(rows).to_csv(
-        out / "p3_sharpness.csv", index=False, float_format="%.6g"
-    )
+    _write(pd.DataFrame(rows), out / "p3_sharpness.csv")
     frame = pd.DataFrame(losses)
     if not frame.empty:
         # Minibatch losses are noisy and long: keep 10-update means.
@@ -319,7 +340,7 @@ def compact_p3(metrics: dict[str, list[dict[str, Any]]], out: Path) -> None:
                 )
             )
         frame = pd.concat(thinned, ignore_index=True)
-    frame.to_csv(out / "p3_losses.csv", index=False, float_format="%.6g")
+    _write(frame, out / "p3_losses.csv")
 
 
 def _hessian_results() -> dict[str, Any]:
@@ -397,7 +418,7 @@ def compact_p4(out: Path) -> None:
         assert family_sizes
         look.append(row)
         if r.get("density_runs"):
-            grid = np.linspace(-3.5, 3.5, 561)
+            grid = np.linspace(-7.5, 7.5, 1201)
             runs = [
                 {
                     "ritz": symlog(np.asarray(d["ritz"]), linthresh=1e-3),
@@ -405,7 +426,7 @@ def compact_p4(out: Path) -> None:
                 }
                 for d in r["density_runs"]
             ]
-            dens = hs.density(runs, grid, width=0.05)
+            dens = hs.density(runs, grid, width=0.12)
             for g, v in zip(grid, dens):
                 density.append(
                     {"step": r["step"], "symlog_eigenvalue": g, "density": v}
