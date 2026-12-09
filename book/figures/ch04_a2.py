@@ -433,10 +433,8 @@ def width_optima(runs: pd.DataFrame) -> pd.DataFrame:
     data = adamw_runs(runs)
     fits = optima(data, ["width_rule", "width"])
     rows = []
-    for fit in fits.itertuples():
-        part = data[
-            (data["width_rule"] == fit.width_rule) & (data["width"] == fit.width)
-        ]
+    for rule, width in zip(fits["width_rule"], fits["width"], strict=True):
+        part = data[(data["width_rule"] == rule) & (data["width"] == width)]
         at_source = part.loc[
             np.isclose(part["learning_rate"], SOURCE_LR), "final_val_loss"
         ]

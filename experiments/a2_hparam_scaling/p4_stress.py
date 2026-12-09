@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -206,7 +206,7 @@ def causal_loss(logits: Tensor, tokens: Tensor) -> Tensor:
 
 
 @contextmanager
-def precision_scope(c: StressConfig, device: torch.device) -> Iterator[None]:
+def precision_scope(c: StressConfig, device: torch.device) -> Generator[None]:
     """FP32 math (no TF32, math attention) for width; BF16 autocast for depth."""
     with ExitStack() as stack:
         if c.precision == "fp32":
