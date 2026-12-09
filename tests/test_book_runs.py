@@ -4,6 +4,8 @@ import os
 from datetime import datetime
 from pathlib import Path
 
+import pytest
+
 from book.tools.runs import (
     curve_frame,
     late_jitter,
@@ -254,3 +256,25 @@ def test_summary_reports_late_jitter(tmp_path: Path) -> None:
     records = read_metric_records([path])["r1"]
     summary = summarize_run("r1", records, None)
     assert abs(summary["late_jitter"] - 0.01) < 0.001
+
+
+def test_unwritten_tail_of_a_live_log_is_ignored(tmp_path: Path) -> None:
+    path = _write_jsonl(
+        tmp_path / "x.jsonl", "r1", "model-d8", _train_rows(range(3), 3.0)
+    )
+    with path.open("ab") as handle:
+        handle.write(b'{"v": 1, "kind": "met' + b"\x00" * 64)
+    assert [row["step"] for row in read_metric_records([path])["r1"]] == [0, 1, 2]
+
+
+def test_corrupt_line_inside_a_log_is_an_error(tmp_path: Path) -> None:
+    path = tmp_path / "x.jsonl"
+    rows = _train_rows(range(2), 3.0)
+    _write_jsonl(path, "r1", "model-d8", rows[:1])
+    with path.open("a") as handle:
+        handle.write("not json\n")
+    _write_jsonl(tmp_path / "tail.jsonl", "r1", "model-d8", rows[1:])
+    with path.open("a") as handle:
+        handle.write((tmp_path / "tail.jsonl").read_text())
+    with pytest.raises(json.JSONDecodeError):
+        read_metric_records([path])
