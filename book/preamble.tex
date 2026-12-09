@@ -64,6 +64,11 @@
 }
 \setcounter{secnumdepth}{1}
 \setcounter{tocdepth}{1}
+% Widen the number boxes so 12.10 and three-digit pages fit in the contents.
+\makeatletter
+\renewcommand*{\l@section}{\@dottedtocline{1}{1.5em}{3em}}
+\renewcommand*{\@pnumwidth}{2.2em}
+\makeatother
 
 % ---------- Packages ----------
 \usepackage{graphicx}
