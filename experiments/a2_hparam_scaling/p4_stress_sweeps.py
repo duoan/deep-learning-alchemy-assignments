@@ -15,6 +15,7 @@ batches and the validation sequences to the volume (on a CPU container), and
 """
 
 import argparse
+from dataclasses import replace
 from pathlib import Path
 
 from experiments.a2_hparam_scaling.p4_stress import (
@@ -26,6 +27,8 @@ from experiments.a2_hparam_scaling.p4_stress import (
 )
 
 WIDTH_LRS = tuple(1e-3 * 2.0**k for k in range(-2, 6))
+# Kaiming's optimum moves below the shared grid at large widths.
+WIDE_KAIMING_LRS = (1e-3 * 2.0**-4, 1e-3 * 2.0**-3)
 DEPTH_LRS = (2.5e-3, 5e-3, 1e-2, 2e-2, 4e-2, 8e-2)
 DEPTH_POLICIES: tuple[Policy, ...] = ("mup", "depth_mup", "completep")
 
@@ -34,9 +37,11 @@ def width_batches() -> list[list[StressConfig]]:
     batches = []
     for width in (640, 2560, 5120):
         for policy in ("kaiming", "mup"):
+            lrs = WIDTH_LRS
+            if policy == "kaiming" and width > 640:
+                lrs = WIDE_KAIMING_LRS + WIDTH_LRS
             cells = [
-                StressConfig(width=width, policy=policy, learning_rate=lr)
-                for lr in WIDTH_LRS
+                StressConfig(width=width, policy=policy, learning_rate=lr) for lr in lrs
             ]
             batches.append(cells)
     return batches
@@ -98,14 +103,26 @@ def main() -> None:
     parser.add_argument(
         "--export-tokens", action="store_true", help="save the batches on Modal"
     )
+    parser.add_argument(
+        "--widths", type=int, nargs="*", help="keep only cells with these widths"
+    )
+    parser.add_argument(
+        "--microbatch", type=int, help="smaller microbatches for a small local GPU"
+    )
     args = parser.parse_args()
+    batches = PARTS[args.part]()
+    if args.microbatch:
+        batches = [[replace(c, microbatch=args.microbatch) for c in b] for b in batches]
+    if args.widths:
+        batches = [[c for c in b if c.width in args.widths] for b in batches]
+        batches = [b for b in batches if b]
     if args.export_tokens:
         launch_export()
     elif args.local:
-        for cells in PARTS[args.part]():
+        for cells in batches:
             run_local(cells, *args.local)
     else:
-        launch(PARTS[args.part](), dry_run=args.dry_run)
+        launch(batches, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":

@@ -514,6 +514,10 @@ def run(config: TrainConfig) -> dict[str, Any]:
             metrics_output=metrics_path,
         )
         curve = read_metric_file(metrics_path) if metrics_path.exists() else []
+        last_step = -(-config.num_train_sequences // config.batch_size) - 1
+        if not curve or curve[-1]["step"] != last_step:
+            # A preempted container returns early; raise so Modal retries it.
+            raise RuntimeError(f"{config.run_name} stopped before step {last_step}")
         summary = {
             "run_name": config.run_name,
             "width": config.model_config.hidden_size if config.model_config else None,
