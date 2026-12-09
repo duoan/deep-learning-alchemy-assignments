@@ -410,7 +410,7 @@ def frames(out: Path, tile: tuple[int, int] = (320, 240)) -> None:
         gif = Image.open(summary["gif"])
         row = []
         for step in FRAME_STEPS:
-            gif.seek(min(step // every, gif.n_frames - 1))
+            gif.seek(min(step // every, getattr(gif, "n_frames", 1) - 1))
             row.append(gif.convert("RGB").resize(tile))
         rows.append(row)
         print(run, {k: summary[k] for k in ("steps", "fell", "distance_m")})
