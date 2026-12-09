@@ -2,6 +2,7 @@
 
 import json
 import math
+import time
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
@@ -14,7 +15,7 @@ from torch.nn import functional as F
 from optimizers import build_masked_weight_decay_parameter_groups
 
 from . import models, optimizers
-from .common import data
+from .common import VOCAB, data
 
 
 def autocast(device):
@@ -92,6 +93,7 @@ def train(config, *, root=None, output=None, device="cuda"):
     if (output / "model.pt").exists():
         raise FileExistsError("Choose a new run name/output directory.")
     history = []
+    started = time.perf_counter()
     for step in range(total):
         # Native schedule semantics: step0 LR0, common 4,800-sequence warmup.
         if warmup and step < warmup:
@@ -171,10 +173,26 @@ def train(config, *, root=None, output=None, device="cuda"):
                 step=step + 1,
                 epochs=(step + 1) / per_epoch,
                 validation_nll=evaluate(model, val, device=device),
+                seconds=round(time.perf_counter() - started, 1),
             )
             history.append(point)
             (output / "history.json").write_text(json.dumps(history, indent=2) + "\n")
             print(point, flush=True)
+    from .p3_optimization import directional_sharpness
+
+    summary = dict(
+        config=asdict(c),
+        validation_nll=history[-1]["validation_nll"],
+        seconds=round(time.perf_counter() - started, 1),
+        sharpness=directional_sharpness(model, train_rows[:4]),
+    )
+    if c.save_logits:
+        logits = np.zeros((len(val), val.shape[1] - 1, len(VOCAB)), dtype=np.float16)
+        summary["logit_validation_nll"] = evaluate(
+            model, val, device=device, predictions=logits
+        )
+        np.save(output / "validation_logits.npy", logits)
+    (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     torch.save(
         dict(model=model.cpu().state_dict(), config=asdict(c)), output / "model.pt"
     )
