@@ -14,26 +14,12 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.axis import Axis
-from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
+from matplotlib.ticker import FuncFormatter
 
-from book.tools.plotstyle import (
-    BETTER,
-    NEUTRAL,
-    PALETTE,
-    TEXT_SECONDARY,
-    WORSE,
-    apply_style,
-)
+from book.tools.plotstyle import BETTER, NEUTRAL, PALETTE, WORSE, apply_style
 
 BOOK_ROOT = Path(__file__).resolve().parents[1]
 BASELINE_NLL = 1.262714
-
-
-def _plain_log_axis(axis: Axis, subs: tuple[float, ...] = (1.0, 2.0, 5.0)) -> None:
-    axis.set_major_locator(LogLocator(subs=subs))
-    axis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:g}"))
-    axis.set_minor_formatter(NullFormatter())
 
 
 def _save(fig: plt.Figure, out: Path, name: str) -> Path:
@@ -159,71 +145,143 @@ def _runs(data: Path) -> pd.DataFrame:
 
 
 def plot_architecture(data: Path, out: Path) -> Path:
-    """MoE and looped d8 against the dense baseline, across three LRs."""
+    """MoE and looped d8 against the dense baseline: curves and final loss."""
     runs = _runs(data)
-    fig, ax = plt.subplots(figsize=(5.6, 3.4))
+    hist = pd.read_csv(data / "runs_history.csv")
+    dense = pd.read_csv(data / "ref_wd_tuning_history.csv")
+    dense = dense[np.isclose(dense["wd"], 3.2)]
+    # Stored parameter counts from building each model with the A6 code.
     styles = {
-        "moe": (PALETTE[1], "MoE (4 experts, top-1)"),
-        "loop": (PALETTE[2], "Loop"),
+        "moe": (PALETTE[1], "MoE", "4 experts top-1, 96.5M"),
+        "loop": (PALETTE[2], "Loop", "1 core x 6, 11.4M"),
     }
-    for arch, (color, label) in styles.items():
-        rows = runs[runs["architecture"] == arch].sort_values("lr")
+    fig, (left, right) = plt.subplots(1, 2, figsize=(9.0, 3.3))
+    left.plot(
+        dense["epoch"],
+        dense["validation_nll"],
+        "o-",
+        color=NEUTRAL,
+        label="Dense d8, 30.4M",
+    )
+    bars = [("Dense d8, LR 0.003", BASELINE_NLL, NEUTRAL)]
+    for arch, (color, name, detail) in styles.items():
+        rows = runs[runs["architecture"] == arch]
         if rows.empty:
             continue
-        ax.plot(rows["lr"], rows["validation_nll"], "o-", color=color, label=label)
-    ax.axhline(BASELINE_NLL, color=NEUTRAL, linestyle="--", linewidth=1)
-    ax.text(
-        0.0105,
-        BASELINE_NLL,
-        "dense d8, LR 0.003",
-        ha="right",
-        va="bottom",
-        fontsize=7,
-        color=TEXT_SECONDARY,
-    )
-    ax.set_xscale("log")
-    _plain_log_axis(ax.xaxis, subs=(1.0, 3.0))
-    ax.set_xlabel("Peak LR (WD 3.2, 32 epochs)")
-    ax.set_ylabel("Validation NLL")
-    ax.set_title("Architecture changes in the repeated-data regime")
-    ax.legend()
+        best = rows.loc[rows["validation_nll"].idxmin()]
+        curve = hist[hist["name"] == best["name"]]
+        left.plot(
+            curve["epoch"],
+            curve["validation_nll"],
+            "s-",
+            markersize=3,
+            color=color,
+            label=f"{name}, {detail}",
+        )
+        bars.append((f"{name}, LR {best['lr']:g}", best["validation_nll"], color))
+    left.set_xlabel("Epochs")
+    left.set_ylabel("Validation NLL")
+    left.set_title("32 epochs on the 30k pool (WD 3.2)")
+    left.legend()
+    values = [b[1] for b in bars]
+    right.barh([b[0] for b in bars], values, color=[b[2] for b in bars])
+    for i, value in enumerate(values):
+        right.text(value + 0.0005, i, f"{value:.4f}", va="center", fontsize=7)
+    right.set_xlim(np.floor(min(values) * 100) / 100 - 0.01, max(values) + 0.01)
+    right.invert_yaxis()
+    right.set_xlabel("Final validation NLL")
+    right.set_title("Final loss")
     fig.tight_layout()
     return _save(fig, out, "architecture.pdf")
 
 
 def plot_sam(data: Path, out: Path) -> Path:
-    """SAM and Hyperball runs against the AdamW baseline: loss and sharpness."""
+    """SAM against AdamW, then sharpness against loss for every 32-epoch model."""
     runs = _runs(data)
     probes = json.loads((data / "probes.json").read_text())
-    sharp = probes["baseline_sharpness"]["max_loss_increase"]
-    rows = [("AdamW", BASELINE_NLL, sharp, BETTER)]
-    sam = runs[runs["optimizer"] == "sam"]
-    for _, row in sam.iterrows():
-        rows.append(("SAM ρ=0.05", row["validation_nll"], row["sharpness_0p05"], WORSE))
-    hb = runs[runs["optimizer"] == "hyperball"]
-    if not hb.empty:
-        best = hb.loc[hb["validation_nll"].idxmin()]
-        rows.append(
+    base = probes["baseline_sharpness"]
+    sam = runs[runs["optimizer"] == "sam"].iloc[0]
+    fig, (left, right) = plt.subplots(
+        1, 2, figsize=(9.0, 3.4), gridspec_kw={"width_ratios": [1, 1.6]}
+    )
+    names = ["AdamW", "SAM ρ=0.05"]
+    values = [base["max_loss_increase"], sam["sharpness_0p05"]]
+    losses = [BASELINE_NLL, sam["validation_nll"]]
+    left.bar(names, values, color=[BETTER, WORSE], width=0.6)
+    for i, (value, loss) in enumerate(zip(values, losses, strict=True)):
+        left.text(
+            i, value + 0.002, f"{value:.3f}\nval {loss:.4f}", ha="center", fontsize=7
+        )
+    left.set_ylim(0, 0.13)
+    left.set_ylabel("Loss increase, radius 0.05")
+    left.set_title("Sharpness of the final d8")
+
+    # Every 32-epoch model on the 30k pool whose sharpness we have.
+    points = [("AdamW B64", base["max_loss_increase"], BASELINE_NLL, BETTER)]
+    batch = pd.read_csv(data / "ref_batch_scaling.csv").dropna(
+        subset=["sharpness_0.05"]
+    )
+    for _, row in batch.iterrows():
+        points.append(
             (
-                f"Hyperball LR {best['lr']:g}",
-                best["validation_nll"],
-                best["sharpness_0p05"],
-                PALETTE[1],
+                f"B{row['batch']:g}",
+                row["sharpness_0.05"],
+                row["validation_nll"],
+                NEUTRAL,
             )
         )
-    fig, (left, right) = plt.subplots(1, 2, figsize=(8.0, 3.0))
-    names = [r[0] for r in rows]
-    colors = [r[3] for r in rows]
-    left.bar(names, [r[1] for r in rows], color=colors)
-    for i, r in enumerate(rows):
-        left.text(i, r[1] + 0.0003, f"{r[1]:.4f}", ha="center", fontsize=7)
-    low = min(r[1] for r in rows)
-    left.set_ylim(np.floor(low * 200) / 200 - 0.005, max(r[1] for r in rows) + 0.003)
-    left.set_ylabel("Validation NLL")
-    left.set_title("Loss (d8, 32 epochs)")
-    right.bar(names, [r[2] for r in rows], color=colors)
-    right.set_ylabel("Loss increase, radius 0.05")
-    right.set_title("Directional sharpness")
+    ours = runs[runs["initialization"].eq("random") & runs["ntrain"].eq(30000)]
+    ours = ours[ours["epochs"].eq(32) & ours["sharpness_0p05"].notna()]
+    labels = {
+        "sam": ("SAM", WORSE),
+        "hyperball": ("Hyperball LR {lr:g}", PALETTE[1]),
+    }
+    for _, row in ours.iterrows():
+        if row["architecture"] != "dense":
+            label, color = row["architecture"].replace("moe", "MoE"), PALETTE[2]
+            label = label.replace("loop", "Loop")
+        elif row["attention_dropout"] > 0:
+            label, color = f"dropout {row['attention_dropout']:g}", PALETTE[3]
+        elif row["optimizer"] in labels:
+            label, color = labels[row["optimizer"]]
+            label = label.format(lr=row["lr"])
+        else:
+            continue
+        points.append((label, row["sharpness_0p05"], row["validation_nll"], color))
+    top = 1.30
+    # Label offsets (points) that keep the clustered labels apart.
+    offsets = {
+        "B16": (5, 2),
+        "dropout 0.05": (6, -7),
+        "AdamW B64": (-50, -3),
+        "Loop": (4, 2),
+    }
+    for label, x, y, color in points:
+        if y > top:
+            # Off-scale models: a triangle on the top edge with the value.
+            right.plot(x, top, "^", color=color, markeredgecolor=color, clip_on=False)
+            right.annotate(
+                f"{label}: {y:.3f}",
+                (x, top),
+                textcoords="offset points",
+                xytext=(0, -12),
+                ha="center",
+                fontsize=7,
+            )
+            continue
+        right.plot(x, y, "o", color=color, markeredgecolor=color)
+        right.annotate(
+            label,
+            (x, y),
+            textcoords="offset points",
+            xytext=offsets.get(label, (4, 3)),
+            fontsize=7,
+        )
+    right.set_ylim(1.255, top)
+    right.set_xlim(0, 0.33)
+    right.set_xlabel("Loss increase, radius 0.05")
+    right.set_ylabel("Validation NLL")
+    right.set_title("Sharpness vs. loss, all 32-epoch models")
     fig.tight_layout()
     return _save(fig, out, "sam.pdf")
 
