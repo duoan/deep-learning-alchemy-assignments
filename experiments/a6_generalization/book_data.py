@@ -291,7 +291,9 @@ def probes(directory: Path, root: Path) -> None:
             ],
         ),
     ):
-        if not all(p.is_file() for p in paths):
+        # Use whichever members exist; dropout members may still be training.
+        paths = [p for p in paths if p.is_file()]
+        if not paths:
             continue
         logs = [
             torch.log_softmax(

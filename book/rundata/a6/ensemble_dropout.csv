@@ -2,3 +2,4 @@ method,k,validation_nll
 no dropout,1,1.262277
 no dropout,2,1.257328
 no dropout,3,1.255719
+attention dropout 0.05,1,1.259708

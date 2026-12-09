@@ -62,7 +62,7 @@ def groups() -> dict[str, list[Config]]:
             replace(
                 BASE, name=f"hyperball-lr{lr:g}", optimizer="hyperball", lr=lr, wd=0.0
             )
-            for lr in (0.003, 0.005, 0.01)
+            for lr in (0.005, 0.03, 0.1)
         ],
         "p2_dropout": [
             replace(

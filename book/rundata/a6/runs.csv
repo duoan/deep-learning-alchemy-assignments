@@ -1,4 +1,5 @@
 name,architecture,optimizer,initialization,adaptation,attention_dropout,seed,lr,wd,epochs,ntrain,validation_nll,min_validation_nll,seconds,sharpness_0p05,train_probe_loss
+attention-p0.05-s42,dense,adamw,random,full,0.05,42,0.003,3.2,32,30000,1.259708,1.259708,6715.9,0.115487,1.218439
 ft-dclm-n1000-e16-lr0.0001,dense,adamw,dclm,full,0.0,42,0.0001,3.2,16,1000,1.332946,1.332946,138.6,0.788656,1.300968
 ft-dclm-n1000-e16-lr0.001,dense,adamw,dclm,full,0.0,42,0.001,3.2,16,1000,1.320392,1.305716,138.7,0.060377,1.260075
 ft-dclm-n10000-e16-lr0.0001,dense,adamw,dclm,full,0.0,42,0.0001,3.2,16,10000,1.290947,1.289997,1130.4,0.926508,1.271542
@@ -41,3 +42,4 @@ ft-related-n3000-e16-lr1e-05-wd0.0,dense,adamw,related,full,0.0,42,1e-05,0.0,16,
 ft-related-n30000-e1-lr1e-05,dense,adamw,related,full,0.0,42,1e-05,3.2,1,30000,1.244898,1.244895,236.5,0.012046,1.233397
 ft-related-n30000-e16-lr1e-05,dense,adamw,related,full,0.0,42,1e-05,3.2,16,30000,1.229349,1.229342,3347.1,0.015681,1.225791
 ft-related-n30000-e4-lr1e-05,dense,adamw,related,full,0.0,42,1e-05,3.2,4,30000,1.238705,1.238703,853.7,0.012208,1.230665
+hyperball-lr0.005,dense,hyperball,random,full,0.0,42,0.005,0.0,32,30000,1.467929,1.270001,6741.2,0.064774,1.052852
