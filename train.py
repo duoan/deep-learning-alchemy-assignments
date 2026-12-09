@@ -55,7 +55,7 @@ from model_config import (
 )
 from model_io import load_model, load_model_config, resolve_model_builder
 from modeling import AutoregressiveLM, initialize_model
-from optimizers import build_optimizer
+from optimizers import OPTIMIZER_NAMES, build_optimizer
 from utils import (
     MODEL_DIR,
     WANDB_ENTITY,
@@ -699,10 +699,13 @@ def checked_train_config(config: TrainConfig) -> TrainConfig:
         or config.cupti_max_steps < 1
     ):
         raise ValueError("cupti_max_steps must be positive or None.")
-    if config.optimizer_name not in {"adamw", "sgd"}:
+    if config.optimizer_name not in OPTIMIZER_NAMES:
         raise ValueError(
-            f"optimizer_name must be 'adamw' or 'sgd', got {config.optimizer_name!r}."
+            f"optimizer_name must be one of {OPTIMIZER_NAMES}, "
+            f"got {config.optimizer_name!r}."
         )
+    if config.optimizer_name == "hyperball" and config.weight_decay != 0:
+        raise ValueError("Hyperball fixes weight norms; use weight decay 0.")
     for beta_name, beta_value in [("beta1", config.beta1), ("beta2", config.beta2)]:
         if beta_value < 0.0 or beta_value >= 1.0:
             raise ValueError(f"{beta_name} must be in [0, 1), got {beta_value}.")
