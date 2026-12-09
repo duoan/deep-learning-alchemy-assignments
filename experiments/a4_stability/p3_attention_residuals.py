@@ -121,6 +121,48 @@ class UniformDepth(AttentionDepth):
     mix_type = UniformMix
 
 
+# Enough slots for every source of a 16-branch model plus its final read.
+MAX_SOURCES = 33
+
+
+class LearnedMix(nn.Module):
+    """Input-independent learned weights over sources, initialized to a plain sum.
+
+    With all weights at one the mix equals the additive residual stream, so the
+    model starts as the baseline and can learn to reweight earlier outputs
+    (a depth-weighted average in the style of DenseFormer).
+    """
+
+    def __init__(self, width):
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(MAX_SOURCES))
+
+    def forward(self, sources):
+        values = torch.stack(sources)
+        weights = self.weight[: len(sources)].to(values.dtype)
+        return (values * weights.view(-1, *([1] * (values.dim() - 1)))).sum(0)
+
+
+class LearnedDepth(AttentionDepth):
+    mix_type = LearnedMix
+
+    def initialize_parameters(self):
+        super().initialize_parameters()
+        for router in cast(AttentionDepthModel, self).routers:
+            nn.init.ones_(cast(LearnedMix, router).weight)
+
+
+class BlockSkipTransformer(Transformer):
+    """Only the whole block has a skip: x + M(N2(A(N1(x)))) (quiz Q5a)."""
+
+    residual_type = NoResidual
+
+    def run_depth(self, x, **context):
+        for block in self.model.layers:
+            x = x + block(x, **context)
+        return x
+
+
 class HalfTransformer(DepthHalf, Transformer):
     pass
 
@@ -147,6 +189,10 @@ class Block2Transformer(AttentionTransformer):
 
 class Block4Transformer(AttentionTransformer):
     block_size = 4
+
+
+class LearnedTransformer(LearnedDepth, Transformer):
+    pass
 
 
 class HalfRNN(DepthHalf, ModernRNN):
@@ -177,8 +223,10 @@ class Block4RNN(AttentionRNN):
     block_size = 4
 
 
-# TODO: subclass DepthEMA, DepthHalf, or AttentionDepth to try your own depth scheme.
-# Add the resulting model class to MODELS, with a new name for its checkpoints.
+class LearnedRNN(LearnedDepth, ModernRNN):
+    pass
+
+
 MODELS = dict(
     transformer_baseline=Transformer,
     rnn_baseline=ModernRNN,
@@ -189,6 +237,8 @@ MODELS = dict(
     transformer_attention=AttentionTransformer,
     transformer_block2=Block2Transformer,
     transformer_block4=Block4Transformer,
+    transformer_learned=LearnedTransformer,
+    transformer_blockskip=BlockSkipTransformer,
     rnn_half=HalfRNN,
     rnn_ema01=EMA01RNN,
     rnn_ema09=EMA09RNN,
@@ -196,6 +246,7 @@ MODELS = dict(
     rnn_attention=AttentionRNN,
     rnn_block2=Block2RNN,
     rnn_block4=Block4RNN,
+    rnn_learned=LearnedRNN,
 )
 
 
