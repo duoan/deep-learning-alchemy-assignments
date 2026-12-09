@@ -1,0 +1,1310 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="356.641797pt" height="246.016578pt" viewBox="0 0 356.641797 246.016578" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-08T19:09:22.101590</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.9, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 246.016578 
+L 356.641797 246.016578 
+L 356.641797 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 40.561797 218.555406 
+L 353.041797 218.555406 
+L 353.041797 18.971406 
+L 40.561797 18.971406 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 54.765433 218.555406 
+L 210.405927 218.555406 
+L 210.405927 18.971406 
+L 54.765433 18.971406 
+z
+" clip-path="url(#p0fbe49d711)" style="fill: #efefef; stroke: #efefef; stroke-linejoin: miter"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <path d="M 241.883259 218.555406 
+L 241.883259 18.971406 
+" clip-path="url(#p0fbe49d711)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.6; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_2"/>
+     <g id="text_1">
+      <!-- $\mathdefault{10^{9}}$ -->
+      <g style="fill: #666666" transform="translate(235.253259 228.650875) scale(0.085 -0.085)">
+       <defs>
+        <path id="UbuntuSans-Regular-31" d="M 1818 0 
+L 1818 3731 
+Q 1728 3635 1561 3526 
+Q 1395 3418 1196 3318 
+Q 998 3219 800 3155 
+L 659 3526 
+Q 1043 3661 1353 3872 
+Q 1664 4083 1958 4435 
+L 2298 4435 
+L 2298 0 
+L 1818 0 
+z
+" transform="scale(0.015625)"/>
+        <path id="UbuntuSans-Regular-30" d="M 1805 -96 
+Q 1350 -96 1027 173 
+Q 704 442 531 957 
+Q 358 1472 358 2214 
+Q 358 2963 528 3478 
+Q 698 3994 1024 4262 
+Q 1350 4531 1805 4531 
+Q 2490 4531 2870 3932 
+Q 3251 3334 3251 2214 
+Q 3251 1101 2870 502 
+Q 2490 -96 1805 -96 
+z
+M 1805 333 
+Q 2163 333 2364 595 
+Q 2566 858 2652 1286 
+Q 2739 1715 2739 2214 
+Q 2739 2720 2652 3149 
+Q 2566 3578 2364 3840 
+Q 2163 4102 1805 4102 
+Q 1453 4102 1248 3840 
+Q 1043 3578 956 3149 
+Q 870 2720 870 2214 
+Q 870 1715 956 1286 
+Q 1043 858 1248 595 
+Q 1453 333 1805 333 
+z
+" transform="scale(0.015625)"/>
+        <path id="UbuntuSans-Regular-39" d="M 621 -13 
+L 602 384 
+Q 1158 384 1580 544 
+Q 2003 704 2265 1059 
+Q 2528 1414 2605 1984 
+Q 2438 1901 2204 1833 
+Q 1971 1766 1715 1766 
+Q 1229 1766 934 1955 
+Q 640 2144 509 2451 
+Q 378 2758 378 3117 
+Q 378 3366 458 3616 
+Q 538 3866 701 4074 
+Q 864 4282 1117 4406 
+Q 1370 4531 1715 4531 
+Q 2189 4531 2512 4310 
+Q 2835 4090 2998 3670 
+Q 3162 3251 3162 2662 
+Q 3162 2003 2998 1504 
+Q 2835 1005 2515 665 
+Q 2195 326 1721 156 
+Q 1248 -13 621 -13 
+z
+M 1760 2176 
+Q 2035 2176 2249 2240 
+Q 2464 2304 2643 2387 
+Q 2650 2458 2653 2525 
+Q 2656 2592 2656 2675 
+Q 2656 3066 2576 3395 
+Q 2496 3725 2294 3923 
+Q 2093 4122 1722 4122 
+Q 1421 4122 1235 3981 
+Q 1050 3840 966 3616 
+Q 883 3392 883 3136 
+Q 883 2650 1107 2413 
+Q 1331 2176 1760 2176 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#UbuntuSans-Regular-31" transform="translate(0 0.184375)"/>
+       <use xlink:href="#UbuntuSans-Regular-30" transform="translate(56.399994 0.184375)"/>
+       <use xlink:href="#UbuntuSans-Regular-39" transform="translate(113.706433 36.442188) scale(0.7)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_3"/>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_4"/>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_5"/>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_6"/>
+    </g>
+    <g id="xtick_6">
+     <g id="line2d_7"/>
+    </g>
+    <g id="xtick_7">
+     <g id="line2d_8"/>
+    </g>
+    <g id="xtick_8">
+     <g id="line2d_9"/>
+    </g>
+    <g id="xtick_9">
+     <g id="line2d_10"/>
+    </g>
+    <g id="xtick_10">
+     <g id="line2d_11"/>
+    </g>
+    <g id="xtick_11">
+     <g id="line2d_12"/>
+    </g>
+    <g id="text_2">
+     <!-- Training tokens -->
+     <g style="fill: #666666" transform="translate(167.387812 240.818844) scale(0.085 -0.085)">
+      <defs>
+       <path id="UbuntuSans-Regular-54" d="M 1530 0 
+L 1530 4006 
+L 115 4006 
+L 115 4435 
+L 3437 4435 
+L 3437 4006 
+L 2029 4006 
+L 2029 0 
+L 1530 0 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-72" d="M 538 0 
+L 538 3162 
+Q 704 3232 995 3305 
+Q 1286 3379 1696 3379 
+Q 1830 3379 1961 3363 
+Q 2093 3347 2198 3324 
+Q 2304 3302 2355 3283 
+L 2259 2874 
+Q 2202 2899 2042 2928 
+Q 1882 2957 1632 2957 
+Q 1389 2957 1229 2921 
+Q 1069 2886 1018 2861 
+L 1018 0 
+L 538 0 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-61" d="M 1542 -70 
+Q 1184 -70 902 32 
+Q 621 134 461 364 
+Q 301 595 301 973 
+Q 301 1338 480 1565 
+Q 659 1792 976 1894 
+Q 1293 1997 1690 1997 
+Q 1869 1997 2067 1965 
+Q 2266 1933 2317 1907 
+L 2317 2099 
+Q 2317 2317 2262 2518 
+Q 2208 2720 2041 2848 
+Q 1875 2976 1536 2976 
+Q 1184 2976 998 2925 
+Q 813 2874 723 2842 
+L 659 3251 
+Q 774 3302 1011 3347 
+Q 1248 3392 1568 3392 
+Q 2022 3392 2288 3232 
+Q 2554 3072 2672 2793 
+Q 2790 2515 2790 2157 
+L 2790 77 
+Q 2656 45 2310 -12 
+Q 1965 -70 1542 -70 
+z
+M 1613 339 
+Q 1837 339 2016 355 
+Q 2195 371 2317 397 
+L 2317 1510 
+Q 2253 1542 2099 1574 
+Q 1946 1606 1702 1606 
+Q 1498 1606 1286 1561 
+Q 1075 1517 931 1382 
+Q 787 1248 787 979 
+Q 787 621 1011 480 
+Q 1235 339 1613 339 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-69" d="M 538 0 
+L 538 3315 
+L 1018 3315 
+L 1018 0 
+L 538 0 
+z
+M 784 4109 
+Q 643 4109 544 4205 
+Q 445 4301 445 4461 
+Q 445 4614 544 4710 
+Q 643 4806 784 4806 
+Q 925 4806 1024 4710 
+Q 1123 4614 1123 4461 
+Q 1123 4301 1024 4205 
+Q 925 4109 784 4109 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-6e" d="M 538 0 
+L 538 3200 
+Q 736 3251 1056 3315 
+Q 1376 3379 1824 3379 
+Q 2342 3379 2630 3187 
+Q 2918 2995 3036 2652 
+Q 3155 2310 3155 1856 
+L 3155 0 
+L 2675 0 
+L 2675 1722 
+Q 2675 2176 2592 2445 
+Q 2509 2714 2310 2835 
+Q 2112 2957 1760 2957 
+Q 1491 2957 1286 2925 
+Q 1082 2893 1018 2874 
+L 1018 0 
+L 538 0 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-67" d="M 1581 -1203 
+Q 1267 -1203 998 -1152 
+Q 730 -1101 538 -1037 
+L 634 -614 
+Q 794 -678 1056 -732 
+Q 1318 -787 1594 -787 
+Q 1978 -787 2214 -691 
+Q 2451 -595 2563 -384 
+Q 2675 -173 2675 173 
+L 2675 384 
+Q 2586 320 2368 227 
+Q 2150 134 1811 134 
+Q 1421 134 1085 297 
+Q 749 461 547 813 
+Q 346 1165 346 1734 
+Q 346 2208 534 2579 
+Q 723 2950 1078 3164 
+Q 1434 3379 1926 3379 
+Q 2374 3379 2665 3318 
+Q 2957 3258 3142 3200 
+L 3142 198 
+Q 3142 -550 2755 -876 
+Q 2368 -1203 1581 -1203 
+z
+M 1830 557 
+Q 2093 557 2320 633 
+Q 2547 710 2669 813 
+L 2669 2874 
+Q 2566 2906 2400 2931 
+Q 2234 2957 1933 2957 
+Q 1587 2957 1344 2803 
+Q 1101 2650 973 2371 
+Q 845 2093 845 1728 
+Q 845 1414 928 1190 
+Q 1011 966 1152 825 
+Q 1293 685 1469 621 
+Q 1645 557 1830 557 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-20" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-74" d="M 1619 -70 
+Q 1197 -70 953 77 
+Q 710 224 611 518 
+Q 512 813 512 1254 
+L 512 4275 
+L 992 4358 
+L 992 3315 
+L 2291 3315 
+L 2291 2912 
+L 992 2912 
+L 992 1216 
+Q 992 864 1072 678 
+Q 1152 493 1302 425 
+Q 1453 358 1658 358 
+Q 1901 358 2064 416 
+Q 2227 474 2323 518 
+L 2426 128 
+Q 2330 70 2109 0 
+Q 1888 -70 1619 -70 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-6f" d="M 1869 -77 
+Q 1427 -77 1081 137 
+Q 736 352 541 742 
+Q 346 1133 346 1658 
+Q 346 2182 541 2569 
+Q 736 2957 1081 3174 
+Q 1427 3392 1869 3392 
+Q 2317 3392 2662 3174 
+Q 3008 2957 3203 2569 
+Q 3398 2182 3398 1658 
+Q 3398 1133 3203 742 
+Q 3008 352 2665 137 
+Q 2323 -77 1869 -77 
+z
+M 1869 352 
+Q 2189 352 2419 512 
+Q 2650 672 2774 966 
+Q 2899 1261 2899 1658 
+Q 2899 2054 2774 2348 
+Q 2650 2643 2419 2803 
+Q 2189 2963 1869 2963 
+Q 1555 2963 1324 2803 
+Q 1094 2643 969 2348 
+Q 845 2054 845 1658 
+Q 845 1261 969 966 
+Q 1094 672 1324 512 
+Q 1555 352 1869 352 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-6b" d="M 538 0 
+L 538 4883 
+L 1018 4966 
+L 1018 1856 
+Q 1171 2010 1363 2202 
+Q 1555 2394 1753 2598 
+Q 1952 2803 2125 2988 
+Q 2298 3174 2419 3315 
+L 2989 3315 
+Q 2797 3110 2537 2841 
+Q 2278 2573 2012 2301 
+Q 1747 2029 1523 1811 
+Q 1728 1670 1949 1456 
+Q 2170 1242 2387 992 
+Q 2605 742 2793 486 
+Q 2982 230 3117 0 
+L 2560 0 
+Q 2368 326 2099 643 
+Q 1830 960 1548 1222 
+Q 1267 1485 1018 1645 
+L 1018 0 
+L 538 0 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-65" d="M 1990 -70 
+Q 1408 -70 1046 154 
+Q 685 378 515 768 
+Q 346 1158 346 1658 
+Q 346 2240 557 2624 
+Q 768 3008 1104 3200 
+Q 1440 3392 1811 3392 
+Q 2227 3392 2531 3216 
+Q 2835 3040 3001 2678 
+Q 3168 2317 3168 1760 
+Q 3168 1715 3165 1654 
+Q 3162 1594 3155 1542 
+L 845 1542 
+Q 870 979 1148 668 
+Q 1427 358 2016 358 
+Q 2342 358 2550 419 
+Q 2758 480 2848 525 
+L 2931 122 
+Q 2842 70 2582 0 
+Q 2323 -70 1990 -70 
+z
+M 858 1933 
+L 2682 1933 
+Q 2675 2259 2572 2492 
+Q 2470 2726 2281 2851 
+Q 2093 2976 1818 2976 
+Q 1536 2976 1325 2829 
+Q 1114 2682 995 2445 
+Q 877 2208 858 1933 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-73" d="M 1248 -77 
+Q 819 -77 579 -3 
+Q 339 70 256 109 
+L 371 531 
+Q 442 506 659 422 
+Q 877 339 1248 339 
+Q 1600 339 1817 448 
+Q 2035 557 2035 826 
+Q 2035 998 1958 1104 
+Q 1882 1210 1712 1299 
+Q 1542 1389 1248 1504 
+Q 998 1606 787 1721 
+Q 576 1837 445 2016 
+Q 314 2195 314 2477 
+Q 314 2752 454 2957 
+Q 595 3162 854 3277 
+Q 1114 3392 1472 3392 
+Q 1805 3392 2035 3334 
+Q 2266 3277 2362 3232 
+L 2253 2816 
+Q 2170 2861 1984 2921 
+Q 1798 2982 1459 2982 
+Q 1190 2982 992 2870 
+Q 794 2758 794 2515 
+Q 794 2342 877 2236 
+Q 960 2131 1126 2048 
+Q 1293 1965 1536 1869 
+Q 1811 1760 2032 1641 
+Q 2253 1523 2387 1337 
+Q 2522 1152 2522 845 
+Q 2522 544 2368 336 
+Q 2214 128 1929 25 
+Q 1645 -77 1248 -77 
+z
+" transform="scale(0.015625)"/>
+      </defs>
+      <use xlink:href="#UbuntuSans-Regular-54"/>
+      <use xlink:href="#UbuntuSans-Regular-72" transform="translate(55.599991 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-61" transform="translate(93.499985 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-69" transform="translate(144.899979 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-6e" transform="translate(169.199966 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-69" transform="translate(226.299957 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-6e" transform="translate(250.599945 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-67" transform="translate(307.699936 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-20" transform="translate(365.199921 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-74" transform="translate(388.099915 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-6f" transform="translate(427.399902 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-6b" transform="translate(485.899887 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-65" transform="translate(536.399872 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-6e" transform="translate(591.599869 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-73" transform="translate(648.69986 0)"/>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_13">
+      <path d="M 40.561797 131.884312 
+L 353.041797 131.884312 
+" clip-path="url(#p0fbe49d711)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.6; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_14"/>
+     <g id="text_3">
+      <!-- 0.005 -->
+      <g style="fill: #666666" transform="translate(15.793203 135.182046) scale(0.085 -0.085)">
+       <defs>
+        <path id="UbuntuSans-Regular-2e" d="M 787 -77 
+Q 614 -77 512 32 
+Q 410 141 410 301 
+Q 410 461 512 569 
+Q 614 678 787 678 
+Q 960 678 1062 569 
+Q 1165 461 1165 301 
+Q 1165 141 1062 32 
+Q 960 -77 787 -77 
+z
+" transform="scale(0.015625)"/>
+        <path id="UbuntuSans-Regular-35" d="M 1530 -96 
+Q 1261 -96 1037 -51 
+Q 813 -6 656 51 
+Q 499 109 435 141 
+L 550 557 
+Q 640 512 905 425 
+Q 1171 339 1523 339 
+Q 1939 339 2172 457 
+Q 2406 576 2505 781 
+Q 2605 986 2605 1235 
+Q 2605 1568 2448 1805 
+Q 2291 2042 1891 2170 
+Q 1491 2298 755 2298 
+Q 794 2618 819 2896 
+Q 845 3174 864 3427 
+Q 883 3680 896 3929 
+Q 909 4179 915 4435 
+L 2957 4435 
+L 2957 4019 
+L 1325 4019 
+Q 1318 3898 1308 3718 
+Q 1299 3539 1283 3344 
+Q 1267 3149 1251 2976 
+Q 1235 2803 1222 2694 
+Q 2202 2669 2656 2281 
+Q 3110 1894 3110 1248 
+Q 3110 870 2940 563 
+Q 2771 256 2419 80 
+Q 2067 -96 1530 -96 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#UbuntuSans-Regular-30"/>
+       <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
+       <use xlink:href="#UbuntuSans-Regular-30" transform="translate(80.999985 0)"/>
+       <use xlink:href="#UbuntuSans-Regular-30" transform="translate(137.399979 0)"/>
+       <use xlink:href="#UbuntuSans-Regular-35" transform="translate(193.799973 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_15">
+      <path d="M 40.561797 62.012856 
+L 353.041797 62.012856 
+" clip-path="url(#p0fbe49d711)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.6; stroke-linecap: round"/>
+     </g>
+     <g id="line2d_16"/>
+     <g id="text_4">
+      <!-- 0.01 -->
+      <g style="fill: #666666" transform="translate(20.587734 65.31059) scale(0.085 -0.085)">
+       <use xlink:href="#UbuntuSans-Regular-30"/>
+       <use xlink:href="#UbuntuSans-Regular-2e" transform="translate(56.399994 0)"/>
+       <use xlink:href="#UbuntuSans-Regular-30" transform="translate(80.999985 0)"/>
+       <use xlink:href="#UbuntuSans-Regular-31" transform="translate(137.399979 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_17"/>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_18"/>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_19"/>
+    </g>
+    <g id="ytick_6">
+     <g id="line2d_20"/>
+    </g>
+    <g id="ytick_7">
+     <g id="line2d_21"/>
+    </g>
+    <g id="ytick_8">
+     <g id="line2d_22"/>
+    </g>
+    <g id="text_5">
+     <!-- Best learning rate -->
+     <g style="fill: #666666" transform="translate(10.195469 152.667117) rotate(-90) scale(0.085 -0.085)">
+      <defs>
+       <path id="UbuntuSans-Regular-42" d="M 1677 -38 
+Q 1523 -38 1315 -22 
+Q 1107 -6 908 19 
+Q 710 45 570 83 
+L 570 4352 
+Q 730 4397 931 4422 
+Q 1133 4448 1334 4461 
+Q 1536 4474 1702 4474 
+Q 2195 4474 2601 4368 
+Q 3008 4262 3254 4009 
+Q 3501 3757 3501 3315 
+Q 3501 2970 3325 2720 
+Q 3149 2470 2848 2368 
+Q 3232 2266 3475 2013 
+Q 3718 1760 3718 1261 
+Q 3718 621 3216 291 
+Q 2714 -38 1677 -38 
+z
+M 1728 384 
+Q 2112 384 2448 454 
+Q 2784 525 2989 717 
+Q 3194 909 3194 1267 
+Q 3194 1760 2861 1933 
+Q 2528 2106 1952 2106 
+L 1062 2106 
+L 1062 422 
+Q 1165 410 1350 397 
+Q 1536 384 1728 384 
+z
+M 1062 2522 
+L 1869 2522 
+Q 2189 2522 2441 2586 
+Q 2694 2650 2841 2819 
+Q 2989 2989 2989 3296 
+Q 2989 3712 2640 3881 
+Q 2291 4051 1722 4051 
+Q 1504 4051 1337 4041 
+Q 1171 4032 1062 4013 
+L 1062 2522 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-6c" d="M 1434 -58 
+Q 1126 -45 924 44 
+Q 723 134 627 323 
+Q 531 512 531 832 
+L 531 4883 
+L 1011 4966 
+L 1011 864 
+Q 1011 557 1123 467 
+Q 1235 378 1504 339 
+L 1434 -58 
+z
+" transform="scale(0.015625)"/>
+      </defs>
+      <use xlink:href="#UbuntuSans-Regular-42"/>
+      <use xlink:href="#UbuntuSans-Regular-65" transform="translate(63.499985 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-73" transform="translate(118.699982 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-74" transform="translate(162.099976 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-20" transform="translate(201.399963 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-6c" transform="translate(224.299957 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-65" transform="translate(250.499954 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-61" transform="translate(305.699951 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-72" transform="translate(357.099945 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-6e" transform="translate(394.999939 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-69" transform="translate(452.09993 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-6e" transform="translate(476.399918 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-67" transform="translate(533.499908 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-20" transform="translate(590.999893 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-72" transform="translate(613.899887 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-61" transform="translate(651.799881 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-74" transform="translate(703.199875 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-65" transform="translate(742.499863 0)"/>
+     </g>
+    </g>
+   </g>
+   <g id="line2d_23">
+    <path d="M 54.765433 209.483406 
+L 60.562836 208.076205 
+L 66.360238 206.669005 
+L 72.157641 205.261804 
+L 77.955044 203.854603 
+L 83.752446 202.447402 
+L 89.549849 201.040202 
+L 95.347251 199.633001 
+L 101.144654 198.2258 
+L 106.942057 196.818599 
+L 112.739459 195.411398 
+L 118.536862 194.004198 
+L 124.334264 192.596997 
+L 130.131667 191.189796 
+L 135.92907 189.782595 
+L 141.726472 188.375394 
+L 147.523875 186.968194 
+L 153.321277 185.560993 
+L 159.11868 184.153792 
+L 164.916083 182.746591 
+L 170.713485 181.33939 
+L 176.510888 179.93219 
+L 182.30829 178.524989 
+L 188.105693 177.117788 
+L 193.903096 175.710587 
+L 199.700498 174.303386 
+L 205.497901 172.896186 
+L 211.295303 171.488985 
+L 217.092706 170.081784 
+L 222.890109 168.674583 
+L 228.687511 167.267383 
+L 234.484914 165.860182 
+L 240.282316 164.452981 
+L 246.079719 163.04578 
+L 251.877122 161.638579 
+L 257.674524 160.231379 
+L 263.471927 158.824178 
+L 269.269329 157.416977 
+L 275.066732 156.009776 
+L 280.864135 154.602575 
+L 286.661537 153.195375 
+L 292.45894 151.788174 
+L 298.256342 150.380973 
+L 304.053745 148.973772 
+L 309.851148 147.566571 
+L 315.64855 146.159371 
+L 321.445953 144.75217 
+L 327.243355 143.344969 
+L 333.040758 141.937768 
+L 338.838161 140.530567 
+" clip-path="url(#p0fbe49d711)" style="fill: none; stroke-dasharray: 4.44,1.92; stroke-dashoffset: 0; stroke: #257de0; stroke-width: 1.2"/>
+   </g>
+   <g id="line2d_24">
+    <defs>
+     <path id="mbf637cb0cf" d="M 0 2.5 
+C 0.663008 2.5 1.29895 2.236584 1.767767 1.767767 
+C 2.236584 1.29895 2.5 0.663008 2.5 0 
+C 2.5 -0.663008 2.236584 -1.29895 1.767767 -1.767767 
+C 1.29895 -2.236584 0.663008 -2.5 0 -2.5 
+C -0.663008 -2.5 -1.29895 -2.236584 -1.767767 -1.767767 
+C -2.236584 -1.29895 -2.5 -0.663008 -2.5 0 
+C -2.5 0.663008 -2.236584 1.29895 -1.767767 1.767767 
+C -1.29895 2.236584 -0.663008 2.5 0 2.5 
+z
+" style="stroke: #ffffff"/>
+    </defs>
+    <g clip-path="url(#p0fbe49d711)">
+     <use xlink:href="#mbf637cb0cf" x="76.551367" y="206.817804" style="fill: #257de0; stroke: #ffffff"/>
+     <use xlink:href="#mbf637cb0cf" x="137.723099" y="184.102156" style="fill: #257de0; stroke: #ffffff"/>
+     <use xlink:href="#mbf637cb0cf" x="198.894831" y="177.121433" style="fill: #257de0; stroke: #ffffff"/>
+     <use xlink:href="#mbf637cb0cf" x="260.066564" y="157.490955" style="fill: #257de0; stroke: #ffffff"/>
+     <use xlink:href="#mbf637cb0cf" x="295.849733" y="169.978995" style="fill: #257de0; stroke: #ffffff"/>
+     <use xlink:href="#mbf637cb0cf" x="321.238296" y="186.596872" style="fill: #257de0; stroke: #ffffff"/>
+    </g>
+   </g>
+   <g id="line2d_25">
+    <path d="M 54.765433 28.043406 
+L 60.562836 28.632014 
+L 66.360238 29.220621 
+L 72.157641 29.809229 
+L 77.955044 30.397836 
+L 83.752446 30.986444 
+L 89.549849 31.575052 
+L 95.347251 32.163659 
+L 101.144654 32.752267 
+L 106.942057 33.340874 
+L 112.739459 33.929482 
+L 118.536862 34.518089 
+L 124.334264 35.106697 
+L 130.131667 35.695304 
+L 135.92907 36.283912 
+L 141.726472 36.872519 
+L 147.523875 37.461127 
+L 153.321277 38.049735 
+L 159.11868 38.638342 
+L 164.916083 39.22695 
+L 170.713485 39.815557 
+L 176.510888 40.404165 
+L 182.30829 40.992772 
+L 188.105693 41.58138 
+L 193.903096 42.169987 
+L 199.700498 42.758595 
+L 205.497901 43.347203 
+L 211.295303 43.93581 
+L 217.092706 44.524418 
+L 222.890109 45.113025 
+L 228.687511 45.701633 
+L 234.484914 46.29024 
+L 240.282316 46.878848 
+L 246.079719 47.467455 
+L 251.877122 48.056063 
+L 257.674524 48.64467 
+L 263.471927 49.233278 
+L 269.269329 49.821886 
+L 275.066732 50.410493 
+L 280.864135 50.999101 
+L 286.661537 51.587708 
+L 292.45894 52.176316 
+L 298.256342 52.764923 
+L 304.053745 53.353531 
+L 309.851148 53.942138 
+L 315.64855 54.530746 
+L 321.445953 55.119353 
+L 327.243355 55.707961 
+L 333.040758 56.296569 
+L 338.838161 56.885176 
+" clip-path="url(#p0fbe49d711)" style="fill: none; stroke-dasharray: 4.44,1.92; stroke-dashoffset: 0; stroke: #f47230; stroke-width: 1.2"/>
+   </g>
+   <g id="line2d_26">
+    <defs>
+     <path id="me7e064c9f7" d="M 0 2.5 
+C 0.663008 2.5 1.29895 2.236584 1.767767 1.767767 
+C 2.236584 1.29895 2.5 0.663008 2.5 0 
+C 2.5 -0.663008 2.236584 -1.29895 1.767767 -1.767767 
+C 1.29895 -2.236584 0.663008 -2.5 0 -2.5 
+C -0.663008 -2.5 -1.29895 -2.236584 -1.767767 -1.767767 
+C -2.236584 -1.29895 -2.5 -0.663008 -2.5 0 
+C -2.5 0.663008 -2.236584 1.29895 -1.767767 1.767767 
+C -1.29895 2.236584 -0.663008 2.5 0 2.5 
+z
+" style="stroke: #ffffff"/>
+    </defs>
+    <g clip-path="url(#p0fbe49d711)">
+     <use xlink:href="#me7e064c9f7" x="76.551367" y="30.384057" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#me7e064c9f7" x="137.723099" y="36.208588" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#me7e064c9f7" x="198.894831" y="42.805532" style="fill: #f47230; stroke: #ffffff"/>
+    </g>
+   </g>
+   <g id="patch_4">
+    <path d="M 40.561797 218.555406 
+L 40.561797 18.971406 
+" style="fill: none; stroke: #bdbdbd; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 40.561797 218.555406 
+L 353.041797 218.555406 
+" style="fill: none; stroke: #bdbdbd; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_6">
+    <!--  fit range -->
+    <g style="fill: #666666" transform="translate(65.16004 217.051656) scale(0.08 -0.08)">
+     <defs>
+      <path id="UbuntuSans-Regular-66" d="M 538 0 
+L 538 3654 
+Q 538 4301 845 4633 
+Q 1152 4966 1786 4966 
+Q 2048 4966 2224 4924 
+Q 2400 4883 2464 4845 
+L 2368 4442 
+Q 2291 4480 2153 4512 
+Q 2016 4544 1811 4544 
+Q 1382 4544 1200 4326 
+Q 1018 4109 1018 3642 
+L 1018 3315 
+L 2330 3315 
+L 2330 2912 
+L 1018 2912 
+L 1018 0 
+L 538 0 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#UbuntuSans-Regular-20"/>
+     <use xlink:href="#UbuntuSans-Regular-66" transform="translate(22.899994 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-69" transform="translate(60.999985 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-74" transform="translate(85.299973 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-20" transform="translate(124.59996 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-72" transform="translate(147.499954 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-61" transform="translate(185.399948 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-6e" transform="translate(236.799942 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-67" transform="translate(293.899933 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-65" transform="translate(351.399918 0)"/>
+    </g>
+   </g>
+   <g id="text_7">
+    <!-- Best LR vs budget, fitted on the shaded budgets -->
+    <g style="fill: #191919" transform="translate(40.561797 10.971406) scale(0.095 -0.095)">
+     <defs>
+      <path id="UbuntuSans-Regular-4c" d="M 570 0 
+L 570 4435 
+L 1069 4435 
+L 1069 435 
+L 3142 435 
+L 3142 0 
+L 570 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="UbuntuSans-Regular-52" d="M 570 0 
+L 570 4352 
+Q 813 4416 1126 4445 
+Q 1440 4474 1702 4474 
+Q 2618 4474 3094 4125 
+Q 3571 3776 3571 3098 
+Q 3571 2605 3315 2310 
+Q 3059 2016 2630 1888 
+Q 2739 1754 2896 1539 
+Q 3053 1325 3225 1065 
+Q 3398 806 3561 531 
+Q 3725 256 3840 0 
+L 3296 0 
+Q 3123 333 2908 669 
+Q 2694 1005 2489 1299 
+Q 2285 1594 2125 1792 
+Q 2035 1786 1942 1779 
+Q 1850 1773 1760 1773 
+L 1069 1773 
+L 1069 0 
+L 570 0 
+z
+M 1069 2189 
+L 1632 2189 
+Q 2035 2189 2355 2249 
+Q 2675 2310 2864 2508 
+Q 3053 2707 3053 3104 
+Q 3053 3482 2870 3683 
+Q 2688 3885 2390 3965 
+Q 2093 4045 1754 4045 
+Q 1530 4045 1357 4029 
+Q 1184 4013 1069 4000 
+L 1069 2189 
+z
+" transform="scale(0.015625)"/>
+      <path id="UbuntuSans-Regular-76" d="M 1338 0 
+Q 1178 339 1011 729 
+Q 845 1120 685 1542 
+Q 525 1965 381 2409 
+Q 237 2854 122 3315 
+L 627 3315 
+Q 730 2874 886 2365 
+Q 1043 1856 1225 1373 
+Q 1408 890 1574 525 
+Q 1702 794 1836 1139 
+Q 1971 1485 2099 1859 
+Q 2227 2234 2336 2608 
+Q 2445 2982 2522 3315 
+L 3002 3315 
+Q 2886 2854 2742 2409 
+Q 2598 1965 2438 1542 
+Q 2278 1120 2115 729 
+Q 1952 339 1786 0 
+L 1338 0 
+z
+" transform="scale(0.015625)"/>
+      <path id="UbuntuSans-Regular-62" d="M 1760 -77 
+Q 1478 -77 1248 -48 
+Q 1018 -19 842 22 
+Q 666 64 538 102 
+L 538 4883 
+L 1018 4966 
+L 1018 3130 
+Q 1133 3213 1366 3299 
+Q 1600 3386 1907 3386 
+Q 2387 3386 2720 3165 
+Q 3053 2944 3229 2553 
+Q 3405 2163 3405 1658 
+Q 3405 1120 3200 733 
+Q 2995 346 2624 134 
+Q 2253 -77 1760 -77 
+z
+M 1754 352 
+Q 2099 352 2358 505 
+Q 2618 659 2758 950 
+Q 2899 1242 2899 1658 
+Q 2899 1926 2844 2163 
+Q 2790 2400 2665 2579 
+Q 2541 2758 2339 2857 
+Q 2138 2957 1850 2957 
+Q 1574 2957 1350 2864 
+Q 1126 2771 1018 2682 
+L 1018 435 
+Q 1107 410 1289 381 
+Q 1472 352 1754 352 
+z
+" transform="scale(0.015625)"/>
+      <path id="UbuntuSans-Regular-75" d="M 1830 -64 
+Q 1331 -64 1040 125 
+Q 749 314 624 659 
+Q 499 1005 499 1459 
+L 499 3315 
+L 979 3315 
+L 979 1587 
+Q 979 1139 1068 870 
+Q 1158 602 1360 483 
+Q 1562 365 1894 365 
+Q 2163 365 2371 393 
+Q 2579 422 2643 442 
+L 2643 3315 
+L 3117 3315 
+L 3117 115 
+Q 2925 64 2601 0 
+Q 2278 -64 1830 -64 
+z
+" transform="scale(0.015625)"/>
+      <path id="UbuntuSans-Regular-64" d="M 1984 -77 
+Q 1498 -77 1126 131 
+Q 755 339 550 726 
+Q 346 1114 346 1651 
+Q 346 2163 522 2553 
+Q 698 2944 1034 3165 
+Q 1370 3386 1843 3386 
+Q 2150 3386 2384 3299 
+Q 2618 3213 2733 3130 
+L 2733 4883 
+L 3206 4966 
+L 3206 102 
+Q 3085 64 2905 22 
+Q 2726 -19 2499 -48 
+Q 2272 -77 1984 -77 
+z
+M 1990 352 
+Q 2272 352 2454 381 
+Q 2637 410 2733 435 
+L 2733 2682 
+Q 2624 2771 2400 2864 
+Q 2176 2957 1894 2957 
+Q 1606 2957 1404 2857 
+Q 1203 2758 1078 2579 
+Q 954 2400 899 2163 
+Q 845 1926 845 1658 
+Q 845 1242 989 950 
+Q 1133 659 1392 505 
+Q 1651 352 1990 352 
+z
+" transform="scale(0.015625)"/>
+      <path id="UbuntuSans-Regular-2c" d="M 646 -1018 
+L 288 -877 
+Q 435 -576 496 -259 
+Q 557 58 557 378 
+Q 557 429 553 473 
+Q 550 518 550 563 
+Q 550 608 544 646 
+L 1075 646 
+Q 1082 582 1082 534 
+Q 1082 486 1082 454 
+Q 1082 64 966 -317 
+Q 851 -698 646 -1018 
+z
+" transform="scale(0.015625)"/>
+      <path id="UbuntuSans-Regular-68" d="M 538 0 
+L 538 4883 
+L 1018 4966 
+L 1018 3232 
+Q 1203 3302 1411 3340 
+Q 1619 3379 1818 3379 
+Q 2342 3379 2630 3187 
+Q 2918 2995 3036 2652 
+Q 3155 2310 3155 1856 
+L 3155 0 
+L 2675 0 
+L 2675 1722 
+Q 2675 2176 2592 2445 
+Q 2509 2714 2310 2835 
+Q 2112 2957 1754 2957 
+Q 1619 2957 1462 2928 
+Q 1306 2899 1184 2867 
+Q 1062 2835 1018 2816 
+L 1018 0 
+L 538 0 
+z
+" transform="scale(0.015625)"/>
+     </defs>
+     <use xlink:href="#UbuntuSans-Regular-42"/>
+     <use xlink:href="#UbuntuSans-Regular-65" transform="translate(63.499985 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-73" transform="translate(118.699982 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-74" transform="translate(162.099976 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-20" transform="translate(201.399963 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-4c" transform="translate(224.299957 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-52" transform="translate(275.199951 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-20" transform="translate(337.599945 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-76" transform="translate(360.499939 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-73" transform="translate(409.299927 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-20" transform="translate(452.699921 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-62" transform="translate(475.599915 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-75" transform="translate(534.099899 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-64" transform="translate(591.19989 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-67" transform="translate(649.699875 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-65" transform="translate(707.19986 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-74" transform="translate(762.399857 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-2c" transform="translate(801.699844 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-20" transform="translate(826.299835 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-66" transform="translate(849.199829 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-69" transform="translate(887.29982 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-74" transform="translate(911.599808 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-74" transform="translate(950.899796 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-65" transform="translate(990.199783 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-64" transform="translate(1045.39978 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-20" transform="translate(1103.899765 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-6f" transform="translate(1126.799759 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-6e" transform="translate(1185.299744 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-20" transform="translate(1242.399734 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-74" transform="translate(1265.299728 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-68" transform="translate(1304.599716 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-65" transform="translate(1361.699707 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-20" transform="translate(1416.899704 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-73" transform="translate(1439.799698 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-68" transform="translate(1483.199692 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-61" transform="translate(1540.299683 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-64" transform="translate(1591.699677 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-65" transform="translate(1650.199661 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-64" transform="translate(1705.399658 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-20" transform="translate(1763.899643 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-62" transform="translate(1786.799637 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-75" transform="translate(1845.299622 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-64" transform="translate(1902.399612 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-67" transform="translate(1960.899597 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-65" transform="translate(2018.399582 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-74" transform="translate(2073.599579 0)"/>
+     <use xlink:href="#UbuntuSans-Regular-73" transform="translate(2112.899567 0)"/>
+    </g>
+   </g>
+   <g id="legend_1">
+    <g id="line2d_27">
+     <g>
+      <use xlink:href="#mbf637cb0cf" x="296.895547" y="29.578906" style="fill: #257de0; stroke: #ffffff"/>
+     </g>
+    </g>
+    <g id="text_8">
+     <!-- AdamW -->
+     <g style="fill: #191919" transform="translate(311.295547 32.378906) scale(0.08 -0.08)">
+      <defs>
+       <path id="UbuntuSans-Regular-41" d="M 64 0 
+Q 410 928 698 1689 
+Q 986 2451 1264 3120 
+Q 1542 3789 1856 4435 
+L 2304 4435 
+Q 2534 3949 2748 3453 
+Q 2963 2957 3174 2425 
+Q 3386 1894 3613 1296 
+Q 3840 698 4096 0 
+L 3552 0 
+Q 3437 320 3328 611 
+Q 3219 902 3123 1184 
+L 1011 1184 
+Q 909 902 800 611 
+Q 691 320 582 0 
+L 64 0 
+z
+M 1158 1606 
+L 2976 1606 
+Q 2854 1926 2739 2227 
+Q 2624 2528 2512 2809 
+Q 2400 3091 2288 3356 
+Q 2176 3622 2061 3878 
+Q 1952 3622 1840 3356 
+Q 1728 3091 1616 2809 
+Q 1504 2528 1389 2227 
+Q 1274 1926 1158 1606 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-6d" d="M 538 0 
+L 538 3200 
+Q 736 3251 1043 3315 
+Q 1350 3379 1805 3379 
+Q 2125 3379 2352 3289 
+Q 2579 3200 2720 3021 
+Q 2778 3066 2925 3152 
+Q 3072 3238 3299 3308 
+Q 3526 3379 3814 3379 
+Q 4326 3379 4585 3184 
+Q 4845 2989 4934 2646 
+Q 5024 2304 5024 1856 
+L 5024 0 
+L 4544 0 
+L 4544 1722 
+Q 4544 2144 4486 2416 
+Q 4429 2688 4262 2822 
+Q 4096 2957 3770 2957 
+Q 3533 2957 3357 2902 
+Q 3181 2848 3069 2777 
+Q 2957 2707 2906 2669 
+Q 2963 2509 2992 2304 
+Q 3021 2099 3021 1875 
+L 3021 0 
+L 2541 0 
+L 2541 1722 
+Q 2541 2144 2483 2416 
+Q 2426 2688 2256 2822 
+Q 2086 2957 1747 2957 
+Q 1562 2957 1411 2941 
+Q 1261 2925 1161 2905 
+Q 1062 2886 1018 2874 
+L 1018 0 
+L 538 0 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-57" d="M 1280 0 
+Q 1139 384 1020 784 
+Q 902 1184 793 1603 
+Q 685 2022 589 2473 
+Q 493 2925 400 3411 
+Q 307 3898 218 4435 
+L 736 4435 
+Q 858 3718 998 3024 
+Q 1139 2330 1289 1709 
+Q 1440 1088 1587 589 
+Q 1722 934 1866 1315 
+Q 2010 1696 2160 2105 
+Q 2310 2515 2460 2963 
+Q 2611 3411 2752 3898 
+L 3181 3898 
+Q 3373 3251 3571 2668 
+Q 3770 2086 3971 1568 
+Q 4173 1050 4358 589 
+Q 4499 1082 4643 1699 
+Q 4787 2317 4928 3014 
+Q 5069 3712 5197 4435 
+L 5696 4435 
+Q 5600 3898 5507 3411 
+Q 5414 2925 5315 2473 
+Q 5216 2022 5107 1603 
+Q 4998 1184 4880 784 
+Q 4762 384 4627 0 
+L 4109 0 
+Q 3910 480 3718 966 
+Q 3526 1453 3337 1984 
+Q 3149 2515 2950 3123 
+Q 2758 2515 2566 1984 
+Q 2374 1453 2182 966 
+Q 1990 480 1792 0 
+L 1280 0 
+z
+" transform="scale(0.015625)"/>
+      </defs>
+      <use xlink:href="#UbuntuSans-Regular-41"/>
+      <use xlink:href="#UbuntuSans-Regular-64" transform="translate(64.999985 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-61" transform="translate(123.499969 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-6d" transform="translate(174.899963 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-57" transform="translate(261.199951 0)"/>
+     </g>
+    </g>
+    <g id="line2d_28">
+     <g>
+      <use xlink:href="#me7e064c9f7" x="296.895547" y="41.266406" style="fill: #f47230; stroke: #ffffff"/>
+     </g>
+    </g>
+    <g id="text_9">
+     <!-- Hyperball -->
+     <g style="fill: #191919" transform="translate(311.295547 44.066406) scale(0.08 -0.08)">
+      <defs>
+       <path id="UbuntuSans-Regular-48" d="M 570 0 
+L 570 4435 
+L 1069 4435 
+L 1069 2534 
+L 3392 2534 
+L 3392 4435 
+L 3891 4435 
+L 3891 0 
+L 3392 0 
+L 3392 2106 
+L 1069 2106 
+L 1069 0 
+L 570 0 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-79" d="M 493 -1203 
+Q 333 -1203 192 -1164 
+Q 51 -1126 6 -1101 
+L 102 -710 
+Q 141 -730 262 -765 
+Q 384 -800 506 -800 
+Q 742 -800 908 -729 
+Q 1075 -659 1203 -492 
+Q 1331 -326 1440 -45 
+Q 1165 461 918 1024 
+Q 672 1587 467 2169 
+Q 262 2752 122 3315 
+L 627 3315 
+Q 698 3014 803 2668 
+Q 909 2323 1040 1952 
+Q 1171 1581 1331 1200 
+Q 1491 819 1670 448 
+Q 1850 954 1984 1405 
+Q 2118 1856 2233 2320 
+Q 2349 2784 2470 3315 
+L 2950 3315 
+Q 2810 2701 2640 2099 
+Q 2470 1498 2281 944 
+Q 2093 390 1882 -102 
+Q 1722 -486 1542 -729 
+Q 1363 -973 1116 -1088 
+Q 870 -1203 493 -1203 
+z
+" transform="scale(0.015625)"/>
+       <path id="UbuntuSans-Regular-70" d="M 538 -1184 
+L 538 3200 
+Q 666 3245 842 3283 
+Q 1018 3322 1248 3350 
+Q 1478 3379 1760 3379 
+Q 2253 3379 2624 3171 
+Q 2995 2963 3200 2576 
+Q 3405 2189 3405 1651 
+Q 3405 1146 3229 755 
+Q 3053 365 2720 144 
+Q 2387 -77 1907 -77 
+Q 1600 -77 1366 9 
+Q 1133 96 1018 179 
+L 1018 -1184 
+L 538 -1184 
+z
+M 1850 352 
+Q 2138 352 2339 451 
+Q 2541 550 2665 729 
+Q 2790 909 2844 1142 
+Q 2899 1376 2899 1645 
+Q 2899 2061 2758 2355 
+Q 2618 2650 2358 2803 
+Q 2099 2957 1754 2957 
+Q 1472 2957 1289 2928 
+Q 1107 2899 1018 2874 
+L 1018 627 
+Q 1126 544 1350 448 
+Q 1574 352 1850 352 
+z
+" transform="scale(0.015625)"/>
+      </defs>
+      <use xlink:href="#UbuntuSans-Regular-48"/>
+      <use xlink:href="#UbuntuSans-Regular-79" transform="translate(69.699982 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-70" transform="translate(117.899979 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-65" transform="translate(176.399963 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-72" transform="translate(231.59996 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-62" transform="translate(269.499954 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-61" transform="translate(327.999939 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-6c" transform="translate(379.399933 0)"/>
+      <use xlink:href="#UbuntuSans-Regular-6c" transform="translate(405.59993 0)"/>
+     </g>
+    </g>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p0fbe49d711">
+   <rect x="40.561797" y="18.971406" width="312.48" height="199.584"/>
+  </clipPath>
+ </defs>
+</svg>
