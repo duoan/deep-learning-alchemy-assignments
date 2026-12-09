@@ -1,0 +1,10 @@
+{
+ "zero_shot_related": 1.257559184744954,
+ "zero_shot_noise": 1.4142074502706528,
+ "baseline_sharpness": {
+  "radius": 0.05,
+  "base_loss": 1.2115545272827148,
+  "max_loss_increase": 0.09952330589294434
+ },
+ "baseline_validation_nll": 1.2627117064390332
+}
