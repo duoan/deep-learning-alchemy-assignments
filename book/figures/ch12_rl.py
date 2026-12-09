@@ -115,7 +115,7 @@ def plot_default_agent(data: RunData, out: Path) -> Path:
         ax.set_title(title)
         _millions(ax)
     axes[1].axhline(0, color=NEUTRAL, lw=0.8)
-    axes[0].legend(loc="lower right")
+    axes[0].legend(loc="upper left")
     fig.tight_layout()
     return _save(fig, out, "default_agent.pdf")
 
@@ -126,6 +126,7 @@ def plot_default_agent(data: RunData, out: Path) -> Path:
 
 LRS = (1e-5, 3e-5, 1e-4)
 BATCHES = (8, 32, 128)
+UPDATES_PER_BATCH = 320  # default: 10 passes x 32 minibatches
 
 
 def _seed_dots(ax: Axes, x: float, ys: np.ndarray, color: str) -> None:
@@ -147,48 +148,70 @@ def lr_batch_table(data: RunData, key: str = "final_true") -> pd.DataFrame:
 
 
 def plot_lr_batch(data: RunData, out: Path) -> Path:
+    """P1(a): the batch x learning-rate grid, the best learning rate per batch,
+    progress at a fixed number of updates, and the gradient noise scale."""
     table = lr_batch_table(data)
-    fig, axes = plt.subplots(1, 3, figsize=(7.4, 2.5), width_ratios=(1.1, 1, 1.15))
-    ax = axes[0]
+    fig, axes = plt.subplots(2, 2, figsize=(7.0, 4.9))
+    ax = axes[0, 0]
     grid = table.pivot(index="batch", columns="lr", values="mean").loc[list(BATCHES)]
     ax.imshow(grid.to_numpy(), cmap=BLUE_RAMP, origin="lower", aspect="auto")
     for i, b in enumerate(BATCHES):
         for j, lr in enumerate(LRS):
             value = float(grid.loc[b, lr])
             dark = value > 0.6 * float(np.nanmax(grid.to_numpy()))
-            ax.text(j, i, f"{value:.0f}", ha="center", va="center", fontsize=7.5,
+            ax.text(j, i, f"{value:.0f}", ha="center", va="center", fontsize=8,
                     color="white" if dark else "black")  # fmt: skip
     ax.set_xticks(range(3), ["1e-5", "3e-5", "1e-4"])
     ax.set_yticks(range(3), [str(b) for b in BATCHES])
     ax.set_xlabel("learning rate")
     ax.set_ylabel("episodes per batch")
-    ax.set_title("Final forward progress")
+    ax.set_title("Final forward progress (5M steps)")
     ax.grid(False)
 
-    ax = axes[1]
+    ax = axes[0, 1]
     for i, b in enumerate(BATCHES):
         cells = table[table["batch"] == b]
         best = cells.loc[cells["mean"].idxmax()]
         _seed_dots(ax, i, np.asarray(best["values"]), PALETTE[0])
-        ax.text(i, best["mean"] + 120, f"lr {best['lr']:g}", ha="center", fontsize=6.5,
+        ax.text(i, 150, f"best lr\n{best['lr']:g}", ha="center", fontsize=7,
                 color=TEXT_SECONDARY)  # fmt: skip
     ax.set_xticks(range(3), [str(b) for b in BATCHES])
     ax.set_xlim(-0.5, 2.5)
+    ax.set_ylim(0, None)
     ax.set_xlabel("episodes per batch")
-    ax.set_ylabel("forward progress (best lr)")
+    ax.set_ylabel("forward progress")
     ax.set_title("Best learning rate per batch")
 
-    ax = axes[2]
+    ax = axes[1, 0]
+    for k, b in enumerate(BATCHES):
+        cells = table[table["batch"] == b]
+        lr = float(cells.loc[cells["mean"].idxmax(), "lr"])
+        for name in data.match(rf"p1-lr{lr:g}-b{b}-s\d+")["name"]:
+            rows = data.evals[data.evals["name"] == name]
+            batches = rows["update"] / UPDATES_PER_BATCH
+            ax.plot(batches, rows["eval_true_return"], color=PALETTE[k], lw=1.0,
+                    alpha=0.8, label=f"B = {b}, lr {lr:g}")  # fmt: skip
+    ax.set_xscale("log")
+    ax.set_xlim(10, None)
+    ax.set_xlabel("batches (each 320 optimizer steps)")
+    ax.set_ylabel("forward progress")
+    ax.set_title("Same number of updates")
+    handles, labels = ax.get_legend_handles_labels()
+    unique = dict(zip(labels, handles))
+    ax.legend(unique.values(), unique.keys(), loc="upper left")
+
+    ax = axes[1, 1]
     for k, b in enumerate(BATCHES):
         names = [f"p1-lr3e-05-b{b}-s{s}" for s in range(2)]
         _plot_group(
             ax, data, names, "noise_scale", PALETTE[k], f"B = {b}", table="diag"
         )
     ax.set_yscale("log")
+    ax.set_ylim(30, 3e4)
     ax.set_ylabel("noise scale (episodes)")
     ax.set_title("Gradient noise scale, lr 3e-5")
     _millions(ax)
-    ax.legend(loc="upper right")
+    ax.legend(loc="upper left", ncol=3)
     fig.tight_layout()
     return _save(fig, out, "p1_lr_batch.pdf")
 
@@ -266,7 +289,7 @@ def plot_averaging(data: RunData, out: Path) -> Path:
     ax.set_xlabel("α along (1 − α) θ_a + α θ_b")
     ax.set_ylabel("forward progress (fall rule)")
     ax.set_title("Straight lines between policies")
-    ax.legend(loc="lower center", fontsize=7)
+    ax.legend(loc="center", fontsize=7)
     fig.tight_layout()
     return _save(fig, out, "p1_averaging.pdf")
 
@@ -297,11 +320,10 @@ def plot_off_policy(data: RunData, out: Path) -> Path:
             ("behavior_kl_end", "after its pass"),
         )
     ):
-        values = []
-        for lag in P2_LAGS:
-            diag = data.curve(p2_name("none", lag), key, "diag")
-            late = diag[diag["env_step"] > 2.5e6][key]
-            values.append(float(late.median()) if len(late) else np.nan)
+        # Median over the second half of each run's updates (runs.csv late_*).
+        values = [
+            float(data.runs.loc[p2_name("none", lag), f"late_{key}"]) for lag in P2_LAGS
+        ]
         ax.bar(
             np.arange(3) + (k - 0.5) * 0.36,
             values,
@@ -320,13 +342,15 @@ def plot_off_policy(data: RunData, out: Path) -> Path:
     labels = {"none": "none", "is": "IS", "is-clip2": "IS, clip 2", "ppo": "PPO, 1 pass",
               "ppo-full": "full PPO"}  # fmt: skip
     for k, lag in enumerate(P2_LAGS):
+        drawn = False  # label only the first bar of each lag
         for i, variant in enumerate(P2_VARIANTS):
             name = p2_name(variant, lag)
             if name not in data.runs.index:
                 continue
             value = float(data.runs.loc[name, "final_true"])
             ax.bar(i + (k - 1) * 0.27, value, width=0.25, color=PALETTE[k],
-                   label=f"ℓ = {lag}" if i == 0 else None)  # fmt: skip
+                   label=f"ℓ = {lag}" if not drawn else None)  # fmt: skip
+            drawn = True
     ax.set_xticks(range(len(P2_VARIANTS)), [labels[v] for v in P2_VARIANTS])
     ax.set_ylabel("final forward progress")
     ax.set_title("Each correction at three lags (1 seed, lr 3e-5)")
@@ -403,8 +427,8 @@ def plot_escape(data: RunData, out: Path) -> Path:
         ("entropy 0.01", r"p3-crawl-ent0.01-s\d+"),
         ("log std 0.5", r"p3-crawl-logstd0.5-s\d+"),
         ("healthy 20", r"p3-crawl-healthy20-s\d+"),
-        ("walker,\nrule off at 5M", r"p3-walker-nofall-s\d+"),
-        ("walker,\nrule off at 2M", r"p3-curriculum-s\d+"),
+        ("walker\n(off at 5M)", r"p3-walker-nofall-s\d+"),
+        ("walker\n(off at 2M)", r"p3-curriculum-s\d+"),
     )
     fig, axes = plt.subplots(1, 2, figsize=(7.4, 2.6))
     panels = (("final_upright_length", "steps before falling (fall rule)"),
