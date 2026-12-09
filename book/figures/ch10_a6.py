@@ -246,18 +246,30 @@ def plot_ensemble(data: Path, out: Path) -> Path:
     left.set_ylabel("Validation NLL")
     left.set_title("No-dropout d8 ensembles, seeds 42–46")
     left.legend(fontsize=6.8)
-    path = data / "ensemble_dropout.csv"
-    if path.is_file():
-        rows = pd.read_csv(path)
-        for (method, part), color in zip(rows.groupby("method"), (PALETTE[1], BETTER)):
-            right.plot(
-                part["k"], part["validation_nll"], "o-", color=color, label=method
+    probes = json.loads((data / "probes.json").read_text())
+    bars = [
+        ("1 model", probes["baseline_validation_nll"], NEUTRAL),
+    ]
+    runs_path = data / "runs.csv"
+    if runs_path.is_file():
+        runs = pd.read_csv(runs_path)
+        drop = runs[(runs["attention_dropout"] == 0.05) & (runs["seed"] == 42)]
+        if not drop.empty:
+            bars.append(
+                ("1 model,\ndropout 0.05", drop["validation_nll"].iloc[0], PALETTE[1])
             )
-        right.set_xticks([1, 2, 3])
-        right.legend()
-    right.set_xlabel("Ensemble members K (seeds 42–44)")
-    right.set_ylabel("Validation NLL")
-    right.set_title("Dropout and ensembling together")
+    bars += [
+        ("2 models", ens["mean"][1], PALETTE[0]),
+        ("5 models", ens["mean"][4], PALETTE[0]),
+    ]
+    names = [b[0] for b in bars]
+    right.barh(names, [b[1] for b in bars], color=[b[2] for b in bars])
+    for i, (_, value, _) in enumerate(bars):
+        right.text(value + 0.0002, i, f"{value:.4f}", va="center", fontsize=7)
+    right.set_xlim(1.250, 1.2655)
+    right.invert_yaxis()
+    right.set_xlabel("Validation NLL")
+    right.set_title("Dropout vs ensembling (seed 42 singles)")
     fig.tight_layout()
     return _save(fig, out, "ensemble.pdf")
 
@@ -266,64 +278,55 @@ def _runs(data: Path) -> pd.DataFrame:
     return pd.read_csv(data / "runs.csv")
 
 
-def plot_hyperball_dropout(data: Path, out: Path) -> Path:
+def plot_hyperball(data: Path, out: Path) -> Path:
+    """Hyperball (no WD) against the two supplied AdamW controls."""
     runs = _runs(data)
+    hist = pd.read_csv(data / "runs_history.csv")
     wd = pd.read_csv(data / "ref_wd_tuning_history.csv")
-    finals = wd.sort_values("epoch").groupby("wd")["validation_nll"].last()
-    ens = json.loads((data / "ref_ensemble_fit.json").read_text())
-    fig, (left, right) = plt.subplots(1, 2, figsize=(9.0, 3.3))
     hb = runs[runs["optimizer"] == "hyperball"].sort_values("lr")
-    left.plot(hb["lr"], hb["validation_nll"], "o-", color=PALETTE[1], label="Hyperball")
+    fig, (left, right) = plt.subplots(1, 2, figsize=(9.0, 3.3))
     for wd_value, color in ((0.1, WORSE), (3.2, BETTER)):
-        left.axhline(
-            finals[wd_value],
+        rows = wd[np.isclose(wd["wd"], wd_value)]
+        left.plot(
+            rows["epoch"],
+            rows["validation_nll"],
+            "o-",
             color=color,
-            linestyle="--",
-            linewidth=1,
-            label=f"AdamW LR 0.003, WD {wd_value:g}",
+            label=f"AdamW, WD {wd_value:g}",
         )
-    left.set_xscale("log")
-    _plain_log_axis(left.xaxis)
-    left.set_ylim(1.255, 1.30)
-    left.set_xlabel("Hyperball LR (WD 0)")
+    for i, (_, row) in enumerate(hb.iterrows()):
+        rows = hist[hist["name"] == row["name"]]
+        left.plot(
+            rows["epoch"],
+            rows["validation_nll"],
+            "s-",
+            markersize=3,
+            color=PALETTE[1 + i],
+            label=f"Hyperball, LR {row['lr']:g}",
+        )
+    left.set_ylim(1.255, 1.5)
+    left.set_xlabel("Epochs")
     left.set_ylabel("Validation NLL")
-    left.set_title("Hyperball vs AdamW, 32 epochs")
+    left.set_title("32 epochs on the 30k pool")
     left.legend()
-    drop = runs[(runs["attention_dropout"] > 0) & (runs["seed"] == 42)]
-    drop = drop.sort_values("attention_dropout")
-    members = ens["mean"][0]
-    seeds = runs[(runs["attention_dropout"] == 0.05)]
-    right.axhline(members, color=NEUTRAL, linestyle="--", linewidth=1)
-    right.text(
-        0.255,
-        members,
-        "no dropout, mean of 5 seeds",
-        ha="right",
-        va="bottom",
-        fontsize=7,
-        color=TEXT_SECONDARY,
-    )
-    right.plot(
-        [0.0, *drop["attention_dropout"]],
-        [1.2627138, *drop["validation_nll"]],
-        "o-",
-        color=PALETTE[0],
-        label="seed 42",
-    )
-    right.plot(
-        seeds["attention_dropout"],
-        seeds["validation_nll"],
-        "x",
-        color=PALETTE[0],
-        markeredgecolor=PALETTE[0],
-        label="p = 0.05, seeds 42–44",
-    )
-    right.set_xlabel("Attention dropout probability")
-    right.set_ylabel("Validation NLL")
-    right.set_title("Attention dropout, single model")
-    right.legend()
+    finals = wd.sort_values("epoch").groupby("wd")["validation_nll"].last()
+    bars = [
+        ("AdamW WD 0.1", finals[0.1], WORSE),
+        ("AdamW WD 3.2", finals[3.2], BETTER),
+    ] + [
+        (f"Hyperball LR {row['lr']:g}", row["validation_nll"], PALETTE[1 + i])
+        for i, (_, row) in enumerate(hb.iterrows())
+    ]
+    names = [b[0] for b in bars]
+    right.barh(names, [b[1] for b in bars], color=[b[2] for b in bars])
+    for i, (_, value, _) in enumerate(bars):
+        right.text(value + 0.002, i, f"{value:.4f}", va="center", fontsize=7)
+    right.set_xlim(1.25, 1.52)
+    right.invert_yaxis()
+    right.set_xlabel("Final validation NLL")
+    right.set_title("Final loss")
     fig.tight_layout()
-    return _save(fig, out, "hyperball_dropout.pdf")
+    return _save(fig, out, "hyperball.pdf")
 
 
 def _ft(data: Path) -> pd.DataFrame:
@@ -540,7 +543,7 @@ def make_figures(data: Path, out: Path) -> list[Path]:
     ]
     if (data / "runs.csv").is_file():
         paths += [
-            plot_hyperball_dropout(data, out),
+            plot_hyperball(data, out),
             plot_finetune_scaling(data, out),
             plot_finetune_passes(data, out),
             plot_finetune_adapt(data, out),
