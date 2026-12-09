@@ -40,7 +40,7 @@ dev = [
 [tool.ruff]
 target-version = "py310"
 line-length = 88
-extend-exclude = [".claude", "cache", "ckpts", "data", "plots", "results", "temp_scripts", "wandb"]
+extend-exclude = [".claude/worktrees", "cache", "ckpts", "data", "plots", "results", "temp_scripts", "wandb"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
@@ -52,5 +52,6 @@ markers = [
 addopts = "-m 'not slow'"
 
 [tool.ty.src]
-# Agent worktrees under .claude/ are full repo copies; check only this one.
-exclude = [".claude"]
+# Agent worktrees are full repo copies; check only this one. Anchor the pattern
+# so a check run inside a worktree (whose path contains .claude) still works.
+exclude = ["/.claude/worktrees"]
