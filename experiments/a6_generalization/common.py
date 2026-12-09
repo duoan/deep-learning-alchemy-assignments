@@ -56,6 +56,8 @@ class Config:
     depth: int = 8
     width: int = 512
     context: int = 1024
+    # Also write float16 validation logits after training (for ensembles).
+    save_logits: bool = False
 
 
 def reference(path, root=None):

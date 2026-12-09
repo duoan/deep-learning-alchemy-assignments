@@ -35,6 +35,19 @@ def predict(fit, x):
     )
 
 
+def effective_samples(fit, loss):
+    """Invert a fitted scratch law: the sample count that reaches ``loss``.
+
+    Returns infinity where ``loss`` is at or below the fitted floor, which a
+    scratch model with this law never reaches.
+    """
+    loss = np.asarray(loss, dtype=float)
+    gap = loss - fit["offset"]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        n = (fit["amplitude"] / gap) ** (1 / fit["exponent"])
+    return np.where(gap > 0, n, np.inf)
+
+
 def ensemble_losses(logits, labels):
     """Mean chunk NLL over ALL subsets, one row per member count K.
 

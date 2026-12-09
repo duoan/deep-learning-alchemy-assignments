@@ -1,5 +1,6 @@
 """CPU checks for the new algorithms and release/checkpoint interface."""
 
+import json
 import tempfile
 import unittest
 from dataclasses import replace
@@ -133,6 +134,42 @@ class GeneralizationTests(unittest.TestCase):
                 torch.testing.assert_close(
                     states[0][n], states[1][n], rtol=1e-6, atol=1e-7
                 )
+
+    def test_summary_and_saved_logits_match_final_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "splits").mkdir()
+            rng = np.random.default_rng(5)
+            np.save(
+                root / "splits/target_30k.npy",
+                rng.integers(0, 19, (16, 16), dtype=np.uint8),
+            )
+            np.save(
+                root / "splits/validation.npy",
+                rng.integers(0, 19, (4, 16), dtype=np.uint8),
+            )
+            config = Config(
+                width=64,
+                depth=2,
+                context=16,
+                ntrain=16,
+                batch=8,
+                micro_batch=8,
+                epochs=1,
+                save_logits=True,
+            )
+            history = training.train(config, root=root, output=root, device="cpu")
+            summary = json.loads((root / "summary.json").read_text())
+            self.assertAlmostEqual(
+                summary["validation_nll"], history[-1]["validation_nll"]
+            )
+            self.assertAlmostEqual(
+                summary["logit_validation_nll"], summary["validation_nll"], places=6
+            )
+            self.assertIn("max_loss_increase", summary["sharpness"])
+            logits = np.load(root / "validation_logits.npy")
+            self.assertEqual(logits.shape, (4, 15, 19))
+            self.assertEqual(logits.dtype, np.float16)
 
     def test_sharpness_probe_restores_weights_and_mode(self):
         from experiments.a6_generalization.p3_optimization import directional_sharpness
