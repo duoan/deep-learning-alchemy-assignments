@@ -41,9 +41,11 @@ SWITCH = [f"a5-{name}-d8-w512-lr0.003" for name in ("loop-to-unique", "loop-rese
 def _checkpoint(name: str) -> Path | None:
     from modal_utils import MODAL_MODEL_DIR
 
-    if (MODAL_MODEL_DIR / name / "model.pt").exists():
-        return MODAL_MODEL_DIR / name
-    found = sorted(MODAL_MODEL_DIR.glob(f"{name}-*/model.pt"))
+    # MODAL_MODEL_DIR is a PurePosixPath; inside the container it is local.
+    root = Path(MODAL_MODEL_DIR)
+    if (root / name / "model.pt").exists():
+        return root / name
+    found = sorted(root.glob(f"{name}-*/model.pt"))
     return found[-1].parent if found else None
 
 
@@ -54,7 +56,11 @@ def _load(name: str):
     if path is None:
         print("Missing checkpoint:", name, flush=True)
         return None
-    return load_model(path, device="cuda").eval()
+    try:
+        return load_model(path, device="cuda").eval()
+    except Exception as error:  # noqa: BLE001 - report and keep measuring others
+        print("Could not load", name, repr(error), flush=True)
+        return None
 
 
 def _validation():
@@ -121,13 +127,17 @@ def measure(groups: list[str]) -> dict[str, Any]:
             model = _load(name)
             if model is None:
                 continue
-            out["signals"][name] = signal_profile(model, tokens[:2, :128])
-            values = {}
-            for passes in range(1, 2 * model.passes + 1):
-                model.eval_passes = passes
-                values[str(passes)] = full_nll(model, tokens)
-            model.eval_passes = None
-            out["passes"][name] = values
+            try:
+                out["signals"][name] = signal_profile(model, tokens[:2, :128])
+                values = {}
+                for passes in range(1, 2 * model.passes + 1):
+                    model.eval_passes = passes
+                    values[str(passes)] = full_nll(model, tokens)
+                    print(name, passes, values[str(passes)], flush=True)
+                model.eval_passes = None
+                out["passes"][name] = values
+            except Exception as error:  # noqa: BLE001 - keep the other models
+                print("Loop measurement failed:", name, repr(error), flush=True)
     if "switch" in groups:
         out["switch"] = {}
         for name in SWITCH:

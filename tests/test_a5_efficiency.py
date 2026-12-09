@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pytest
 
-from experiments.a5_capacity.book_fetch import _complete_lines
+from experiments.a5_capacity.book_fetch import _complete_lines, counts
 from experiments.a5_capacity.efficiency import (
     dense_equivalent,
     effective_rank,
@@ -54,3 +54,12 @@ def test_effective_rank_interpolates_in_log_rank():
 def test_complete_lines_drops_partial_json():
     good = json.dumps({"step": 1})
     assert _complete_lines(good + "\n" + '{"step": 2, "lo') == [good]
+
+
+def test_counts_charges_every_active_expert():
+    top1 = counts("a5-moe-learned-d8-w512-lr0.003")
+    full = counts("a5-moe-full-d8-w512-lr0.003")
+    assert full["parameters"] == top1["parameters"]
+    # d8: 8 blocks x 3 x 512 x 1792 MLP weights; three extra experts per token.
+    extra = 6 * 3 * (8 * 3 * 512 * 1792) * 614_400_000
+    assert full["train_flops"] - top1["train_flops"] == extra

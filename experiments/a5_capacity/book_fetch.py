@@ -88,18 +88,25 @@ def counts(run_name: str) -> dict[str, Any]:
 
     configs = {cfg.run_name: cfg for group in GROUPS.values() for cfg in group()}
     cfg = configs.get(run_name)
-    if cfg is None:
+    if cfg is None or cfg.model_config is None:
         return {}
     builder = resolve_model_builder(cfg.model_builder) or AutoregressiveLM
     with torch.device("meta"):
         model = builder(cfg.model_config, **cfg.model_builder_kwargs)
     unique = {id(p): p.numel() for p in model.parameters()}
     shape = cfg.model_config
+    tokens = cfg.num_train_sequences * 1024
+    flops = training_flops(shape, tokens)
+    # A top-k MoE runs k full-size SwiGLU experts per token instead of one.
+    router = cfg.model_builder_kwargs.get("router") or {}
+    extra_experts = int(router.get("top_k", 1)) - 1
+    mlp = 3 * shape.hidden_size * shape.intermediate_size * shape.num_hidden_layers
+    flops += 6 * extra_experts * mlp * tokens
     return dict(
         depth=shape.num_hidden_layers,
         width=shape.hidden_size,
         parameters=sum(unique.values()),
-        train_flops=training_flops(shape, cfg.num_train_sequences * 1024),
+        train_flops=flops,
     )
 
 
