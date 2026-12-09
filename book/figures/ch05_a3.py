@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap, SymLogNorm
+from matplotlib.image import AxesImage
 from matplotlib.patches import Rectangle
 
 from book.tools.plotstyle import (
@@ -54,7 +55,9 @@ def _grid(cells: pd.DataFrame, column: str) -> tuple[np.ndarray, list[int], list
     return table.to_numpy(float), xs, ys
 
 
-def _heatmap(ax, values, xs, ys, *, cmap, norm=None, fmt="{:.2f}", mark=None) -> object:
+def _heatmap(
+    ax, values, xs, ys, *, cmap, norm=None, fmt="{:.2f}", mark=None
+) -> AxesImage:
     image = ax.imshow(values, cmap=cmap, norm=norm, origin="lower", aspect="auto")
     ax.set_xticks(range(len(xs)), [str(x) for x in xs])
     ax.set_yticks(range(len(ys)), [str(y) for y in ys])
