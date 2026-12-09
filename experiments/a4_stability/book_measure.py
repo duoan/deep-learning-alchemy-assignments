@@ -259,11 +259,20 @@ def main(out_dir, runs, cpu=False):
 
     from modal_utils import MODAL_ENVIRONMENT, VOLUME_MOUNTS, app, build_image
 
-    options = dict(image=build_image(), volumes=VOLUME_MOUNTS, timeout=3 * 3600)
+    image = build_image()
+    timeout = 3 * 3600
     if cpu:
-        probe = app.function(cpu=CPU_CORES, memory=32768, **options)(remote_measure_cpu)
+        probe = app.function(
+            image=image,
+            volumes=VOLUME_MOUNTS,
+            timeout=timeout,
+            cpu=CPU_CORES,
+            memory=32768,
+        )(remote_measure_cpu)
     else:
-        probe = app.function(gpu=GPUS, **options)(remote_measure)
+        probe = app.function(
+            image=image, volumes=VOLUME_MOUNTS, timeout=timeout, gpu=GPUS
+        )(remote_measure)
     out = Path(out_dir)
     with modal.enable_output(), app.run(environment_name=MODAL_ENVIRONMENT):
         for result in probe.map(runs, return_exceptions=True, order_outputs=False):
