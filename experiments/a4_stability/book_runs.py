@@ -79,8 +79,16 @@ BATCHES = {"1": BATCH1, "2": BATCH2}
 RUNS = BATCH1 + BATCH2
 
 
+# The full attention-residual transformer keeps every sublayer output alive for
+# backward and runs out of memory on an 80 GB GPU at batch 64; split the batch.
+MICRO_BATCHES = {"d8-attention": 2}
+
+
 def configs(runs):
-    return [config(name, lr) for name, lr in runs]
+    return [
+        config(name, lr, num_micro_batches=MICRO_BATCHES.get(name, 1))
+        for name, lr in runs
+    ]
 
 
 def main(batch: str) -> None:
