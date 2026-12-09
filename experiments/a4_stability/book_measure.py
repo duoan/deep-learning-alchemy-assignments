@@ -135,8 +135,20 @@ def context_curve(model, tokens, keeps=CONTEXT_KEEPS):
     return dict(full_loss=full.mean().item(), increase=curve)
 
 
+def mix_weights(model):
+    """Learned per-source weights of every LearnedMix router, by module name."""
+    from .p3_attention_residuals import LearnedMix
+
+    return {
+        name: module.weight.detach().float().cpu().tolist()
+        for name, module in model.named_modules()
+        if isinstance(module, LearnedMix)
+    }
+
+
 def measure_model(model, profile_tokens, context_tokens=None):
     stats = profile(model, profile_tokens)
+    stats["mix_weights"] = mix_weights(model)
     stats["embedding_gradient"] = embedding_gradients(model, profile_tokens)
     stats["gates"] = gate_statistics(model, profile_tokens)
     if context_tokens is not None:
