@@ -1,0 +1,7 @@
+width,width_rule,fitted_lr,fitted_loss,loss_at_0.003,source
+128,baseline,0.008736,3.616812,3.682442,Quiz 2 answer slide 30
+128,mup,0.002144,3.633573,3.637125,Quiz 2 answer slide 30
+256,baseline,0.004127,3.382973,3.393821,Quiz 2 answer slide 30
+256,mup,0.001997,3.396404,3.417492,Quiz 2 answer slide 30
+512,baseline,0.002289,3.215923,3.223966,Quiz 2 answer slide 30
+512,mup,0.002289,3.215923,3.223966,Quiz 2 answer slide 30
