@@ -109,7 +109,7 @@ def _stress_results(cache: Path) -> list[tuple[str, dict[str, Any]]]:
 
 
 def stress_tables(cache: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """One row per stress cell, and one row per (cell, update, matrix) alpha."""
+    """One row per stress cell, and per (cell, update, matrix type) mean alpha."""
     rows, alphas = [], []
     for source, result in _stress_results(cache):
         c = result["config"]
@@ -133,7 +133,11 @@ def stress_tables(cache: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
             }
         )
         for row in result["history"]:
+            by_type: dict[str, list[float]] = {}
             for matrix, alpha in (row.get("alpha_upd") or {}).items():
+                if alpha is not None:
+                    by_type.setdefault(matrix.split(".")[-1], []).append(alpha)
+            for matrix_type, values in by_type.items():
                 alphas.append(
                     {
                         "name": result["name"],
@@ -142,8 +146,8 @@ def stress_tables(cache: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
                         "policy": c["policy"],
                         "learning_rate": c["learning_rate"],
                         "step": row["step"],
-                        "matrix": matrix,
-                        "alpha_upd": alpha,
+                        "matrix_type": matrix_type,
+                        "alpha_upd": float(np.mean(values)),
                         "omega_move": row.get("omega_move"),
                         "logit_rms": row["logit_rms"],
                         "feature_movement": row["feature_movement"],
@@ -178,9 +182,14 @@ def stress_residuals(cache: Path) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def run_tables(cache: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Final losses, validation curves and probe records of the 153.6M runs."""
-    rows, curves, probes = [], [], []
+def _mean(values: list[float]) -> float:
+    return float(np.mean(values)) if values else math.nan
+
+
+def run_tables(cache: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Final losses of the 153.6M runs, and their probes with alpha averaged
+    over the hidden matrices (``alpha_hidden``) next to the readout's."""
+    rows, probes = [], []
     for result in _load(cache / "runs"):
         key = {
             "run_name": result["run_name"],
@@ -192,13 +201,18 @@ def run_tables(cache: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
             "learning_rate": result["learning_rate"],
         }
         rows.append({**key, "final_val_loss": _finite(result["final_val_loss"])})
-        curves += [{**key, **point} for point in result["val_curve"]]
         for record in result["probes"]:
-            base = {k: v for k, v in record.items() if k != "alpha_upd"}
-            alpha = record.get("alpha_upd") or {"": None}
-            for matrix, value in alpha.items():
-                probes.append({**key, **base, "matrix": matrix, "alpha_upd": value})
-    return pd.DataFrame(rows), pd.DataFrame(curves), pd.DataFrame(probes)
+            alpha = {k: v for k, v in (record.get("alpha_upd") or {}).items() if v}
+            hidden = [v for k, v in alpha.items() if k != "lm_head"]
+            probes.append(
+                {
+                    **key,
+                    **{k: v for k, v in record.items() if k != "alpha_upd"},
+                    "alpha_hidden": _mean(hidden),
+                    "alpha_readout": alpha.get("lm_head", math.nan),
+                }
+            )
+    return pd.DataFrame(rows), pd.DataFrame(probes)
 
 
 def summarize(cache: Path = CACHE, out: Path = RUNDATA) -> None:
@@ -214,11 +228,10 @@ def summarize(cache: Path = CACHE, out: Path = RUNDATA) -> None:
             out / "stress_residual.csv", index=False, float_format="%.5g"
         )
     if (cache / "runs").is_dir():
-        runs, curves, probes = run_tables(cache)
+        runs, probes = run_tables(cache)
         runs.sort_values(
             ["optimizer", "depth", "width", "width_rule", "learning_rate"]
         ).to_csv(out / "runs.csv", index=False, float_format="%.6g")
-        curves.to_csv(out / "curves.csv", index=False, float_format="%.5g")
         probes.to_csv(out / "run_probes.csv", index=False, float_format="%.5g")
 
 

@@ -269,3 +269,52 @@ def test_run_into_skips_finished_cells(tmp_path):
     (tmp_path / f"{c.name}.json").write_text("{}")
     zeros = torch.zeros(4, 16, dtype=torch.long)
     assert run_into([c], tmp_path, (zeros, zeros[:2]), torch.device("cpu")) == []
+
+
+def test_run_tables_average_hidden_alignment(tmp_path):
+    import json
+
+    from experiments.a2_hparam_scaling.p4_analysis import run_tables
+
+    alpha = {"model.layers.0.mlp.up_proj": 0.6, "q": 0.8, "lm_head": 0.9}
+    probes = [
+        {"step": 0, "logit_rms": 1.0, "omega_move": None},
+        {"step": 1, "logit_rms": 1.1, "omega_move": 0.5, "alpha_upd": alpha},
+    ]
+    run = {
+        "run_name": "r",
+        "width": 128,
+        "depth": 8,
+        "optimizer": "adamw",
+        "learning_rate": 0.003,
+        "final_val_loss": 3.5,
+        "val_curve": [],
+        "probes": probes,
+    }
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "runs" / "r.json").write_text(json.dumps(run))
+    runs, table = run_tables(tmp_path)
+    assert runs["final_val_loss"].tolist() == [3.5]
+    assert table["alpha_hidden"].tolist()[1] == pytest.approx(0.7)
+    assert table["alpha_readout"].tolist()[1] == pytest.approx(0.9)
+    assert math.isnan(table["alpha_hidden"].tolist()[0])
+
+
+def test_stress_alignment_is_averaged_per_matrix_type(tmp_path):
+    import json
+
+    from experiments.a2_hparam_scaling.p4_analysis import stress_tables
+
+    config = {"width": 64, "depth": 2, "policy": "mup", "tied": False,
+              "learning_rate": 0.01}  # fmt: skip
+    record = {"step": 1, "val_loss": 8.0, "logit_rms": 1.0, "final_residual_rms": 1.0,
+              "feature_movement": 0.1, "omega_move": 0.5,
+              "alpha_upd": {"blocks.0.q": 0.6, "blocks.1.q": 0.8, "head": 0.9}}  # fmt: skip
+    cell = {"name": "c", "config": config, "final_val_loss": 7.0,
+            "history": [{**record, "step": 0, "alpha_upd": None}, record]}  # fmt: skip
+    (tmp_path / "local_stress").mkdir()
+    (tmp_path / "local_stress" / "c.json").write_text(json.dumps(cell))
+    _, alignment = stress_tables(tmp_path)
+    by_type = alignment.set_index("matrix_type")["alpha_upd"]
+    assert by_type["q"] == pytest.approx(0.7)
+    assert by_type["head"] == pytest.approx(0.9)
