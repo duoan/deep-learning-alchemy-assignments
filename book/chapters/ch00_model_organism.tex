@@ -1,0 +1,201 @@
+% 大纲
+% 0.1 为什么需要一个“模型生物”：生物学用果蝇，这门课用 d8。
+% 0.2 任务：预测下一个 token；loss 的含义和数值直觉。
+% 0.3 d8 长什么样：一张结构图 + 每个组件一句话；d 系列的参数量。
+% 0.4 默认训练配方：每一项是什么、为什么。
+% 0.5 一次实验的生命周期：配置 → 运行名 → Modal → 指标 → checkpoint。
+% 0.6 怎么读一条 loss 曲线：用我们自己跑的默认运行。
+
+\chapter{预备：我们的“模型生物” d8}
+
+\section*{本章要回答的问题}
+\addcontentsline{toc}{section}{本章要回答的问题}
+
+这门课一整个学期都在做同一件事：拿一个很小的语言模型，改一点东西，训练它，然后看结果变了多少。这个小模型叫 \textbf{d8}。后面每一章的实验、每一道测验题，都是“在 d8 上改了某处之后会发生什么”。
+
+所以在进入第 1 讲之前，你需要先和 d8 混熟：它在学什么、长什么样、默认怎么训练、训练完的曲线大概是什么形状。本章只讲这些。读完以后，你看到“把学习率从 0.003 改成 0.01”这样的句子时，应该能在脑子里大致想象出会发生什么。
+
+\section{为什么需要一个“模型生物”}
+
+生物学家研究遗传，不会一上来就研究人。他们先研究果蝇：果蝇便宜、繁殖快，一个实验室一年可以做成百上千次实验。果蝇身上学到的规律不一定都适用于人，但它让你\textbf{练出了做实验、看结果、提出解释的本事}，而且很多规律确实能迁移过去。
+
+这门课把同样的思路用在深度学习上。真正的大模型训练一次要几百万美元，没人能拿它反复做实验。d8 则只有约 3500 万参数，在一张 H100 上训练一次大约 10 分钟、花费约 0.5 美元（Lecture 01 第 43 页）。于是你可以像生物学家养果蝇一样，跑几百次实验，直到对它的脾气了如指掌。
+
+课程作业里有一句很重要的提醒：d8 是一个非常具体的模型，它身上的现象\textbf{不一定}能推广到别的规模和任务，课程里也经常会遇到 d8 的结果和论文结论不一致的情况（Assignment 1 讲义第 2 页）。所以我们要带走的不是“d8 的最优学习率是 0.003”这样的具体数字，而是两样东西：
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{一套做法}：在你自己的领域，也用同样的方式把“模型生物”摸透。
+\item
+  \textbf{一个粗略的先验}：遇到全新的问题、又没有别的信息时，d8 上的经验可以当作第一个猜测。
+\end{enumerate}
+
+\section{它在学什么：预测下一个 token}
+
+d8 是一个\textbf{语言模型}。它读一段文字，任务是猜下一个词是什么。
+
+计算机不直接处理文字，而是先把文字切成一个个小片段，叫 \textbf{token}，每个 token 对应一个编号。d8 用的切分器一共有 4096 种 token（词表大小 4096）。训练数据是从网页中筛选出来的英文文本（DCLM 数据集），全部切好以后拼起来，再截成每段 1024 个 token 的序列。
+
+对每一段序列，模型在每个位置 \(t\) 都要根据前面的内容 \(x_0, \dots, x_t\)，给“下一个 token 是哪一个”这 4096 种可能分配一个概率。如果正确答案是 \(x_{t+1}\)，这个位置的损失就是
+
+\[
+\text{loss}_t = -\log p_\text{模型}(x_{t+1} \mid x_0, \dots, x_t).
+\]
+
+用白话说：模型给正确答案的概率越高，损失越小；如果它给正确答案打了 100\% 的把握，损失就是 0。我们报告的 \textbf{loss}，就是对所有位置、所有序列取平均后的这个数，单位是“每个 token 多少 nats”（用自然对数计算）。
+
+有一个数值值得记住：如果模型什么都没学会，对 4096 个 token 一视同仁地乱猜，那么每个 token 的概率都是 \(1/4096\)，loss 就是 \(\ln 4096 \approx 8.32\)。这是起点的参照线。实际上，d8 刚初始化时第一步的 loss 是 8.81，比乱猜还略差一点：随机初始化的模型并不是“一视同仁”，而是带着一些随机的偏好去猜，猜错时付出的代价更大。训练完以后，loss 大约降到 2.93。
+
+\textbf{验证损失}（validation loss）是同一个数，只不过是在训练时没见过的 1000 条序列上算出来的。这门课几乎所有的“结果”都指最终验证损失。
+
+\section{d8 长什么样}
+
+\bookfig{figures/ch00/d8_architecture.pdf}
+  {d8 的结构：自下而上，一段 token 编号经过词嵌入、8 个相同的 Transformer block、最后的归一化和 LM head，变成下一个 token 的概率。}
+  {本书根据 \texttt{MACHINE\_LEARNING.md} 和 Lecture 01 第 45 页绘制。}
+
+d8 是一个标准的、现代的“仅解码器”Transformer，和 Llama 系列模型同一种结构，只是小得多。从下往上看：
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{词嵌入（Embedding）}：一张 4096 × 512 的表。每个 token 编号查表得到一个 512 维向量，后面所有计算都在这些向量上进行。
+\item
+  \textbf{8 个 Transformer block}：结构完全相同，每个 block 做两件事。
+
+  \begin{itemize}
+  \tightlist
+  \item
+    \textbf{注意力（Attention）}：让每个位置“看一眼”它前面的所有位置，把有用的信息搬过来。“因果”的意思是只能看前面、不能偷看后面，否则预测下一个词就是作弊了。d8 有 8 个注意力头，可以理解为 8 组独立的“看法”。
+  \item
+    \textbf{MLP}：对每个位置单独做一次非线性变换，把搬来的信息加工一下。d8 用的是 SwiGLU 形式的 MLP，先把 512 维升到 1792 维，再降回 512 维。
+  \end{itemize}
+\item
+  \textbf{残差连接}：每个子层都不是“替换”输入，而是在输入上\textbf{加一个修正}：\(h \leftarrow h + \text{Attention}(\text{Norm}(h))\)。这条一路往上、不断被累加的向量通道叫\textbf{残差流}（residual stream）。第 1 章会看到，去掉残差连接是灾难性的。
+\item
+  \textbf{RMSNorm}：在进入每个子层之前，先把向量缩放到统一的大小。这样不管残差流里的数值涨到多大，送进子层的输入尺度都差不多。这种“先归一化、再计算”的做法叫 \textbf{pre-norm}。
+\item
+  \textbf{RoPE 和 QK-norm}：两个注意力里的细节。RoPE 用旋转的方式把“位置”信息编码进去；QK-norm 在算注意力分数之前把 query 和 key 也归一化一次，防止分数过大。
+\item
+  \textbf{LM head}：最后把 512 维向量变成 4096 个分数（logits），经过 softmax 就是下一个 token 的概率。
+\end{itemize}
+
+你不需要现在就理解每个组件\textbf{为什么}要这样设计，第 7、8 章会专门讲信号在深度和时间上怎么传播。目前只要记住这张图，以及“残差流 + 每层往上加修正”这个画面。
+
+课程里还会用到 d8 的兄弟们：d4、d5、……、d18。名字里的数字是层数，但要注意：\textbf{宽度也跟着层数一起变}，隐藏维度 = 64 × 层数。所以 d4 不是“浅一半的 d8”，而是又浅又窄，参数量只有 d8 的六分之一左右。
+
+\bookfig{figures/ch00/param_breakdown.pdf}
+  {d 系列模型的参数量。层数和宽度同时增长，所以参数量大约按层数的三次方增长；大部分参数在 MLP 里。}
+  {本书按 \texttt{MACHINE\_LEARNING.md} 中的模型定义计算；与 \texttt{modeling.py} 实际实例化的参数量一致（不含 LM head 时 d8 为 32,515,584）。}
+
+\section{默认训练配方}
+
+“怎么训练”和“模型长什么样”同样重要。课程的默认配方如下，后面每一章说“默认设置”，指的都是这张表（Lecture 01 第 43 页，\texttt{MACHINE\_LEARNING.md}）。
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+项目
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+默认值
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+一句话解释
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+训练数据量 & 600,000 条序列 = 6.144 亿 token & 每个 token 只看一遍（1 个 epoch） \\
+batch size & 64 条序列（65,536 token） & 每走一步，用这么多数据估计一次梯度 \\
+总步数 & 9,375 步 & 600,000 ÷ 64 \\
+优化器 & AdamW & 目前训练 Transformer 最常用的优化器 \\
+峰值学习率 & 0.003 & 每一步走多远的“油门” \\
+Adam 的 \(\beta_1\)、\(\beta_2\) & 0.9、0.95 & 梯度和梯度平方的滑动平均系数，可以理解为“记性有多长” \\
+学习率调度 & 前 1\% 步数 warmup，然后线性衰减到 0 & 先慢慢加速，再逐渐刹车 \\
+weight decay & 0.1（词嵌入、归一化参数、偏置不衰减） & 每一步把权重往 0 拉一点，防止权重无限变大 \\
+梯度裁剪 & 全局范数上限 1.0 & 梯度特别大的那一步按比例缩小，防止一步跳飞 \\
+精度 & 混合精度（参数用 fp32，计算用 bf16） & 省时间省显存，同时保证数值稳定 \\
+随机种子 & 数据顺序 42，初始化 42 & 固定下来，实验才能复现 \\
+\end{longtable}
+}
+
+学习率调度这一项值得画出来看一眼。下图画了默认的线性衰减，还有后面章节会反复出现的三种替代方案。
+
+\bookfig{figures/ch00/lr_schedules.pdf}
+  {四种学习率调度。默认是“warmup 后线性衰减到 0”；第 2 章会比较它们的最终效果。}
+  {本书按课程代码中的调度公式绘制（峰值 0.003，总步数 9375）。}
+
+\section{一次实验的生命周期}
+
+课程代码把“一次实验”抽象成一个 \texttt{TrainConfig} 对象。你只写和默认值\textbf{不同}的那几项，其余全部沿用上一节的配方。比如作业 1 的学习率扫描，写出来就是：
+
+\begin{codeblock}
+RUNS = [TrainConfig(learning_rate=lr) for lr in (0.0003, 0.001, 0.003, 0.009, 0.027)]
+launch_training_jobs(RUNS)
+\end{codeblock}
+
+接下来会发生这些事：
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{起名字}：每次运行会自动得到一个名字，名字里只写不同于默认值的设置，比如 \texttt{model-d8-lr0.009-bs16-tok614M-wd0.3}，意思是“d8、学习率 0.009、batch 16、6.14 亿 token、weight decay 0.3”。本书引用实验时，用的就是这些名字。
+\item
+  \textbf{提交到云端 GPU}：通过 Modal 在 H100 上训练。
+\item
+  \textbf{记录指标}：每一步记录训练损失和学习率；均匀地挑 100 个时间点计算验证损失；每 100 步记录一次各层激活值、梯度和参数的大小（RMS）。第 2 章 P6 会用到这些“体检数据”。
+\item
+  \textbf{保存结果}：训练结束时保存模型和元数据。如果同样配置的模型已经训练好了，再次提交时会直接跳过，不会重复花钱。
+\end{enumerate}
+
+\section{怎么读一条 loss 曲线}
+
+最后，看看我们自己用默认配置跑出来的一条真实曲线。
+
+\bookfig{figures/ch00/default_loss_curve.pdf}
+  {默认 d8 运行的损失曲线。左边是普通横轴，右边是对数横轴；虚线是“均匀乱猜”的水平。}
+  {我们的运行 \texttt{model-d8-lr0.003-tok614M}（Modal volume \texttt{volume-dl\_alchemy}）。}
+
+这条曲线有几个特点，几乎所有语言模型训练都会出现：
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{起点在 8.8 附近}，比“均匀乱猜”的 \(\ln 4096 \approx 8.32\) 还略高。刚初始化的模型确实什么都不知道。
+\item
+  \textbf{前几百步掉得极快}：从 8 多掉到 4 以下。这时模型在学最容易的规律，比如哪些词最常见、标点后面通常跟什么。
+\item
+  \textbf{之后是漫长而缓慢的下降}。普通横轴上看几乎是平的，换成对数横轴才看得清，它其实一直在稳定地往下走。
+\item
+  \textbf{最后一段又会稍微加速下降}。这和学习率衰减有关：学习率降到接近 0 时，loss 往往会额外再降一截。第 2 章会看到，不同的学习率调度让这一段的形状差别很大；第 5 章会用“河谷”的图景解释原因。
+\item
+  \textbf{训练损失（浅色）抖得厉害，验证损失（深色）很平滑}。训练损失是在每个 batch 上单独算的，batch 和 batch 之间难易不同；验证损失总是在同一批 1000 条序列上算的。
+\item
+  最终验证损失是 \textbf{2.931}。课程幻灯片上默认配置的结果是 2.928（Lecture 01 第 49 页），两者只差 0.003。这个差距就是“同样的配置再跑一次会有多大差别”的量级，第 2 章会专门讨论。
+\end{itemize}
+
+后面的章节里，几乎所有结论都建立在对比这样的曲线上：某个改动让最终数字低了 0.02，算不算真的变好了？哪段曲线变了？为什么？这正是下一章要开始回答的问题。
+
+\section*{本章小结}
+\addcontentsline{toc}{section}{本章小结}
+
+\begin{itemize}
+\tightlist
+\item
+  d8 是这门课的“果蝇”：一个约 3500 万参数的小型 Llama 式语言模型，训练一次大约 10 分钟、0.5 美元。
+\item
+  它的任务是预测下一个 token。loss 是“给正确答案的概率取负对数”再求平均；\(\ln 4096 \approx 8.32\) 是乱猜的水平，默认训练完大约是 2.93。
+\item
+  结构：词嵌入 → 8 个（pre-norm 注意力 + MLP，带残差连接）block → 归一化 → LM head。d 系列模型的宽度随层数同步增长。
+\item
+  默认配方：AdamW，峰值学习率 0.003，batch 64，9375 步，1\% warmup 后线性衰减，weight decay 0.1，梯度裁剪 1.0。
+\item
+  loss 曲线先急降、再缓降，学习率衰减到最后时还会再降一截；同样的配置重跑一次，大约有千分之几的差别。
+\end{itemize}

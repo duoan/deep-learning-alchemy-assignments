@@ -18,7 +18,7 @@ from scipy.optimize import curve_fit
 from book.tools.plotstyle import NEUTRAL, PALETTE, TEXT_SECONDARY, apply_style
 
 BOOK_ROOT = Path(__file__).resolve().parents[1]
-FIGURES = ["scaling_law.svg", "seed_variation.svg", "amplification.svg"]
+FIGURES = ["scaling_law.pdf", "seed_variation.pdf", "amplification.pdf"]
 
 # Recipe defaults that every P2-P4 run keeps unless its recipe changes them.
 _FIXED = {
@@ -242,7 +242,7 @@ def plot_scaling_law(runs: pd.DataFrame, out: Path) -> Path:
     right.set_ylabel("Loss minus baseline at same depth")
     right.set_title("Gap to baseline")
     right.legend(fontsize=7)
-    path = out / "scaling_law.svg"
+    path = out / "scaling_law.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -271,7 +271,7 @@ def plot_seed_variation(runs: pd.DataFrame, out: Path) -> Path:
     ax.grid(axis="y", visible=False)
     ax.set_xlabel("Final validation loss")
     ax.set_title("Run-to-run spread of the default d8 recipe")
-    path = out / "seed_variation.svg"
+    path = out / "seed_variation.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -327,7 +327,7 @@ def plot_amplification(runs: pd.DataFrame, rundata: Path, out: Path) -> Path:
     ax.set_ylabel("|Δ train loss| vs reference")
     ax.set_title("Deterministic d8: one edited token out of 614M")
     ax.legend(loc="upper right")
-    path = out / "amplification.svg"
+    path = out / "amplification.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path

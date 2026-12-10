@@ -1,0 +1,5 @@
+run,phase,completed_steps,loss,tied,parameters
+loop-to-unique,before,4688,3.23151,True,15601536
+loop-to-unique,after,4688,3.23151,False,34612736
+loop-reset,before,4688,3.23946,True,15601536
+loop-reset,after,4688,3.23946,True,15601536

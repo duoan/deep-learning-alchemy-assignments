@@ -47,7 +47,7 @@ def plot_lr_sweep_vs_course(rundata: Path, out: Path) -> Path:
     ax.set_ylabel("Final validation loss")
     ax.set_title("Same recipe, two independent learning-rate sweeps")
     ax.legend()
-    path = out / "lr_sweep_vs_course.svg"
+    path = out / "lr_sweep_vs_course.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path

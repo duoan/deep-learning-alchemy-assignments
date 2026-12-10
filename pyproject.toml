@@ -36,15 +36,11 @@ dev = [
     "scipy>=1.11,<2",
     "ty>=1.0.0",
 ]
-book = [
-    "pypandoc-binary>=1.15",
-    "typst>=0.13",
-]
 
 [tool.ruff]
 target-version = "py310"
 line-length = 88
-extend-exclude = ["cache", "ckpts", "data", "plots", "results", "temp_scripts", "wandb"]
+extend-exclude = [".claude/worktrees", "cache", "ckpts", "data", "plots", "results", "temp_scripts", "wandb"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
@@ -54,3 +50,8 @@ markers = [
     "slow: slow or heavy integration tests disabled by default (run with -m slow)",
 ]
 addopts = "-m 'not slow'"
+
+[tool.ty.src]
+# Agent worktrees are full repo copies; check only this one. Anchor the pattern
+# so a check run inside a worktree (whose path contains .claude) still works.
+exclude = ["/.claude/worktrees"]

@@ -140,26 +140,35 @@ def read_metric_records(paths: list[Path]) -> dict[str, list[dict[str, Any]]]:
 
     Files are read in the given order; for a repeated (step, key) pair the later
     value wins, which is how a resumed run overwrites its pre-preemption steps.
+    A log copied while its run is still writing can end in a partial line padded
+    with NUL bytes; that unwritten tail is ignored, but a bad line followed by
+    more records is an error.
     """
     merged: dict[str, dict[int, dict[str, Any]]] = defaultdict(dict)
     for path in paths:
-        with Path(path).open() as handle:
-            for line in handle:
-                line = line.strip()
-                if not line:
-                    continue
+        lines = [
+            line.strip().strip("\x00")
+            for line in Path(path).read_text(errors="replace").splitlines()
+        ]
+        lines = [line for line in lines if line]
+        for index, line in enumerate(lines):
+            try:
                 record = json.loads(line)
-                if record.get("kind", "metric") != "metric":
-                    continue
-                metrics = record.get("metrics") or {}
-                step = record.get("step", metrics.get("step"))
-                if step is None:
-                    continue
-                row = merged[record["run_id"]].setdefault(
-                    int(step), {"run_name": record.get("run")}
-                )
-                row.update(metrics)
-                row["step"] = int(step)
+            except json.JSONDecodeError:
+                if index == len(lines) - 1:
+                    break
+                raise
+            if record.get("kind", "metric") != "metric":
+                continue
+            metrics = record.get("metrics") or {}
+            step = record.get("step", metrics.get("step"))
+            if step is None:
+                continue
+            row = merged[record["run_id"]].setdefault(
+                int(step), {"run_name": record.get("run")}
+            )
+            row.update(metrics)
+            row["step"] = int(step)
     return {
         run_id: [steps[step] for step in sorted(steps)]
         for run_id, steps in merged.items()

@@ -29,15 +29,15 @@ from book.tools.plotstyle import (
 
 BOOK_ROOT = Path(__file__).resolve().parents[1]
 FIGURES = [
-    "lr_sweep.svg",
-    "lr_bs_heatmap.svg",
-    "wd_sweep.svg",
-    "warmup_sweep.svg",
-    "betas_clip.svg",
-    "curve_anatomy.svg",
-    "rms_depth.svg",
-    "lr_wd_product.svg",
-    "jitter_vs_batch.svg",
+    "lr_sweep.pdf",
+    "lr_bs_heatmap.pdf",
+    "wd_sweep.pdf",
+    "warmup_sweep.pdf",
+    "betas_clip.pdf",
+    "curve_anatomy.pdf",
+    "rms_depth.pdf",
+    "lr_wd_product.pdf",
+    "jitter_vs_batch.pdf",
 ]
 # Recipe defaults of the course's d8 run (A1 handout).
 DEFAULTS = {
@@ -152,7 +152,7 @@ def plot_lr_sweep(runs: pd.DataFrame, out: Path) -> Path:
     ax.set_xlabel("Peak learning rate")
     ax.set_ylabel("Final validation loss")
     ax.set_title("d8 learning-rate sweep (all else default)")
-    path = out / "lr_sweep.svg"
+    path = out / "lr_sweep.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -188,7 +188,7 @@ def plot_lr_bs_heatmap(runs: pd.DataFrame, out: Path) -> Path:
     ax.set_ylabel("Batch size (sequences)")
     ax.set_title("Final validation loss: learning rate × batch size")
     fig.colorbar(image, ax=ax, label="Validation loss")
-    path = out / "lr_bs_heatmap.svg"
+    path = out / "lr_bs_heatmap.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -253,7 +253,7 @@ def plot_betas_clip(runs: pd.DataFrame, out: Path) -> Path:
     ax.set_title(
         f"Adam betas and gradient clipping (LR 0.003, default {reference:.3f})"
     )
-    path = out / "betas_clip.svg"
+    path = out / "betas_clip.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -283,7 +283,7 @@ def plot_curve_anatomy(runs: pd.DataFrame, rundata: Path, out: Path) -> Path:
     top.legend()
     bottom.set_ylabel("Learning rate")
     bottom.set_xlabel("Optimizer step")
-    path = out / "curve_anatomy.svg"
+    path = out / "curve_anatomy.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -335,7 +335,7 @@ def plot_rms_depth(runs: pd.DataFrame, rundata: Path, out: Path) -> Path:
             else "Gradient RMS of each MLP down_proj"
         )
         ax.legend()
-    path = out / "rms_depth.svg"
+    path = out / "rms_depth.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -362,7 +362,7 @@ def plot_lr_wd_product(runs: pd.DataFrame, out: Path) -> Path:
     ax.set_ylabel("Final validation loss")
     ax.set_title("Weight decay as per-step shrinkage (lr × wd)")
     ax.legend()
-    path = out / "lr_wd_product.svg"
+    path = out / "lr_wd_product.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -415,7 +415,7 @@ def plot_jitter_vs_batch(runs: pd.DataFrame, out: Path) -> Path:
     ax.set_ylabel("Late-training jitter (last 2000 steps)")
     ax.set_title("Train-loss jitter vs batch size (LR 0.003)")
     ax.legend()
-    path = out / "jitter_vs_batch.svg"
+    path = out / "jitter_vs_batch.pdf"
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -432,7 +432,7 @@ def make_figures(rundata: Path, out_dir: Path) -> list[Path]:
             runs,
             "weight_decay",
             out_dir,
-            "wd_sweep.svg",
+            "wd_sweep.pdf",
             "Weight decay",
             "Weight-decay sweep by learning rate",
         ),
@@ -440,7 +440,7 @@ def make_figures(rundata: Path, out_dir: Path) -> list[Path]:
             runs,
             "warmup_percent",
             out_dir,
-            "warmup_sweep.svg",
+            "warmup_sweep.pdf",
             "Warmup fraction of total steps",
             "Warmup sweep by learning rate",
         ),

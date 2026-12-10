@@ -1,0 +1,611 @@
+% 大纲（第 6 章，对应 Lecture 06 + 作业 A3 P3–P4 + Quiz 3 的 Q5–Q7）
+% 开场：我们自己的全批量梯度下降：锐度一路涨到 2/η 然后停住，loss 忽上忽下却照样下降。
+% 6.1 二次模型的直觉：ηS < 2 才稳定（p4–p7）；一维二次函数的模拟。
+% 6.2 稳定性边缘：渐进锐化、在 2/η 附近徘徊、自稳定（p8–p16）；Cohen 等 2021 论文速读。
+% 6.3 作业 P3(a)：全批量梯度下降在 d8 上——干净的例子、中途把学习率减半和加倍。
+% 6.4 中心流：时间平均的轨迹，以及它和河谷的关系（p17–p27）；Cohen、Damian 等 2024 论文速读。
+% 6.5 动量、batch 和 Adam：阈值怎么变（p29–p50）。
+% 6.6 作业 P3(b)(c)：小批量 AdamW 的预条件锐度；batch、学习率、样本数、深度。
+% 6.7 作业 P4(a)：Hessian 里面长什么样——哪一族最陡、特征值谱、块对角程度。
+% 6.8 作业 P4(b)：不动 loss 只动锐度——重缩放对称性和 weight decay。
+% 6.9 作业 P4(c)：只在最陡的子空间里训练。
+% 6.10 锐度与泛化、SAM（p58–p69）；Foret 等 2021 论文速读。
+% 6.11 测验：Quiz 3 第 5–7 题。
+% 本章小结。
+
+\chapter{稳定性边缘}\label{chap:eos}
+
+\section*{开场：锐度涨到 2/η 就不涨了}
+\addcontentsline{toc}{section}{开场：锐度涨到 2/η 就不涨了}
+
+取 d8 训练集的前 32 条序列，用最朴素的方法训练：每一步都用全部 32 条算梯度（全批量梯度下降），学习率恒定为 \(\eta = 0.01\)，没有动量，没有 Adam。每 25 步，用 Lanczos 方法测一次 loss 的 Hessian 的最大特征值 \(\lambda_{\max}\)，也就是 loss 地形最陡的那个方向有多弯。
+
+经典优化理论对这个实验有一个明确的预测：只要 \(\eta\lambda_{\max} < 2\)，梯度下降就稳定，loss 每一步都下降；一旦 \(\eta\lambda_{\max}\) 超过 2，最陡的方向会来回振荡，越振越大，训练发散。
+
+实际发生的是：
+
+\bookfig{figures/ch06/p3_clean.pdf}
+  {32 条序列上的全批量梯度下降，\(\eta=0.01\)。左：训练 loss。中：\(\eta\lambda_{\max}\) 随步数的变化，虚线是经典的稳定性阈值 2。右：同一个量随训练 loss 的变化。}
+  {我们的运行（\texttt{book/rundata/a3/p3\_sharpness.csv}、\texttt{p3\_losses.csv}）。}
+
+\begin{itemize}
+\tightlist
+\item
+  前 375 步，\(\eta\lambda_{\max}\) 从 0.2 一路涨到 2，loss 每一步都在下降。
+\item
+  第 400 步越过 2。按理论，接下来应该发散。
+\item
+  可它没有发散，也没有继续涨，而是大多停在 2.4–2.8 之间，一直待到第 1500 步。
+\item
+  这段时间里 loss 并不单调：1100 步里有 425 步 loss 比上一步高。可是长期看它照样在降，从 6.0 降到 1.3 左右。
+\end{itemize}
+
+锐度先上涨、然后被“钉”在 \(2/\eta\) 附近，训练在一个理论上不稳定的区域里稳定地前进。这就是\textbf{稳定性边缘}（edge of stability）。这一章先用二次模型讲清楚“2”从哪里来，再看真实网络为什么能待在边上；然后去掉全批量这个理想化的设定，看 Adam 和小批量训练是否也在边缘上；最后把 Hessian 拆开，看锐度到底来自哪些参数。
+
+\section{二次模型的直觉：ηS < 2}\label{sec:ch06-quadratic}
+
+第 \ref{chap:landscape} 章介绍过 Hessian 的最大特征值。它描述地形最陡的那个方向有多弯，叫做\textbf{锐度}（sharpness），记为 \(S\) 或 \(\lambda_{\max}\)。
+
+先看最简单的情况：在一维二次函数 \(L(w)=\tfrac12 S w^2\) 上做梯度下降，学习率为 \(\eta\)。梯度是 \(Sw\)，所以每一步
+
+\[w_{t+1} = w_t - \eta S w_t = (1-\eta S)\,w_t .\]
+
+每一步都把 \(w\) 乘以同一个数 \(1-\eta S\)。只要它的绝对值小于 1，\(w\) 就越来越接近 0；一旦 \(\eta S>2\)，这个数小于 \(-1\)，\(w\) 每一步都换一次符号，而且越跳越远。
+
+\bookfig{figures/ch06/quadratic_stability.pdf}
+  {一维二次函数上的梯度下降。左：\(\eta S=1.5\) 时迭代点在碗的两侧来回跳，但越跳越低；\(\eta S=2.1\) 时越跳越高。右：离最小值的距离随步数的变化（对数坐标）。\(\eta S<1\) 时单调收敛，\(1<\eta S<2\) 时振荡着收敛，\(\eta S>2\) 时振荡着发散。}
+  {我们的计算（\texttt{book/figures/ch06\_concepts.py}）。}
+
+多维的情况一样：在每个特征方向上分别看，只要最大的特征值满足 \(\eta\lambda_{\max}<2\)，所有方向都稳定；否则最陡的那个方向会振荡发散。第 3 章噪声二次模型里的“稳定性墙”就是这个条件。
+
+\bookfig[0.85\linewidth]{assets/slides/l06_p006.png}
+  {按二次模型的直觉，梯度下降应该一直待在灰色区域 \(\{w: S(w)\le 2/\eta\}\) 里：锐度永远不超过 2/η。}
+  {Lecture 06 第 6 页；Cohen 等 2021。}
+
+这个直觉给出一个很强的预测：如果训练过程中锐度超过了 \(2/\eta\)，训练就会发散。Cohen 等 2021 去检验了这个预测，结果完全不是这样。
+
+\section{稳定性边缘}\label{sec:ch06-eos}
+
+\subsection*{渐进锐化，然后停在边上}
+
+Cohen 等用\textbf{全批量梯度下降}（每一步都用全部训练数据算梯度，没有随机性）训练各种网络，每隔一段测一次锐度。他们看到的过程分三步：
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{渐进锐化}（progressive sharpening）：训练开始时锐度很小，然后一路上升。
+\item
+  锐度涨到 \(2/\eta\) 附近，最陡的方向开始振荡，loss 出现尖峰。按二次模型，接下来应该发散。
+\item
+  但它没有发散。振荡把锐度\textbf{压了回去}，然后锐度就一直在 \(2/\eta\) 附近徘徊；loss 短期内忽上忽下，长期看仍然在下降。
+\end{enumerate}
+
+Cohen 等把第 3 步的状态叫做\textbf{稳定性边缘}（edge of stability，EoS）。L06 的幻灯片用动画展示这个过程，PDF 版里这些图是空白的；\ref{sec:ch06-p3a} 节会用我们自己在 d8 上跑出来的曲线代替。
+
+\bookfig[0.85\linewidth]{assets/slides/l06_p012.png}
+  {修正后的图像：梯度下降先在稳定区域里走，锐度涨到边界后，就沿着边界一边振荡一边前进。}
+  {Lecture 06 第 12 页；Cohen 等 2021。}
+
+\subsection*{自稳定：振荡为什么能把锐度压下来}
+
+在二次函数上，振荡只会越来越大，因为二次函数的弯曲程度处处一样。真实网络不是二次函数：锐度本身随位置变化。Damian 等的“自稳定”分析说明了振荡怎样反过来压低锐度。
+
+设迭代点在最陡方向 \(u\) 上偏离了 \(x\)，即 \(w=\bar w+xu\)。把梯度在 \(\bar w\) 附近展开到第三项：
+
+\[\nabla L(\bar w + xu) \approx \nabla L(\bar w) + x\,S(\bar w)\,u + \tfrac12 x^2\,\nabla S(\bar w).\]
+
+前两项就是二次模型：第二项让迭代点在 \(u\) 方向上来回跳。关键是第三项：它是锐度 \(S\) 的梯度，乘以 \(\tfrac12 x^2\)。梯度下降沿着负梯度走，所以这一项相当于在\textbf{对锐度本身做梯度下降}，步长是 \(\tfrac12\eta x^2\)。振荡越大（\(x\) 越大），压低锐度的力量越强。
+
+于是形成一个负反馈：锐度超过 \(2/\eta\) → 振荡变大 → 第三项把锐度压下去 → 锐度回到 \(2/\eta\) 以下 → 振荡收小 → 渐进锐化又把锐度推上去。锐度就被“钉”在 \(2/\eta\) 附近。
+
+\bookfig{assets/slides/l06_p015.png}
+  {自稳定的关键：梯度的三阶展开里多出一项 \(\tfrac12 x^2 \nabla S(\bar w)\)，它让梯度下降同时以步长 \(\tfrac12 \eta x^2\) 降低锐度。}
+  {Lecture 06 第 15 页；Damian、Nichani、Lee 2023（Self-Stabilization）。}
+
+\begin{paperbox}{论文速读：Gradient Descent on Neural Networks Typically Occurs at the Edge of Stability（Cohen、Kaur、Li、Kolter、Talwalkar，ICLR 2021）}
+
+问题：经典优化理论要求学习率 \(\eta<2/\lambda_{\max}\)。神经网络的训练是否遵守这个条件？
+
+方法：在 CIFAR-10 的子集（5000 个样本）上，用全批量梯度下降训练全连接网络、卷积网络、Transformer 等多种结构，换不同的学习率和损失函数（均方误差、交叉熵），每隔若干步用 Lanczos 算一次锐度。
+
+发现：
+
+\begin{itemize}
+\tightlist
+\item
+  几乎所有情况下锐度都先上升（渐进锐化），直到 \(2/\eta\)，然后在略高于 \(2/\eta\) 的地方徘徊，不再上涨。
+\item
+  在这个阶段 loss 短期不单调，但长期持续下降。这与“学习率必须小于 \(2/\lambda_{\max}\)”的假设直接矛盾。
+\item
+  换一个学习率，锐度就停在对应的新阈值上：是学习率决定了锐度，而不是反过来。
+\end{itemize}
+
+\end{paperbox}
+
+\section{作业 P3(a)：全批量梯度下降在 d8 上}\label{sec:ch06-p3a}
+
+开场的实验就是作业 3(a) 的第一问。设置照搬 Cohen 等：前 \(N=32\) 条训练序列，全批量梯度下降，embedding 初始化放大 16 倍，不裁剪梯度，不用 weight decay，学习率恒定 \(\eta = 0.01\)，训练 1500 步，每 25 步在同样的 32 条序列上测 \(\lambda_{\max}\)。
+
+和 Cohen 等的图对照，三个阶段都在：
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{渐进锐化}：\(\lambda_{\max}\) 从 20 涨到 200（\(\eta\lambda_{\max}\) 从 0.2 到 2），用了 375 步。课程在同样的设置下报告的是“第 375 步第一次超过 2”（Quiz 3 第 5 题），我们在第 375 步是 1.975，第 400 步越过。
+\item
+  \textbf{越过 2 以后不发散}：loss 开始忽上忽下，但没有爆炸。
+\item
+  \textbf{停在边上}：\(\eta\lambda_{\max}\) 在 2.2–2.9 之间徘徊了 1100 步。
+\end{enumerate}
+
+和 Cohen 等的图也有一个差别：我们的锐度停在 2 的上方约 20\%–40\%，而不是正好在 2 上。Cohen 等在交叉熵 loss 上也看到了同样的偏差（Quiz 3 答案第 27 页引了他们的图）：\ref{sec:ch06-eos} 节的自稳定分析假设 loss 在振荡方向上是二次的，交叉熵不是。
+
+最陡的方向在哪里？Lanczos 给出的特征向量显示，越过边缘以后，它的质量大约 30\%–45\% 在注意力、25\%–55\% 在 embedding、15\%–30\% 在 MLP，几乎不在输出 head 上（不到 2\%）。这和后面 AdamW 检查点的原始 Hessian 很不一样（\ref{sec:ch06-p4a} 节，那里 93\% 在 head 上）。
+
+\subsection*{中途改学习率}
+
+作业的第二问：在第 750 步把学习率减半（阈值 \(2/\eta\) 从 200 变成 400）或者加倍（阈值变成 100）。如果锐度真的被学习率“钉”住，它应该跟着走到新的阈值。
+
+\bookfig{figures/ch06/p3_lrchange.pdf}
+  {左：\(\lambda_{\max}\)，三条水平线是三个学习率对应的阈值 \(2/\eta\)。右：训练 loss。竖线是第 750 步。}
+  {我们的运行（\texttt{book/rundata/a3/p3\_sharpness.csv}、\texttt{p3\_losses.csv}）。}
+
+两种情况下锐度都去了新的阈值，最后都停在阈值上方约 10\%–15\% 的地方。但两个方向的反应很不对称：
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{减半}：阈值一下子放宽到 400，锐度不再受压，于是渐进锐化重新开始，用了 200 步才越过 400（第 950 步），之后停在 440–460。这期间 loss 先占了便宜：改学习率后的第一步就从 4.36 降到 4.11，像一次小小的退火（第 \ref{chap:landscape} 章的河谷图像）；可是之后下降变慢，到第 1500 步只降到 2.25，而不改学习率的是 1.23。
+\item
+  \textbf{加倍}：锐度 274，而新阈值是 100，\(\eta\lambda_{\max}\) 一下子到了 5.5。训练没有发散，loss 跳了一下（4.30 到 5.33），然后锐度在 25 步之内就掉到 190，之后慢慢降到 110 左右。loss 很快就恢复了，而且下降得比原来快：第 1500 步是 0.33。
+\end{itemize}
+
+所以锐度降得快、涨得慢。往下降靠的是 \ref{sec:ch06-eos} 节的自稳定机制，振荡越大，压低锐度的力量越强，超过阈值越多，压得越猛；往上涨则只能靠渐进锐化，它有自己的速度。加倍学习率后 loss 反而下降得更快，也说明在这个小问题上 \(\eta=0.01\) 远不是最快的学习率：稳定性的限制比我们以为的宽松得多。
+
+\section{中心流：只看“平均”的轨迹}\label{sec:ch06-central}
+
+\subsection*{梯度流为什么不够}
+
+分析优化动力学的标准做法，是把梯度下降近似成连续时间的\textbf{梯度流}：\(\mathrm{d}w/\mathrm{d}t=-\eta\nabla L(w)\)。在锐度低于 \(2/\eta\) 时，梯度流和梯度下降几乎重合。一旦进入稳定性边缘，两者就分道扬镳：梯度流没有振荡，也就没有自稳定，锐度一直往上涨，轨迹越走越偏。
+
+\subsection*{中心流}
+
+Cohen、Damian 等 2024 的思路是：不去追踪每一步的振荡，而是追踪振荡的\textbf{时间平均}。把每个迭代点写成“平均位置”加上“沿最陡方向的振荡”：\(w_t = w(t) + x_t u(t)\)。对 \ref{sec:ch06-eos} 节的展开取平均，振荡项 \(x_t\) 的平均为 0 被消掉，只剩 \(x_t^2\) 的平均 \(\sigma^2(t)\)：
+
+\[\frac{\mathrm{d}w}{\mathrm{d}t} = -\eta\Big[\nabla L(w) + \tfrac12\sigma^2(t)\,\nabla S(w)\Big].\]
+
+这条式子说：平均轨迹等于梯度流加上一个“锐度惩罚”，惩罚的强度是振荡的方差 \(\sigma^2\)。\(\sigma^2\) 本来不知道，但有一个约束：在稳定性边缘上锐度不再变化，即沿这条轨迹 \(\mathrm{d}S/\mathrm{d}t=0\)。满足这个约束的 \(\sigma^2\) 只有一个，可以直接解出来。这样得到的微分方程叫\textbf{中心流}（central flow）。
+
+\bookfig{assets/slides/l06_p019.png}
+  {梯度下降（蓝，剧烈振荡）、梯度流（红虚线，越走越偏）和中心流（黑虚线，穿过振荡的中心）。}
+  {Lecture 06 第 19 页；Cohen、Damian 等 2024。}
+
+\subsection*{和河谷的关系}
+
+中心流就是第 \ref{chap:landscape} 章河谷图像里的“河”：迭代点在谷壁之间振荡，它们的时间平均沿着河走。中心流在这里补上了一个河谷图像没有说清楚的细节：振荡不只是“噪声”，它通过锐度惩罚改变了河本身的走向，让轨迹偏向更平坦的区域。
+
+\bookfig{assets/slides/l06_p027.png}
+  {两层运动：迭代点在谷壁之间振荡（灰色折线），中心流沿着谷底前进（黑虚线）。L06 指出，振荡来自高锐度，而沿谷底的“上下”起伏来自锐度本身的变化。}
+  {Lecture 06 第 27 页；Cohen、Damian 等 2024。}
+
+\begin{paperbox}{论文速读：Understanding Optimization in Deep Learning with Central Flows（Cohen、Damian、Talwalkar、Kolter、Lee，ICLR 2025）}
+
+问题：稳定性边缘上的梯度下降每一步都在振荡，能不能找到一个描述它“宏观”行为的简单方程？
+
+方法：把迭代点分解为时间平均加振荡，对振荡做二阶近似，要求平均轨迹上的锐度保持在阈值，推出唯一的微分方程（中心流）；再推广到多个特征值同时处在边缘的情况，以及 Scalar RMSProp 和 RMSProp。在多种网络（CNN、ResNet、ViT、LSTM、Transformer、Mamba）上和真实的梯度下降对比。
+
+发现：
+
+\begin{itemize}
+\tightlist
+\item
+  中心流能在很长的时间内准确预测梯度下降的平均轨迹、loss 和网络在单个样本上的输出。
+\item
+  对 RMSProp，中心流揭示了自适应优化器的两个作用：自动把有效步长调到 \(2/S\)，同时隐式地降低锐度；后者让有效步长变大，从而加速训练。
+\item
+  这也解释了“自适应优化器里学习率为什么还重要”：学习率越大，锐度惩罚越强，有效步长越大，只是作用方式很间接。
+\end{itemize}
+
+\end{paperbox}
+
+\section{动量、小批量和 Adam：阈值会变}\label{sec:ch06-momentum}
+
+L06 的后半部分把稳定性边缘推广到实际训练用的三个成分。
+
+\subsection*{动量：阈值变成 2(1+β)/η}
+
+带动量的 SGD（heavy ball）把过去的梯度累积起来：\(v_{t+1}=\beta v_t+g_t\)，\(w_{t+1}=w_t-\eta v_{t+1}\)。在最陡方向上振荡时，相邻两步的梯度方向相反，累积起来是 \(g-\beta g+\beta^2 g-\dots=g/(1+\beta)\)，振荡分量被抵消掉一部分。所以同样的学习率下，能容忍的锐度大了 \(1+\beta\) 倍，稳定阈值变成 \(2(1+\beta)/\eta\)。\(\beta=0.9\) 时是 \(3.8/\eta\)。
+
+\subsection*{小批量：噪声让方向不再相反}
+
+小批量时梯度主要是噪声，相邻两步的方向接近独立而不是相反。这时动量累积的是方差：\(\mathrm{Var}(g_t+\beta g_{t-1}+\dots)\approx \mathrm{Var}(g)/(1-\beta^2)\)，噪声被放大而不是抵消。于是出现两种情况：大 batch 时动量提高了锐度的上限；小 batch 时动量反而压低锐度。
+
+\bookfig{assets/slides/l06_p033.png}
+  {锐度稳定的位置随动量 \(\beta\) 的变化。左：全批量梯度下降，\(\beta\) 越大锐度越高；右：batch 为 8 的小批量 SGD，\(\beta\) 越大锐度越低。}
+  {Lecture 06 第 33 页；Andreyev 等 2026（Momentum Further Constrains Sharpness at the Edge of Stochastic Stability）图 1。}
+
+注意 L06 第 32 页把方差的和写成了 \(\mathrm{Var}(g)/(1-\beta)\)，按等比数列应为 \(\mathrm{Var}(g)/(1-\beta^2)\)。两者都说明同一件事：噪声被累积放大了。
+
+\subsection*{Adam：预条件锐度和 38/η}
+
+Adam 和 RMSProp 给每个坐标除以梯度平方滑动平均的平方根 \(\sqrt{\hat v}\)。L06 从最简单的版本讲起：\textbf{Scalar RMSProp}，所有坐标共用一个分母，\(w_{t+1}=w_t-\eta\nabla L/\sqrt{\nu_t}\)，其中 \(\nu_t\) 是梯度范数平方的滑动平均。它的有效步长是 \(\eta/\sqrt{\nu_t}\)，所以该看的是\textbf{有效锐度} \(\eta S/\sqrt{\nu_t}\)，它会稳定在 2。
+
+有效锐度回到 2 有两条路：一是像梯度下降一样，振荡压低锐度 \(S\)；二是振荡让梯度变大、\(\nu_t\) 变大，分母变大。\(\beta_2\) 越大，\(\nu_t\) 反应越慢，越依赖第一条路，最终锐度也越低。
+
+\bookfig{assets/slides/l06_p038.png}
+  {Scalar RMSProp 在 \(\beta_2=0.99\)（蓝）和 0.999（橙）下进入边缘的过程。上排：训练 loss、有效锐度、振荡幅度；下排：梯度范数平方、锐度、\(\nu\)。有效锐度冲过 2 后被拉回。}
+  {Lecture 06 第 38 页；Cohen、Damian 等 2024。}
+
+完整的 RMSProp 和 Adam 是逐坐标的，相当于用对角矩阵 \(P=\mathrm{diag}(\sqrt{\nu_t})/\eta\) 做预条件。这时要看的是\textbf{预条件 Hessian} \(P^{-1}H\) 的最大特征值，作业里写成
+
+\[\lambda^{\mathrm{pre}}_{\max} = \lambda_{\max}\big(D^{-1/2} H D^{-1/2}\big),\qquad D=\sqrt{\hat v}+\epsilon .\]
+
+它描述的是 Adam 每一步实际“看到”的弯曲程度。再加上 Adam 的一阶动量（\(\beta_1=0.9\)，且梯度乘了 \(1-\beta_1\)），稳定阈值变成
+
+\[\eta\,\lambda^{\mathrm{pre}}_{\max} < \frac{2(1+\beta_1)}{1-\beta_1} = 38 .\]
+
+这就是作业里的 \(38/\eta\)。
+
+L06 还指出了这套理论的局限：对交叉熵损失、随机梯度、AdamW 这样的现代优化器和极大的学习率，稳定性边缘的现象没那么可靠；而且渐进锐化本身为什么会发生，目前基本不清楚。作业第 3 题的后半部分正是去检验这些局限。
+
+\section{作业 P3(b)(c)：小批量 AdamW 还在边缘上吗}\label{sec:ch06-p3bc}
+
+全批量梯度下降是理想化的设定。作业 3(b) 回到我们平时的训练：d8 默认配方，AdamW，batch 64，只是把学习率改成 warmup 之后恒定的 0.003，并且只训练 0.32 个 epoch（约 1.97 亿 token）以节省算力。每隔一段时间，在 64 条留出序列上测一次\textbf{预条件锐度} \(\lambda^{\mathrm{pre}}_{\max}\)（\ref{sec:ch06-momentum} 节），乘以学习率后和 Adam 的阈值 38 比较。
+
+作业 3(c) 让我们自己挑超参数。我们只有预算试两个：batch 增大到 256（同样的 token 数，更新次数少 4 倍），以及学习率降到 0.001。
+
+\bookfig{figures/ch06/p3_minibatch.pdf}
+  {小批量 AdamW 的预条件锐度，横轴是训练 token 数，去掉了前 600 万 token 的 warmup。左：\(\eta\lambda^{\mathrm{pre}}_{\max}\)，虚线是阈值 38。右：\(\lambda^{\mathrm{pre}}_{\max}\) 本身。}
+  {我们的运行（\texttt{book/rundata/a3/p3\_sharpness.csv}）。}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{默认配方只在开头碰到边缘}。warmup 刚结束时（600 万–1000 万 token），\(\eta\lambda^{\mathrm{pre}}_{\max}\) 在 40–45，正好在阈值 38 附近。之后它一路下降：2600 万 token 时 33，6500 万时 25，1.77 亿时 20，只有阈值的一半左右。
+\item
+  \textbf{学习率降到 1/3，\(\eta\lambda^{\mathrm{pre}}_{\max}\) 却几乎一样}。学习率 0.001 的曲线和 0.003 的几乎重合，从 42 降到 18；这意味着锐度本身高了将近 3 倍（右图）。如果锐度与学习率无关，乘积应该小 3 倍。锐度跟着学习率调整，乘积大致不变，这正是稳定性边缘的标志，只是稳定在阈值以下的某个位置，而不是阈值本身。
+\item
+  \textbf{batch 越大，越靠近经典的边缘}。batch 256 的 \(\eta\lambda^{\mathrm{pre}}_{\max}\) 在 warmup 之后只有三次测量略低于 38（34–37.6），warmup 刚结束时冲到 60–70，之后大多在 40–55 之间，没有像 batch 64 那样往下掉。最后一次测量（1.77 亿 token）甚至跳到 70，而训练 loss 仍在平稳下降。单次测量的波动不小，我们不确定这是不是一个趋势。
+\end{itemize}
+
+所以小批量 AdamW 也在“某种边缘”上，但边缘的位置取决于噪声：batch 越小，梯度噪声越大，锐度被压得越低。这和 \ref{sec:ch06-momentum} 节 Andreyev 等的观察一致：小批量 SGD 稳定在比全批量阈值低的地方，他们把这叫作\textbf{随机稳定性边缘}（edge of stochastic stability）。直观的理解是：每一步的更新还要额外承受噪声带来的振荡，能够容忍的曲率就更小。全批量梯度下降是噪声为零的极限，batch 256 比 batch 64 更接近这个极限。
+
+最陡方向在哪里？warmup 结束后，预条件 Hessian 的最大特征向量 50\%–60\% 落在注意力上，约 40\% 在 MLP，输出 head 只占 1\%–3\%。这和 \ref{sec:ch06-p4a} 节的原始 Hessian 很不一样，在那里最陡的方向几乎全在 head 上。一个可能的原因是 Adam 的预条件：head 的梯度大，\(\sqrt{\hat v}\) 也大，预条件把这一块的曲率压了下去。
+
+\textbf{我们没做的部分。}作业 3(c) 设计了 18 次运行，我们只做了 2 次，所以“哪些因素决定能否进入并停在边缘”我们只能回答一半：学习率的影响被锐度的自我调整抵消了，batch 的影响则很明显。其他候选因素，例如 \(\beta_2\)、weight decay、深度和学习率调度，我们都没有测。
+
+\section{作业 P4(a)：Hessian 里面长什么样}\label{sec:ch06-p4a}
+
+前面的实验只看了 Hessian 的一个数：最大特征值。第 4 题把 Hessian 拆开来看。它有 \((3.5\times 10^7)^2\) 个元素，只能靠 Hessian-向量积间接测量（第 \ref{chap:landscape} 章 Hessian 速成一节）。作业规定一个固定的“探针”：64 条留出的序列，用 FP32 计算它们的平均 loss 的 Hessian。用到三种工具：
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Lanczos 迭代}：估计最大、最小的几个特征值，以及整个特征值分布（密度）。
+\item
+  \textbf{按块限制}：只看某一族参数（embedding、注意力、QK-norm 增益、MLP、其余 RMSNorm 增益、输出 head）对应的子矩阵，求它的最大特征值。
+\item
+  \textbf{Hutchinson 估计}：用随机符号向量 \(z\) 估计 \(\|H\|_F^2 = \mathrm{tr}(H^2)\)，以及它落在每对参数块之间的部分。
+\end{itemize}
+
+课程的 Hessian 检查点放在只有选课学生能读的卷上，所以我们自己训练了这两个运行：默认配方的 AdamW（最终验证 loss 2.931）和作业 4(c) 要用的 SGD 动量版，都在 13 个步数上保存了检查点。为了省 GPU，我们只测了其中 6 个（第 0、15、153、1526、4578、9375 步，即 0 到 6.144 亿 token），每个密度用 2 次 Lanczos 而不是作业的 4 次。每个检查点在 H100 上要算 20 分钟左右。
+
+\subsection*{哪一族最陡}
+
+\bookfig{figures/ch06/p4_families.pdf}
+  {左：整个 Hessian 的 \(\lambda_{\max}\)（黑）和每一族参数子矩阵的最大特征值。右：\(\mathrm{tr}(H^2)/d\)，即特征值平方的平均。横轴是训练 token 数，第 0 步画在 0.1M 处。}
+  {我们的 AdamW 运行和测量（\texttt{book/rundata/a3/p4\_look.csv}）。}
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}rcccc@{}}
+\toprule\noalign{}
+token 数 & 探针 loss & \(\lambda_{\max}\) & 最陡的一族 & \(\lambda_{\min}\) \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+0 & 8.79 & 1482 & embedding（1466） & \(-1545\) \\
+98 万 & 6.98 & 37.6 & embedding（27.0）、head（24.4） & \(-11.0\) \\
+1000 万 & 4.62 & 7.69 & head（7.24） & \(-0.58\) \\
+1 亿 & 3.38 & 2.42 & head（2.28） & \(-0.048\) \\
+3 亿 & 3.14 & 3.28 & head（3.08） & \(-0.11\) \\
+6.144 亿 & 2.95 & 5.30 & head（4.99） & \(-0.059\) \\
+\end{longtable}
+}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{初始化时，embedding 一枝独秀}。整个 Hessian 的最大特征值 1482 几乎全来自 embedding（它自己那一块是 1466），最大特征向量 99\% 的质量在 embedding 上；同时还有一个同样大的负特征值 \(-1545\)。初始化处的地形非常不规则。
+\item
+  \textbf{前一千万 token 里，曲率塌缩}。\(\lambda_{\max}\) 从 1482 掉到 7.7，\(\mathrm{tr}(H^2)/d\) 掉了将近 6 个数量级。embedding 那一块的曲率降得最快，到 1 亿 token 时只剩 0.026。
+\item
+  \textbf{之后输出 head 一直最陡}。从 1000 万 token 起，最大特征向量 93\%–94\% 的质量落在 LM head 上，整个 Hessian 的 \(\lambda_{\max}\) 和 head 那一块的值只差 6\% 左右。注意力是第二陡的一族，最后是 1.74。
+\item
+  \textbf{训练后半段锐度又涨回来}。\(\lambda_{\max}\) 在 1 亿 token 处最低（2.42），之后随着学习率线性衰减一路涨到 5.30。最终值落在作业给出的范围（三个种子 4.5–6.0）里。这正是 \ref{sec:ch06-eos} 节的图像：学习率越小，稳定性允许的锐度越高，渐进锐化就把锐度推上去。
+\end{itemize}
+
+\subsection*{谱长什么样}
+
+\bookfig{figures/ch06/p4_density.pdf}
+  {四个检查点的 Hessian 特征值密度（2 次 Lanczos，每次 96 步，再做平滑）。横轴是对称对数坐标：±0.001 之内是线性的，之外是对数的。黑色竖线是单独测出的前 5 个和最小的特征值，Lanczos 给离群值的权重太小，在密度里看不出来。}
+  {我们的测量（\texttt{book/rundata/a3/p4\_density.csv}、\texttt{p4\_look.csv}）。}
+
+和 L05 介绍的图像一致：一个集中在 0 附近的“主体”，加上几个离群的大特征值。训练结束时，99.5\% 的 Lanczos 权重落在 \(\pm 0.001\) 以内，而前 5 个特征值在 2.3–5.3 之间，比主体的边缘大几百倍。负特征值一直存在，但训练开始后就很小：最终最小的特征值是 \(-0.059\)，约为 \(\lambda_{\max}\) 的 1\%。所以训练后期的模型并不在一个严格的极小值上，只是负曲率方向非常平，几乎不影响训练。这对优化的含义是：学习率的上限由几个离群方向决定，而绝大多数方向的曲率小得多，在这些方向上同样的学习率显得太小。Adam 这类按坐标调步长的方法，部分就是在弥补这种差距。
+
+\subsection*{有多“块对角”}
+
+把 \(\|H\|_F^2\) 分成块内和块间两部分，看块内占多少。按参数族分是 6 块，按层分是 11 块（embedding、8 层、最后的 RMSNorm、head）。作为对照，如果把参数随机分成同样大小的块，块内的期望占比就是 \(\sum_b (d_b/d)^2\)，与 \(H\) 无关：按族是 0.47，按层是 0.10。
+
+\bookfig{figures/ch06/p4_blocks.pdf}
+  {左：\(\|H\|_F^2\) 落在块内的比例，按参数族（蓝）和按层（橙）；点线是同样块大小的随机划分。右：每一块的行对应的 \(\|H\|_F^2\) 除以块的参数数，按深度排列。}
+  {我们的测量（\texttt{book/rundata/a3/p4\_look.csv}、\texttt{p4\_layers.csv}）。}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Hessian 明显比随机划分更“块对角”}，按层分尤其明显：训练结束时 64\% 的 \(\|H\|_F^2\) 在层内，随机划分只有 10\%。按参数族分是 70\%，对照 47\%。
+\item
+  \textbf{训练让块之间的耦合变强}。初始化时 97\% 在块内（几乎全是 embedding 自己），1000 万 token 以后降到 64\%–79\%，按层的比例到最后还在继续下降。参数之间的“依赖”随训练增多。
+\item
+  \textbf{曲率并不随深度增长}。初始化时，越靠前的层曲率越大（第 0 层每个参数的能量是第 7 层的 30 倍）；训练后各层大致持平（\(1\times 10^{-6}\)–\(3.4\times 10^{-6}\)），没有单调趋势。真正突出的是最后的 RMSNorm 增益和 head：按每个参数算，最终 RMSNorm 增益比中间各层大将近三个数量级。
+\end{itemize}
+
+最后这一点是下一节的线索：最陡的方向在输出端，而输出端恰好有一个可以随意缩放的 RMSNorm 增益。
+
+\section{作业 P4(b)：不动 loss，只动锐度}\label{sec:ch06-p4b}
+
+作业 4(b) 的要求是：改变训练配置，让最终的 \(\lambda_{\max}\) 变化至少 2 倍，而验证 loss 保持在默认配方三个种子的范围（2.925–2.931）里。上一节已经给了线索：最陡的方向几乎全在 LM head 上，而 head 的输入恰好先经过最后一个 RMSNorm。
+
+\subsection*{起点：手工重缩放}
+
+最后一个 RMSNorm 把隐藏状态归一化后乘以一个增益向量 \(g\)，结果再乘以 head 矩阵 \(W\) 得到 logits。把 \(g\) 乘以 \(c\)、把 \(W\) 除以 \(c\)，logits 一个数都不变，所以 loss 不变。可是 Hessian 会变：loss 对 \(W\) 的二阶导数和 \(W\) 的输入大小的平方成正比，输入放大 \(c\) 倍，\(W\) 那一块的曲率就放大 \(c^2\) 倍；反过来，\(g\) 那一块的曲率缩小 \(c^2\) 倍。这和第 3 章“归一化前面的矩阵尺度不变”不是一回事，而是相邻两组参数之间的重缩放对称，和 Dinh 等 2017 的 ReLU 例子同类；L06 用它说明锐度依赖参数化方式（\ref{sec:ch06-sam} 节）。
+
+我们在最终检查点上做了两次：
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}lcccc@{}}
+\toprule\noalign{}
+变换 & 探针 loss & head 块 \(\lambda_{\max}\) & 最终增益 \(\lambda_{\max}\) & 整体 \(\lambda_{\max}\) \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+不变 & 2.9518 & 4.99 & 0.383 & 5.30 \\
+增益 \(\times 4\)，head \(\div 4\) & 2.9518 & 79.8 & 0.024 & 80.1 \\
+增益 \(\div 4\)，head \(\times 4\) & 2.9518 & 0.312 & 6.12 & 6.82 \\
+\end{longtable}
+}
+
+\source{我们的测量（\texttt{book/rundata/a3/p4\_final.csv}，任务 \texttt{b-rescale-*}）。}
+
+loss 一位都没变，而 head 块和增益块的曲率正好按 \(16 = 4^2\) 倍变化。把增益放大 4 倍，整体锐度从 5.3 变成 80，涨了 15 倍。反方向缩放时，head 变平了，增益那一块却变成最陡的，整体锐度反而略升到 6.8。两块的曲率一个乘 \(c^2\)、一个除 \(c^2\)，所以按这个比例推算，最平的选择是让两者相等：\(c^4 = 4.99/0.383\)，\(c \approx 1.9\)，这时两块都约为 1.4，整体锐度大概就由第二陡的注意力（1.74）决定，能降 3 倍左右（这一点我们没有实测）。
+
+这个实验说明，单看 \(\lambda_{\max}\) 的数值没有意义：同一个函数可以有完全不同的锐度。
+
+\subsection*{训练中的锐化：weight decay}
+
+训练里谁在做这种重缩放？weight decay。默认的掩码衰减隐藏层和 head 的矩阵，但不衰减 RMSNorm 增益。weight decay 把 head 矩阵往小里压，增益就自由地长大来补偿，预测不变，head 那一块的曲率却越来越大。weight decay 越强，这个效应越明显。
+
+我们没有为这一问重新训练，而是测量了作业 A1 时训练的 weight decay 扫描运行（单个种子，检查点还在我们的卷上）的最终 Hessian：
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}lccccc@{}}
+\toprule\noalign{}
+运行 & 验证 loss & \(\lambda_{\max}\) & head 块 & 注意力族 & 最陡方向主要在 \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+weight decay 0 & 2.955 & 3.38 & 1.67 & 0.58 & RMSNorm 增益（75\%） \\
+weight decay 0.1（默认） & 2.931 & 5.30 & 4.99 & 1.74 & head（93\%） \\
+weight decay 0.3 & 2.925 & 12.89 & 12.13 & 7.26 & head（94\%） \\
+\end{longtable}
+}
+
+\source{我们的测量（\texttt{book/rundata/a3/p4\_final.csv}，任务 \texttt{b-final-*} 和 \texttt{b-rescale-reference}）；验证 loss 来自各运行训练结束时的评估。}
+
+weight decay 从 0.1 加到 0.3，验证 loss 2.925，仍在默认配方三个种子的范围里，而 \(\lambda_{\max}\) 从 5.3 涨到 12.9，是 2.4 倍。这就完成了作业的要求：loss 几乎不动，锐度翻了一倍多。去掉 weight decay，锐度降到 3.4，loss 也差了 0.024。
+
+数字里还有两点值得注意。第一，涨的不只是 head：注意力那一族的曲率从 0.58 涨到 1.74 再到 7.26，涨得比 head 还快。所有被衰减的矩阵后面都跟着一个不被衰减的 RMSNorm 增益（QK-norm、下一层的输入 RMSNorm），同样的重缩放在每一层都在发生。第二，没有 weight decay 时，最陡的方向跑到了 RMSNorm 增益上：head 矩阵不再被压小，增益也就不必长大，按上一小节的公式，增益那一块的曲率反而相对更大。
+
+课程用三个种子报告的值是 2.55、5.95、14.9（Quiz 3 第 6 题），比我们的单种子结果更分散一些，但趋势相同。
+
+\section{作业 P4(c)：只在最陡的子空间里训练}\label{sec:ch06-p4c}
+
+Song 等（2024，“Does SGD really happen in tiny subspaces?”）提出了一个看似矛盾的观察：训练中的梯度有相当一部分落在 Hessian 最陡的少数几个方向上，可是只沿这些方向走，loss 并不下降；把这部分去掉，训练照样进行。作业第 4(c) 题在 d8 上检验这件事。
+
+设置：从 SGD 动量版（峰值学习率 1.0，\(\beta=0.9\)，没有 weight decay）在 1 亿 token（第 1526 步）的检查点出发，接着训练三种方式。每 25 步在探针上用 Lanczos 重新求一次前 \(k=10\) 个特征向量 \(U\)，把小批量梯度 \(g\) 拆成 \(UU^\top g\)（顶部分量）和剩下的部分：
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{完整更新}：照常训练；
+\item
+  \textbf{只保留顶部分量}：每步只用 \(UU^\top g\)；
+\item
+  \textbf{去掉顶部分量}：每步只用 \(g-UU^\top g\)。
+\end{itemize}
+
+三种方式都清空了检查点里的动量缓冲，学习率按原来的调度继续（此时约为 0.85）。作业要求接着走 300 步，我们为了省预算只走了 150 步。
+
+\bookfig{figures/ch06/p4_subspace.pdf}
+  {从 SGD 动量检查点出发的三种续训。左：验证 loss（灰色的“完整更新”几乎和蓝色重合）。中：每步小批量梯度落在前 10 个特征方向上的比例（10 步滑动平均，对数刻度）。右：每次重算特征向量时的 \(\lambda_{\max}\)，虚线是带动量的阈值 \(2(1+\beta)/\eta\)。}
+  {我们的运行（\texttt{book/rundata/a3/p4\_subspace.csv}）。}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{顶部只占梯度的一小部分}：完整更新时，前 10 个方向（3500 万维里的 10 维）平均占了梯度平方范数的 8.6\%（中位数 7.7\%）。这已经远超随机的 10 维子空间应有的份额（约 \(3\times 10^{-7}\)），但不是“大部分”。
+\item
+  \textbf{去掉顶部，什么都没少}：150 步后验证 loss 从 3.706 降到 3.644，和完整更新的 3.645 几乎一样。中间的蓝线显示，去掉以后梯度落在顶部的份额只剩 2.6\% 左右，因为每 25 步重算一次特征向量，在两次重算之间新的顶部方向又会“长”出一部分梯度。
+\item
+  \textbf{只走顶部，越走越差}：验证 loss 从 3.706 先缓慢升到 3.76，最后 25 步跳到 4.005。顶部方向上的 loss 已经在谷底附近来回振荡，沿着它们走只会让振荡更大，而沿河谷方向的进展一点也没有。
+\end{itemize}
+
+这和 \ref{sec:ch06-central} 节的图像一致：顶部方向是“谷壁”，梯度在这些方向上的分量主要是来回振荡，不推动训练；真正降低 loss 的是谷底那个平缓的方向，它只占梯度的很小一部分，但它决定了 loss 走向哪里。
+
+两点说明。第一，\(\lambda_{\max}\) 始终在 2.5–3.5 之间，低于带动量的阈值 4.5 左右，这个检查点并不在稳定性边缘上：学习率调度的衰减已经让阈值升了上去。第二，“只走顶部”的 loss 在最后 25 步才大幅上升，这时 \(\lambda_{\max}\) 在 3.5 左右，比完整更新时高；我们没有在第 1651 步之后再测锐度，不知道这一跳是否由越过阈值引起。
+
+\section{锐度与泛化}\label{sec:ch06-sam}
+
+到目前为止，锐度只和“训练能不能稳、能多快”有关。L06 最后一部分问另一个问题：锐度和\textbf{泛化}有没有关系？
+
+前面的课程都假设数据无限：每个 token 只看一次，训练 loss 和验证 loss 几乎一样。数据有限、要重复训练时，两者就分开了：模型可以靠记住样本把训练 loss 压得很低，而我们关心的是验证 loss。
+
+\subsection*{“平坦的极小值泛化更好”}
+
+一个流传很久的直觉是：平坦的极小值泛化更好（Hochreiter \& Schmidhuber 1997；Keskar 等 2017）。理由是训练集和测试集的 loss 曲面略有错位，在平坦的碗底，错位一点 loss 变化不大；在陡峭的坑里，错位一点 loss 就大涨。
+
+\bookfig{assets/slides/l06_p060.png}
+  {平坦极小值和尖锐极小值的示意图。黑线是训练 loss，红色虚线是测试 loss（相对训练 loss 平移了一点）。在平坦的极小值处，平移带来的测试 loss 上升很小。}
+  {Lecture 06 第 60 页；Keskar 等 2017 图 1。}
+
+Jiang 等 2019 在 2187 个模型上比较了几十种泛化指标，基于锐度的指标和真实泛化差距的相关性最高（排名第一的指标相关系数 0.516）。但后来的研究给这个直觉泼了冷水：Andriushchenko 等 2023 在更现代的设置（ResNet、ViT，带数据增强等）里发现，锐度和泛化的相关性很弱，有时甚至是负的。Dinh 等 2017 还从理论上指出一个根本问题：\textbf{锐度依赖参数化方式}。对 ReLU 网络，把一层权重乘以 \(c\)、下一层除以 \(c\)，函数完全不变，但 Hessian 的特征值可以被任意放大或缩小。\ref{sec:ch06-p4b} 节的作业实验已经亲手做过这件事。
+
+\bookfig{assets/slides/l06_p062.png}
+  {Andriushchenko 等 2023：在 ResNet-18（左两图）和 ViT（右两图）上，横轴是一种归一化后的锐度，纵轴是测试误差，每个点是一个模型，颜色表示学习率等超参数。锐度和测试误差没有一致的关系。}
+  {Lecture 06 第 62 页；Andriushchenko、Croce、Müller、Hein、Flammarion 2023。}
+
+\subsection*{SAM：直接优化平坦程度}
+
+如果相信平坦有好处，就可以直接去找平坦的极小值。已知的间接旋钮有大学习率、小 batch（\ref{sec:ch06-p3bc} 节的实验已经看到它们的影响）。Foret 等 2021 提出了更直接的方法：
+
+\[\min_w \max_{\|\epsilon\|\le\rho} L(w+\epsilon).\]
+
+它不是让当前点的 loss 低，而是让\textbf{周围半径 \(\rho\) 之内最坏的点}的 loss 也低。内层的最大化用一步梯度上升近似：先沿梯度方向走到 \(w+\rho\,\nabla L/\|\nabla L\|\)，在那里算梯度，再用这个梯度更新 \(w\)。代价是每步多算一次梯度。
+
+\begin{paperbox}{论文速读：Sharpness-Aware Minimization for Efficiently Improving Generalization（Foret、Kleiner、Mobahi、Neyshabur，ICLR 2021）}
+
+问题：能不能在训练时同时降低 loss 和 loss 的锐度，从而改善泛化？
+
+方法：把目标改成上式的极小极大问题，用一步梯度上升近似内层最大化，形成两次前向反向的 SAM 更新；在 CIFAR-10/100、ImageNet 和多个微调任务上与 SGD 比较，并测试对标签噪声的鲁棒性。
+
+发现：
+
+\begin{itemize}
+\tightlist
+\item
+  SAM 在几乎所有数据集和模型上都降低了测试误差，例如 CIFAR-100 上的 WRN-28-10（基本数据增强）从 18.8\% 降到 16.5\%。
+\item
+  对标签噪声特别鲁棒：80\% 标签是错的时，SAM 的准确率接近专门为噪声标签设计的方法。
+\item
+  batch 越小（论文里的 \(m\)），SAM 的收益越大。后来的理论（L06 第 67 页）表明，batch 为 1 时 SAM 实际最小化的是“平均情况”的锐度，而不是最坏情况。
+\end{itemize}
+
+\end{paperbox}
+
+L06 的最后一个例子是把这个想法用到预训练：如果平坦的预训练模型更容易微调、更不容易“灾难性遗忘”，那么在预训练时用 SAM 或更大的学习率就可能有好处。幻灯片引用的实验显示，用 SAM 预训练的 OLMo 模型在后续微调中遗忘更少。
+
+讲师用几句研究者的“锐度感言”结束了这一讲，其中一句是：“锐度非常有意思，只是到了某个时候我发现它没什么用。”L06 的总结比较克制：锐度能帮助理解训练速度；它可能、也可能不改善数据有限时的泛化；我们可以直接优化它，但并不清楚到底在优化什么；作为一个心智模型，它在设计优化器、微调方法时仍然有用。
+
+\section{测验：Quiz 3 中和 L06 有关的题}\label{sec:ch06-quiz}
+
+Quiz 3 的后 3 题对应本章。和第 5 章一样，每题只在默认配方或作业的设定上改一处。
+
+\subsection*{第 5 题（中等，20 分）：全批量梯度下降的边缘}
+
+\begin{quotebox}
+
+作业 3(a) 的全批量实验：在前 \(N\) 条训练序列上做 1500 步梯度下降，每 25 步在训练集上测一次 \(\lambda_{\max}\)。干净的设定（\(N=32\)，\(\eta=0.01\)，d8）里，\(\eta\lambda_{\max}\) 在第 375 步第一次超过 2。
+
+（a）改成 \(N = 256\)，\(\eta = 0.2\)。从第 100 步起、训练 loss 还在 1 以上（序列还没被背下来）时，\(\eta\lambda_{\max}\) 的中位数落在哪个区间：1. (0, 2.2)；2. [2.2, 3)；3. [3, 6)；4. [6, \(\infty\))；5. 发散。
+
+（b）把干净的设定换成 4 层和 16 层（宽度都是 512），和 8 层比较。令 \(t_L\) 为 \(L\) 层时 \(\eta\lambda_{\max}\) 第一次超过 2 的步数。排序是：1. \(t_4 < t_8 < t_{16}\)；2. 三者相差在 20\% 以内；3. \(t_{16} < t_8 < t_4\)；4. \(t_8\) 最早。
+
+\end{quotebox}
+
+\source{Quiz 3 第 8 页。}
+
+\textbf{答案}：（a）\textbf{选项 3}，课程的运行停在 4.6 附近；（b）\textbf{选项 3}，课程测到的第一次越过 2 分别在第 225、375、575 步（16、8、4 层）。
+
+\bookfig{assets/slides/qa03_p028.png}
+  {第 5(a) 题：\(N=256\)，\(\eta=0.2\) 时的 \(\eta\lambda_{\max}\)，两个种子。阴影是选项 3 的区间 [3, 6)。它没有停在 2，而是在 4.6 附近上下跳。}
+  {Quiz 3 答案第 28 页。}
+
+\bookfig{assets/slides/qa03_p030.png}
+  {第 5(b) 题：三种深度的 \(\eta\lambda_{\max}\)。越深的网络越早到达 2。}
+  {Quiz 3 答案第 30 页。}
+
+\textbf{我们的数据}：两问我们都跑了（各一个种子）。
+
+\bookfig{figures/ch06/p3_quiz.pdf}
+  {第 5 题，我们的复现。左：\(N=256\)，\(\eta=0.2\) 的 \(\eta\lambda_{\max}\)，灰色带是选项 3 的区间。右：4、8、16 层（宽度都是 512）在干净设定下的 \(\eta\lambda_{\max}\)。}
+  {我们的运行（\texttt{book/rundata/a3/p3\_sharpness.csv}）。}
+
+（a）从第 100 步到第 800 步（第 807 步训练 loss 第一次降到 1 以下），29 次测量的 \(\eta\lambda_{\max}\) 中位数是 4.45，范围 3.3–6.0，选项 3。课程的运行停在 4.6 附近。训练 loss 降到 1 以下以后，我们停掉了这个运行，以节省 GPU。（b）16、8、4 层分别在第 225、400、550 步第一次越过 2（课程是 225、375、575），\(t_{16} < t_8 < t_4\)，选项 3。越过以后三条曲线都停在 2.3–3.1 之间，越深的停得越高，到 1000 步以后三者几乎重合。
+
+\textbf{解析}：（a）\ref{sec:ch06-eos} 节的自稳定机制是在“loss 局部是二次函数”的假设下推出来的；交叉熵 loss 不是二次的，越过 2 以后它的三阶项会更强地把 \(\lambda_{\max}\) 往回拉，但也允许它停在 2 以上。Cohen 等 2021 在交叉熵上也看到同样的偏差（答案第 27 页）。\(N\) 越大，序列越难背下来，模型在边缘上待的时间越长，不会像 \(N=32\) 那样很快“掉下边缘”。（b）这是 Cohen 等 2021 附录 D 的观察：网络越深，渐进锐化越强（答案第 31 页）。另一个原因是深的网络本身训练得更快，loss 下降得快，锐度也涨得快。
+
+\subsection*{第 6 题（中等，20 分）：weight decay 是锐度的旋钮}
+
+\begin{quotebox}
+
+作业 4(b)：weight decay 通过重缩放对称性改变 \(\lambda_{\max}\)，而 loss 几乎不变。默认的掩码只衰减隐藏层和输出层的矩阵（包括 LM head），不衰减 embedding 和 RMSNorm 的增益。在这个掩码和峰值学习率 0.003 下，weight decay 取 0、0.1、0.3，最终的 \(\lambda_{\max}\) 约为 2.5、6 和 15。
+
+（a）把 weight decay 0.1 加到\textbf{每一个}张量上，包括 embedding 和所有 RMSNorm 增益。最终 \(\lambda_{\max}\) 除以默认运行的值落在：1. (0, 0.8)；2. [0.8, 1.2)；3. [1.2, \(\infty\))。
+
+（b）保持 \(\eta w = 3\times 10^{-4}\) 不变，同时改学习率 \(\eta\) 和 weight decay \(w\)：运行 S 是 (0.001, 0.3)，默认是 (0.003, 0.1)，运行 T 是 (0.01, 0.03)。三者的最终 \(\lambda_{\max}\) 怎么排序？1. 相差在 20\% 以内；2. \(\lambda_S > \lambda_{\text{def}} > \lambda_T\)；3. \(\lambda_T > \lambda_{\text{def}} > \lambda_S\)；4. 默认最高。
+
+\end{quotebox}
+
+\source{Quiz 3 第 9 页。}
+
+\textbf{答案}：（a）\textbf{选项 1}，三个种子的比值在 0.67–0.72 之间；（b）\textbf{选项 2}，课程测到 11.5、6.0、3.0。
+
+\bookfig{assets/slides/qa03_p034.png}
+  {第 6(a) 题：灰色是默认掩码，蓝色是所有张量都衰减，三个种子。比值都在 0.7 左右。}
+  {Quiz 3 答案第 34 页。}
+
+\bookfig{assets/slides/qa03_p036.png}
+  {第 6(b) 题：\(\eta w\) 相同的三个运行，最终 \(\lambda_{\max}\) 相差将近 4 倍，weight decay 越大越尖。}
+  {Quiz 3 答案第 36 页。}
+
+\textbf{我们的数据}：第 6(a) 题我们没有跑。第 6(b) 题我们手上有 A1 作业留下的运行 S（学习率 0.001，weight decay 0.3），但没有运行 T；我们用学习率 0.009、weight decay 0.03 的运行代替（\(\eta w = 2.7\times 10^{-4}\)，比题目的 \(3\times 10^{-4}\) 小 10\%）。三者的最终 \(\lambda_{\max}\)：S 是 15.96，默认 5.30，T 的替身 2.34，\(\lambda_S > \lambda_{\text{def}} > \lambda_T\)，选项 2。比值（6.8 倍）比课程的（3.8 倍）还大。S 的最陡方向不在 head 上，而在注意力那一族（注意力族的曲率 13.6，head 块 8.7）；T 的替身则和不用 weight decay 时一样，最陡方向在 RMSNorm 增益上（84\%）。
+
+\textbf{解析}：（a）\ref{sec:ch06-p4b} 节说过，默认掩码下 weight decay 把 LM head 的矩阵缩小，最终的 RMSNorm 增益免费地把它放大回来，预测不变，可 head 那一块的曲率随之上升。如果增益也被衰减，这个“免费的补偿”就没有了，矩阵不能再被一路压小，锐度也就降下来。（b）\(\eta w\) 决定了权重范数的平衡点，是一个有用的优化量（第 3 章），但锐度主要由 \(w\) 决定：\(w\) 越大，head 被压得越小，增益放得越大，曲率越高。
+
+\subsection*{第 7 题（难，10 分）：只在顶部子空间里训练}
+
+\begin{quotebox}
+
+作业 4(c)：从 1 亿 token 处的 SGDM 检查点出发，去掉每步更新在 Hessian 前 10 个特征方向上的分量，300 步内没有损失；只保留这部分分量，则毫无进展。
+
+现在换成 1 亿 token 处的 \textbf{AdamW} 检查点：每步把小批量梯度替换成它在前 10 个特征方向上的投影，再交给 AdamW，共 300 步，每 25 步重新计算特征向量。AdamW 的一阶、二阶矩从检查点接着用，不清零。300 步后的验证 loss 减去检查点处的验证 loss（loss 上升为正）落在：1. (−\(\infty\), −0.05)；2. [−0.05, 0.05)；3. [0.05, 0.3)；4. [0.3, \(\infty\))。
+
+\end{quotebox}
+
+\source{Quiz 3 第 10 页。}
+
+\textbf{答案}：\textbf{选项 4，训练崩掉}：loss 从 3.32 升到 6.86，中途一度接近 7.5；同样 300 步用完整梯度则是 3.32 降到 3.28。
+
+\bookfig{assets/slides/qa03_p039.png}
+  {第 7 题：AdamW 只吃顶部 10 维分量（橙色）和完整梯度（灰色）的验证 loss。}
+  {Quiz 3 答案第 39 页。}
+
+\textbf{我们的数据}：我们从自己的 AdamW 检查点（1 亿 token，验证 loss 3.331）出发，按题目的设置只走了 150 步。验证 loss 前 50 步升到 3.97，第 75 步跳到 6.01，第 100 步到 6.91，第 150 步仍是 6.71，落在选项 4。这一过程中，在顶部子空间里重算的 \(\lambda_{\max}\) 从 2.4 涨到 25。
+
+\bookfig{figures/ch06/q7_adam_top.pdf}
+  {第 7 题，我们的复现：AdamW 只吃顶部 10 维分量时的验证 loss（每 25 步在 64 条留出序列上测一次）。}
+  {我们的运行（\texttt{book/rundata/a3/p4\_subspace.csv}，\texttt{adamw-top} 一组）。}
+
+\textbf{解析}：对 SGDM 来说，顶部分量本身很小，只用它等于几乎不动，所以“毫无进展”。AdamW 不一样：它把每个坐标的更新除以梯度平方的滑动平均的平方根。投影以后的梯度很小，二阶矩会慢慢衰减到同样小的量级，于是除完以后的更新又变回了“正常”大小，但方向全在少数几个最陡的方向上。在最陡的方向上迈正常大小的步子，正是 \ref{sec:ch06-momentum} 节说的“预条件锐度超过阈值”，loss 就炸了。
+
+\section*{本章小结}
+\addcontentsline{toc}{section}{本章小结}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{锐度会自己涨到阈值，然后停在那里}。全批量梯度下降在 d8 上重现了 Cohen 等的三个阶段：渐进锐化、越过 \(2/\eta\)、在边缘上停留。交叉熵让它停在阈值上方 20\%–40\%，而不是正好在 2。
+\item
+  \textbf{锐度跟着学习率走，但降得快、涨得慢}。学习率加倍，锐度在几十步内就被压到新阈值；学习率减半，锐度要靠渐进锐化花两百步才涨上去。
+\item
+  \textbf{小批量 AdamW 处在一个更低的“随机边缘”上}。预条件锐度乘学习率只在训练开头碰到 38，之后降到 20 左右；它和学习率的乘积几乎不随学习率变化，batch 越大越接近经典阈值。
+\item
+  \textbf{锐度的数值依赖参数化}。把最后一个 RMSNorm 的增益乘 4、head 除 4，loss 不变而 \(\lambda_{\max}\) 从 5.3 变成 80。weight decay 在训练中做的正是这种重缩放：从 0.1 加到 0.3，loss 不变，锐度涨到 2.4 倍。
+\item
+  \textbf{最陡的方向不是训练前进的方向}。梯度在前 10 个特征方向上的分量去掉以后训练照常，只留下它们 loss 反而上升；AdamW 只吃这部分梯度时会直接崩掉。
+\end{itemize}

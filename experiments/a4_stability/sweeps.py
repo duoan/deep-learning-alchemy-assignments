@@ -52,7 +52,7 @@ for key, model in p3.MODELS.items():
 for key, model in p4.MODELS.items():
     if key == "tanh":
         continue  # Reuse the modern tanh RNN.
-    name = "gru" if key == "gru" else "gru-" + key.replace("_", "-")
+    name = key.replace("_", "-")
     VARIANTS[name] = Variant(4, model, 0.003)
 
 PROVIDED_VARIANTS = tuple(
