@@ -126,10 +126,8 @@ def train(config, *, metrics_output=None):
     import train as native
 
     switching = config.model_builder_kwargs.get("switch_step") is not None
-    if switching and (config.ema_decays or config.num_micro_batches == 1):
-        raise ValueError(
-            "Switching uses the default four microbatches and no EMA; avoid compiled parameter captures."
-        )
+    if switching and config.ema_decays:
+        raise ValueError("Switching replaces parameters mid-run; run it without EMA.")
     if switching:
         import torch
 
@@ -194,8 +192,12 @@ def train(config, *, metrics_output=None):
         return optimizer
 
     try:
+        # Switching replaces parameters mid-run, so it stays eager.
         return native.train(
-            config, optimizer_builder=build, metrics_output=metrics_output
+            config,
+            optimizer_builder=build,
+            metrics_output=metrics_output,
+            torch_compile=not switching,
         )
     finally:
         for hook in hooks:

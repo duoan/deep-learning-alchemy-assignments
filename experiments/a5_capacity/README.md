@@ -157,9 +157,9 @@ New runs use your own configured W&B project.
 The recipe inherits `TrainConfig`: d8 width 512, vocabulary 4096, context 1024,
 600,000 sequences (614.4M input tokens), batch 64, AdamW, linear LR decay,
 1% warmup, weight decay .1, clipping at 1, and model seed 42. A5 uses four
-microbatches for memory; the effective batch stays 64. With one microbatch,
-the native trainer compiles the loss using mode `default`. MoE also compiles
-its small expert computation on CUDA. Run `sweeps.train(cfg)` for local custom
+microbatches for memory; the effective batch stays 64. The native trainer
+compiles the loss using mode `default` (with microbatches it always drops CUDA
+graphs). MoE also compiles its small expert computation on CUDA. Run `sweeps.train(cfg)` for local custom
 configs: it updates quantile biases once per optimizer step, after accumulating
 all microbatches. No shared trainer changes are required.
 
@@ -214,7 +214,7 @@ All four execute eight blocks. Untying clones values into six independent core
 blocks; tying averages their parameters (set `merge="first"` to retain the first).
 The prelude, coda and boundary map stay in place. Adam moments reset across the
 whole model, while LR, data order and token count continue. Use `sweeps.train` or
-`launch_one`, one visible GPU, the default four microbatches, and no EMA. Model
+`launch_one`, one visible GPU, and no EMA; switching runs stay eager. Model
 and optimizer checkpoints preserve sharing, the update counter and the switch
 stage when resuming. Final native model checkpoints also restore their sharing.
 The launch helper measures native validation loss immediately before/after the

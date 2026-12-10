@@ -241,6 +241,13 @@ DATA_DIR = config_str(
     "DL_ALCHEMY_DATA_DIR",
     default=str(_DATA_ROOT / "data"),
 )
+# Saved torch.compile artifacts (see compile_cache.py); on Modal this lies on
+# the persistent user volume, so new containers skip recompiling.
+COMPILE_CACHE_DIR = config_str(
+    "CONFIG_COMPILE_CACHE_DIR",
+    "DL_ALCHEMY_COMPILE_CACHE_DIR",
+    default=str(_DATA_ROOT / "cache" / "compile"),
+)
 SLURM_LOG_DIR = USER_CONFIG.slurm_log_dir
 TEMP_SCRIPT_DIR = USER_CONFIG.temp_script_dir
 UV_PATH = USER_CONFIG.uv_path

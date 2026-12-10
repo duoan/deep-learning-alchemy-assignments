@@ -27,6 +27,7 @@ from checkpointing import (
     restore_rng_state,
     set_training_state_dicts,
 )
+from compile_cache import CompileCache
 from data import (
     DEFAULT_DATA_SEED,
     TokenDatasetConfig,
@@ -57,6 +58,7 @@ from model_io import load_model, load_model_config, resolve_model_builder
 from modeling import AutoregressiveLM, initialize_model
 from optimizers import OPTIMIZER_NAMES, build_optimizer
 from utils import (
+    COMPILE_CACHE_DIR,
     MODEL_DIR,
     WANDB_ENTITY,
     WANDB_PROJECT,
@@ -664,6 +666,25 @@ class ParameterEMA:
         return losses
 
 
+# Compile modes that capture CUDA graphs, and the same mode without them.
+_WITHOUT_CUDA_GRAPHS = {
+    "reduce-overhead": "default",
+    "max-autotune": "max-autotune-no-cudagraphs",
+}
+
+
+def micro_batch_compile_mode(mode: str | None, num_micro_batches: int) -> str | None:
+    """Return the compile mode to use with gradient accumulation.
+
+    A CUDA graph replay reuses its output buffers, so the next micro-batch
+    would overwrite gradients that autograd has not yet accumulated. With more
+    than one micro-batch, compile the same way without CUDA graphs.
+    """
+    if num_micro_batches == 1 or mode is None:
+        return mode
+    return _WITHOUT_CUDA_GRAPHS.get(mode, mode)
+
+
 def checked_train_config(config: TrainConfig) -> TrainConfig:
     if not isinstance(config, TrainConfig):
         raise TypeError(f"config must be a TrainConfig, got {type(config).__name__}.")
@@ -882,10 +903,21 @@ def train(
     optimizer_builder: OptimizerBuilder | None = None,
     metrics_output: Path | None = None,
     raise_on_interrupt: bool = False,
+    torch_compile: bool = True,
 ) -> LanguageModel:
+    """Train a config; torch_compile=False keeps the run eager.
+
+    Whether to compile is an execution choice, not part of the run's identity,
+    so it is an argument here rather than a TrainConfig field.
+    """
     with ExitStack() as cleanup:
         return _train(
-            config, optimizer_builder, metrics_output, cleanup, raise_on_interrupt
+            config,
+            optimizer_builder,
+            metrics_output,
+            cleanup,
+            raise_on_interrupt,
+            torch_compile,
         )
 
 
@@ -895,6 +927,7 @@ def _train(
     metrics_output: Path | None,
     cleanup: ExitStack,
     raise_on_interrupt: bool,
+    torch_compile: bool,
 ) -> LanguageModel:
     train_start_time = time.perf_counter()
     config = checked_train_config(config)
@@ -953,16 +986,20 @@ def _train(
             "External diagnostics require profile=False (profiling.model --external)."
         )
     torch_compile_enabled = (
-        num_cuda_devices > 0
+        torch_compile
+        and num_cuda_devices > 0
         and not fsdp_enabled
-        and config.num_micro_batches == 1
         and not operator_diagnostics
     )
     if operator_diagnostics and is_main:
         print(
             "Deep operator diagnostics: eager execution; torch.compile disabled for exact operator attribution."
         )
-    torch_compile_mode = config.torch_compile_mode if torch_compile_enabled else None
+    torch_compile_mode = (
+        micro_batch_compile_mode(config.torch_compile_mode, config.num_micro_batches)
+        if torch_compile_enabled
+        else None
+    )
     if num_cuda_devices > 0:
         device = f"cuda:{local_rank}" if is_distributed else "cuda:0"
     else:
@@ -979,9 +1016,6 @@ def _train(
 
     if is_main:
         print(f"Found {num_cuda_devices} CUDA devices; using {device}")
-        if config.num_micro_batches > 1:
-            assert not torch_compile_enabled
-            print("Skipping torch.compile because num_micro_batches > 1.")
     base_model = build_model(config, device=device)
     base_model.train()
     if fsdp_enabled:
@@ -1110,8 +1144,22 @@ def _train(
         ema = ParameterEMA(list(base_model.parameters()), config.ema_decays, ema_state)
 
     training_loss = CausalLMTrainingLoss(model)
+    compile_cache = None
     if torch_compile_enabled:
         assert not fsdp_enabled
+        compile_cache = CompileCache(
+            COMPILE_CACHE_DIR,
+            dict(
+                model_config=base_model.config.to_dict(),
+                model_builder=config.model_builder,
+                model_builder_kwargs=config.model_builder_kwargs,
+                precision=config.precision,
+                dropout=config.dropout,
+                micro_batch_shape=list(train_batches[0].shape),
+                mode=torch_compile_mode,
+                provenance=compiler_provenance,
+            ),
+        )
         if is_main:
             print(
                 f"Compiling training loss with torch.compile(mode={torch_compile_mode!r})"
@@ -1243,6 +1291,10 @@ def _train(
                 scheduler.step()
                 if ema is not None:
                     ema.update()
+                # Save after the first update, and at the end for any
+                # recompiles (MoE capacities change as routing settles).
+                if compile_cache is not None and step in (start_step, end_step - 1):
+                    compile_cache.save()
 
                 timeline.phase("logging_eval_checkpoint")
                 completed_steps = step + 1

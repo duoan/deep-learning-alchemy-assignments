@@ -12,6 +12,7 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
+from compile_cache import CompileCache
 from optimizers import build_masked_weight_decay_parameter_groups
 
 from . import models, optimizers
@@ -76,6 +77,23 @@ def train(config, *, root=None, output=None, device="cuda"):
     # Training goes through the compiled module; evaluation, probes and saving
     # use the plain module, which shares the same parameters.
     forward = cast(torch.nn.Module, torch.compile(model)) if compiled else model
+    compile_cache = None
+    if compiled:
+        from utils import COMPILE_CACHE_DIR
+
+        compile_cache = CompileCache(
+            COMPILE_CACHE_DIR,
+            dict(
+                experiment="a6",
+                architecture=c.architecture,
+                depth=c.depth,
+                width=c.width,
+                context=c.context,
+                attention_dropout=c.attention_dropout,
+                initialization=c.initialization,
+                micro_batch=min(c.micro_batch, c.batch),
+            ),
+        )
     optimizer = optimizers.build(model, c)
     rates = [g["lr"] for g in optimizer.param_groups]
     decay = build_masked_weight_decay_parameter_groups(model, c.wd)[0]["params"]
@@ -172,6 +190,9 @@ def train(config, *, root=None, output=None, device="cuda"):
         finish_step = getattr(model, "finish_step", None)
         if callable(finish_step):
             finish_step()
+        # Save after the first update, and at the end for any recompiles.
+        if compile_cache is not None and step in (0, total - 1):
+            compile_cache.save()
         if (step + 1) % max(1, total // 16) == 0 or step + 1 == total:
             point = dict(
                 step=step + 1,

@@ -453,6 +453,16 @@ class Algorithms(unittest.TestCase):
             config("loop-1block-r18").model_builder_kwargs, dict(passes=18, core_size=1)
         )
 
+    def test_only_switching_runs_stay_eager(self):
+        from unittest.mock import patch
+
+        from experiments.a5_capacity.sweeps import config, train
+
+        for name, compiled in (("loop-r2", True), ("loop-to-unique", False)):
+            with patch("train.train") as native_train:
+                train(config(name))
+            self.assertIs(native_train.call_args.kwargs["torch_compile"], compiled)
+
     def test_projection_energy(self):
         weight = torch.eye(8)[:, :3]
         out = gradient_energy(torch.zeros(2, 8), torch.tensor([0, 1]), weight)

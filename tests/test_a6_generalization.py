@@ -6,6 +6,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 from typing import cast
+from unittest.mock import patch
 
 import numpy as np
 import torch
@@ -198,13 +199,16 @@ class GeneralizationTests(unittest.TestCase):
             root = Path(tmp)
             self._tiny_split(root, 7)
             base = Config(width=64, depth=2, context=16, ntrain=16, batch=8, epochs=2)
+            cache = root / "compile-cache"
             for name, flag in (("eager", False), ("compiled", True)):
-                training.train(
-                    replace(base, compile=flag),
-                    root=root,
-                    output=root / name,
-                    device="cuda",
-                )
+                with patch("utils.COMPILE_CACHE_DIR", str(cache)):
+                    training.train(
+                        replace(base, compile=flag),
+                        root=root,
+                        output=root / name,
+                        device="cuda",
+                    )
+            self.assertEqual(len(list(cache.glob("*.bin"))), 1)
             summaries = [
                 json.loads((root / n / "summary.json").read_text())
                 for n in ("eager", "compiled")
