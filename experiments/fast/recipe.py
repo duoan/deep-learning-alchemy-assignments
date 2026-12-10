@@ -21,7 +21,7 @@ COLUMNS = pd.Index(
 
 
 def fast_config(
-    learning_rate: float = 3e-3, model_seed: int = 42, **overrides: Any
+    learning_rate: float = 4e-3, model_seed: int = 42, **overrides: Any
 ) -> TrainConfig:
     """The course recipe at d4 on 100,000 sequences (1,563 updates of 64)."""
     config = TrainConfig(

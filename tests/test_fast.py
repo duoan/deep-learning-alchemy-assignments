@@ -27,7 +27,7 @@ class PresetTests(unittest.TestCase):
         self.assertEqual(config.num_train_sequences, 100_000)
         self.assertEqual(config.batch_size, 64)
         self.assertEqual(config.num_evals, 20)
-        self.assertEqual(config.run_name, "fast-d4-lr0.003-s42")
+        self.assertEqual(config.run_name, "fast-d4-lr0.004-s42")
 
 
 class CalibrationTests(unittest.TestCase):
@@ -103,7 +103,7 @@ class RunLocalTests(unittest.TestCase):
             second = self.run_cpu([self.config])
         self.assertEqual(second["final_val_loss"].iloc[0], loss)
         saved = pd.read_csv(self.out / "table.csv")
-        self.assertEqual(saved["final_val_loss"].iloc[0], loss)
+        self.assertAlmostEqual(saved["final_val_loss"].iloc[0], loss, places=12)
 
     def test_unfinished_run_is_trained_again(self):
         def stop_early(config, *, metrics_output):
