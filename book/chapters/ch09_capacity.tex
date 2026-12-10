@@ -15,6 +15,19 @@
 
 \chapter{表达能力与容量}
 
+\begin{questionbox}{第三部分 · 架构}
+\textbf{模型能表示多少东西？参数该怎么花？}
+\begin{itemize}
+\tightlist
+\item
+  深度和宽度怎么分配？
+\item
+  输出层、混合专家（MoE）、循环这些设计，各换来了什么、付出了什么？
+\end{itemize}
+\textbf{先说结论：}实践中 loss 主要看参数量，但太浅会吃大亏。MoE 用内存换算力，循环省参数但不省 loss。每个改动都要和“把同样的资源花在普通模型上”比一比。
+\end{questionbox}
+
+
 \section*{开场：参数一样多，一层的网络差了半个 nat}
 \addcontentsline{toc}{section}{开场：参数一样多，一层的网络差了半个 nat}
 

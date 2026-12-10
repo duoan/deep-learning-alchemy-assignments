@@ -13,6 +13,19 @@
 
 \chapter{压缩：越简单的解越能泛化}
 
+\begin{questionbox}{第四部分 · 泛化}
+\textbf{为什么有的解泛化得好？“简单”能不能量化？}
+\begin{itemize}
+\tightlist
+\item
+  验证 loss 和压缩有什么关系？
+\item
+  平坦的解是不是泛化得更好？
+\end{itemize}
+\textbf{先说结论：}验证 loss 就是压缩新数据的码长。描述长度管住了“背题”，却管不住拟合不足；尖锐度可以被压得很低，却不一定换来更好的泛化。
+\end{questionbox}
+
+
 \section*{开场：batch 越大，训得越不够}
 \addcontentsline{toc}{section}{开场：batch 越大，训得越不够}
 

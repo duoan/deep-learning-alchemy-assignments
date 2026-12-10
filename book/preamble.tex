@@ -115,5 +115,9 @@
 \newtcolorbox{paperbox}[1]{bookbox, before upper={{\bfseries #1}\par}}
 % Quoted text: quiz questions, epigraphs.
 \newtcolorbox{quotebox}{bookbox}
+% The question a chapter answers, at its start; the argument names the part.
+\newtcolorbox{questionbox}[1]{bookbox, colback=black!7, colframe=black!7,
+  before upper={{\sffamily\bfseries 这一章在回答什么问题}\hfill
+    {\small\sffamily\color{black!60}#1}\par\smallskip}}
 
 \DefineVerbatimEnvironment{codeblock}{Verbatim}{fontsize=\small, xleftmargin=1em}

@@ -14,6 +14,19 @@
 
 \chapter{参数化与预条件：μP 与 Muon}
 
+\begin{questionbox}{第二部分 · 优化}
+\textbf{模型变宽时，能不能不重新调学习率？}
+\begin{itemize}
+\tightlist
+\item
+  最优学习率为什么随宽度移动？
+\item
+  μP 怎样把它固定住？Muon 又是怎么从这个思路里来的？
+\end{itemize}
+\textbf{先说结论：}移动来自参数化，不是神经网络的天性。用 μP 以后最优学习率几乎不随宽度变：在宽度 1024 上直接搬用小模型的学习率，μP 只损失 0.003，课程基线损失 0.111。
+\end{questionbox}
+
+
 \section*{开场：模型变宽，最优学习率跟着跑}
 \addcontentsline{toc}{section}{开场：模型变宽，最优学习率跟着跑}
 

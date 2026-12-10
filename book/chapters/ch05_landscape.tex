@@ -12,6 +12,19 @@
 
 \chapter{损失地形：盆地、河谷、临界点}\label{chap:landscape}
 
+\begin{questionbox}{第二部分 · 优化}
+\textbf{训练时，参数在一片什么样的地形里走？}
+\begin{itemize}
+\tightlist
+\item
+  两个训练好的模型为什么不能直接平均？
+\item
+  学习率为什么最后要降下来（退火）？
+\end{itemize}
+\textbf{先说结论：}共享一段训练前缀的模型落在同一个盆地里，可以平均。恒定学习率下 loss 走平，是振荡盖住了沿“河谷”的进展；降温把它露出来，WSD 最后 20\% 的步数追回了 0.18。
+\end{questionbox}
+
+
 \section*{开场：两个好模型的平均是个坏模型}
 \addcontentsline{toc}{section}{开场：两个好模型的平均是个坏模型}
 

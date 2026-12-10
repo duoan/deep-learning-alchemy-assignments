@@ -14,6 +14,21 @@
 
 \chapter{深度方向的信号传播}
 
+\begin{questionbox}{第三部分 · 架构}
+\textbf{信号和梯度怎样才能穿过很多层？}
+\begin{itemize}
+\tightlist
+\item
+  残差连接到底起什么作用？
+\item
+  归一化放在哪里，有什么区别？
+\item
+  有没有比普通残差更好的层间混合方式？
+\end{itemize}
+\textbf{先说结论：}残差给信号修了一条直路：去掉 d8 的残差，loss 停在 6.87，只会猜词频。依赖输入的路由能带来真实的提升，但也可能塌缩，让后面的层全部“死掉”。
+\end{questionbox}
+
+
 \section*{开场：只删掉一个加号}
 \addcontentsline{toc}{section}{开场：只删掉一个加号}
 

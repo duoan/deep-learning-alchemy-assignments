@@ -8,8 +8,21 @@
 
 \chapter{预备：我们的“模型生物” d8}
 
-\section*{本章要回答的问题}
-\addcontentsline{toc}{section}{本章要回答的问题}
+\begin{questionbox}{第一部分 · 方法}
+\textbf{后面所有实验都在同一个小模型上做，它是什么？}
+\begin{itemize}
+\tightlist
+\item
+  d8 在学什么、长什么样、默认怎么训练？
+\item
+  一条 loss 曲线该怎么读，多大的差别才算数？
+\end{itemize}
+\textbf{先说结论：}d8 是一个约 3500 万参数的小语言模型，训一次大约十分钟。默认配方训完的验证 loss 约为 2.93，同样的配置重跑一次会差千分之几。
+\end{questionbox}
+
+
+\section*{开场：先和 d8 混熟}
+\addcontentsline{toc}{section}{开场：先和 d8 混熟}
 
 这门课一整个学期都在做同一件事：拿一个很小的语言模型，改一点东西，训练它，然后看结果变了多少。这个小模型叫 \textbf{d8}。后面每一章的实验、每一道测验题，都是“在 d8 上改了某处之后会发生什么”。
 

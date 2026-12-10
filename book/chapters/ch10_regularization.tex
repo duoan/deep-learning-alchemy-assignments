@@ -15,6 +15,19 @@
 
 \chapter{正则化与微调：数据不够时怎么办}
 
+\begin{questionbox}{第四部分 · 泛化}
+\textbf{数据只有那么多、必须反复训练时，怎样不过拟合？}
+\begin{itemize}
+\tightlist
+\item
+  weight decay、集成、dropout 各有多大用？
+\item
+  借别人的数据（预训练再微调）值多少？
+\end{itemize}
+\textbf{先说结论：}数据有限时正则化要强得多：weight decay 从 0.1 加到 3.2，loss 从 1.406 降到 1.263。集成比加大模型更值，而相关数据上的预训练比所有正则化技巧都有用。
+\end{questionbox}
+
+
 \section*{开场：同一个模型，越训越差}
 \addcontentsline{toc}{section}{开场：同一个模型，越训越差}
 

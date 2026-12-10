@@ -15,6 +15,19 @@
 
 \chapter{稳定性边缘}\label{chap:eos}
 
+\begin{questionbox}{第二部分 · 优化}
+\textbf{学习率为什么不能太大？太大时会发生什么？}
+\begin{itemize}
+\tightlist
+\item
+  简单的二次模型说 \(\eta S < 2\) 才稳定，真实网络遵守吗？
+\item
+  锐度（曲率）和泛化有没有关系？
+\end{itemize}
+\textbf{先说结论：}锐度会自己涨到 \(2/\eta\) 附近，然后停在那里；小批量 AdamW 停在一个更低的“随机边缘”上。锐度的数值依赖参数化，不能直接当成泛化的指标。
+\end{questionbox}
+
+
 \section*{开场：锐度涨到 2/η 就不涨了}
 \addcontentsline{toc}{section}{开场：锐度涨到 2/η 就不涨了}
 

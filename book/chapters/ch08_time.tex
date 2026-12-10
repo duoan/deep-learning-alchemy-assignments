@@ -12,6 +12,19 @@
 
 \chapter{时间方向的信号传播}
 
+\begin{questionbox}{第三部分 · 架构}
+\textbf{信号怎样才能沿着序列传得很远？}
+\begin{itemize}
+\tightlist
+\item
+  RNN 为什么记不住长上下文？
+\item
+  门控和注意力分别怎样解决这个问题？
+\end{itemize}
+\textbf{先说结论：}RNN 是一个在时间方向上共享权重的深网络。时间方向需要“可开关的直路”，也就是 GRU 的门；注意力则让任意两个位置之间只隔一步。
+\end{questionbox}
+
+
 \section*{开场：同样的深度，不同的记忆}
 \addcontentsline{toc}{section}{开场：同样的深度，不同的记忆}
 

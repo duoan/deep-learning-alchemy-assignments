@@ -16,6 +16,19 @@
 
 \chapter{强化学习：策略梯度}
 
+\begin{questionbox}{第五部分 · 新的学习信号}
+\textbf{没有标准答案、只有奖励时，前面学到的经验还剩多少？}
+\begin{itemize}
+\tightlist
+\item
+  策略梯度怎样对一个不能求导的奖励求导？
+\item
+  离策略数据、探索、奖励黑客各会带来什么问题？
+\end{itemize}
+\textbf{先说结论：}loss 不再是进度条，要看回报和每批更新的 KL。预训练的直觉只有一部分能搬过来。用 KL 正则把策略拴在参考策略附近，就能防住奖励黑客。
+\end{questionbox}
+
+
 \section*{开场：loss 不再是进度条}
 \addcontentsline{toc}{section}{开场：loss 不再是进度条}
 

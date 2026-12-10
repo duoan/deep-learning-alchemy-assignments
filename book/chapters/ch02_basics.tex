@@ -14,6 +14,21 @@
 
 \chapter{基本功：调参、缩放、随机性与调试}
 
+\begin{questionbox}{第一部分 · 方法}
+\textbf{怎么调参，怎么从小模型推到大模型，怎么判断 A 真的比 B 好？}
+\begin{itemize}
+\tightlist
+\item
+  哪些超参数重要，哪些基本不用管？
+\item
+  缩放律能往外推多远？
+\item
+  噪声有多大？训练不对劲时看什么？
+\end{itemize}
+\textbf{先说结论：}学习率、调度、warmup、batch size 影响最大；d8 的噪声底约为 0.003；缩放律能预测大模型，但越外推越不准；调试要看激活、梯度和参数的 RMS。
+\end{questionbox}
+
+
 \section*{开场：差了 100 倍的“常识”}
 \addcontentsline{toc}{section}{开场：差了 100 倍的“常识”}
 

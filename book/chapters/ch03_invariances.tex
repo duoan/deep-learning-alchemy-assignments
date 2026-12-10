@@ -14,6 +14,21 @@
 
 \chapter{优化器：不变性与超参数}
 
+\begin{questionbox}{第二部分 · 优化}
+\textbf{batch 和训练长度变了，学习率和 weight decay 该怎么跟着改？}
+\begin{itemize}
+\tightlist
+\item
+  为什么学习率这个数字不等于模型实际走的步长？
+\item
+  batch 加大到什么程度就不再划算？
+\item
+  weight decay 到底在做什么？
+\end{itemize}
+\textbf{先说结论：}实际步长取决于梯度噪声和参数范数。weight decay 在控制有效学习率，所以要看乘积 \(\eta\lambda\)。规则能外推，但要先检验：从小 batch 外推的学习率到 batch 256 上错了 2.7 倍。
+\end{questionbox}
+
+
 \section*{开场：越训越长，最优学习率反而变小}
 \addcontentsline{toc}{section}{开场：越训越长，最优学习率反而变小}
 
