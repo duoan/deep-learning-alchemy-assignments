@@ -23,8 +23,7 @@ from pathlib import Path
 
 from .common import Config
 
-MICRO = 64
-BASE = Config(micro_batch=MICRO)
+BASE = Config()
 
 INITS = ("random", "related", "dclm", "noise")
 # Candidate fine-tuning LRs per start. The course's answer slides (quiz 6,

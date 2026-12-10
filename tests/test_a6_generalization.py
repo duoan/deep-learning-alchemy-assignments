@@ -171,6 +171,53 @@ class GeneralizationTests(unittest.TestCase):
             self.assertEqual(logits.shape, (4, 15, 19))
             self.assertEqual(logits.dtype, np.float16)
 
+    def _tiny_split(self, root, seed):
+        (root / "splits").mkdir()
+        rng = np.random.default_rng(seed)
+        np.save(
+            root / "splits/target_30k.npy",
+            rng.integers(0, 19, (16, 16), dtype=np.uint8),
+        )
+        np.save(
+            root / "splits/validation.npy",
+            rng.integers(0, 19, (4, 16), dtype=np.uint8),
+        )
+
+    def test_cpu_training_runs_eager(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._tiny_split(root, 6)
+            config = Config(width=64, depth=2, context=16, ntrain=16, batch=8, epochs=1)
+            training.train(config, root=root, output=root, device="cpu")
+            summary = json.loads((root / "summary.json").read_text())
+            self.assertFalse(summary["compiled"])
+
+    @unittest.skipUnless(torch.cuda.is_available(), "needs a CUDA GPU")
+    def test_cuda_training_compiles_and_matches_eager(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._tiny_split(root, 7)
+            base = Config(width=64, depth=2, context=16, ntrain=16, batch=8, epochs=2)
+            for name, flag in (("eager", False), ("compiled", True)):
+                training.train(
+                    replace(base, compile=flag),
+                    root=root,
+                    output=root / name,
+                    device="cuda",
+                )
+            summaries = [
+                json.loads((root / n / "summary.json").read_text())
+                for n in ("eager", "compiled")
+            ]
+            self.assertEqual([s["compiled"] for s in summaries], [False, True])
+            self.assertAlmostEqual(
+                summaries[0]["validation_nll"], summaries[1]["validation_nll"], places=2
+            )
+
+    def test_default_trains_each_batch_in_one_pass(self):
+        config = Config()
+        self.assertEqual(config.micro_batch, config.batch)
+
     def test_sharpness_probe_restores_weights_and_mode(self):
         from experiments.a6_generalization.p3_optimization import directional_sharpness
 

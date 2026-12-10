@@ -72,6 +72,10 @@ def train(config, *, root=None, output=None, device="cuda"):
     train_rows, val = data(c, root)
     torch.set_num_threads(4)
     model = models.build(c, root).to(device)
+    compiled = c.compile and torch.device(device).type == "cuda"
+    # Training goes through the compiled module; evaluation, probes and saving
+    # use the plain module, which shares the same parameters.
+    forward = cast(torch.nn.Module, torch.compile(model)) if compiled else model
     optimizer = optimizers.build(model, c)
     rates = [g["lr"] for g in optimizer.param_groups]
     decay = build_masked_weight_decay_parameter_groups(model, c.wd)[0]["params"]
@@ -116,7 +120,7 @@ def train(config, *, root=None, output=None, device="cuda"):
                     device=device,
                 )
                 with autocast(device):
-                    logits = model(ids)
+                    logits = forward(ids)
                     loss = nll(logits, ids)
                     auxiliary_loss = getattr(model, "auxiliary_loss", None)
                     if callable(auxiliary_loss):
@@ -183,6 +187,7 @@ def train(config, *, root=None, output=None, device="cuda"):
     summary = dict(
         config=asdict(c),
         validation_nll=history[-1]["validation_nll"],
+        compiled=compiled,
         seconds=round(time.perf_counter() - started, 1),
         sharpness=directional_sharpness(model, train_rows[:4]),
     )

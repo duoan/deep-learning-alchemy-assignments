@@ -44,7 +44,8 @@ class Config:
     epochs: int = 32
     ntrain: int = 30000
     batch: int = 64
-    micro_batch: int = 8
+    # One pass per batch fits an H100; book_runs uses 16 on a 16 GB card.
+    micro_batch: int = 64
     seed: int = 42
     data_seed: int = 42
     schedule: str = "linear"
@@ -56,6 +57,8 @@ class Config:
     depth: int = 8
     width: int = 512
     context: int = 1024
+    # Compile the training forward on CUDA (about 3x faster on an H100).
+    compile: bool = True
     # Also write float16 validation logits after training (for ensembles).
     save_logits: bool = False
 
