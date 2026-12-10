@@ -6,6 +6,7 @@ import argparse
 import json
 from collections.abc import Sequence
 
+import numpy as np
 import pandas as pd
 
 from .recipe import RESULTS, fast_config, run_local
@@ -17,7 +18,8 @@ BASE_SEED = 42
 
 def best_learning_rate(table: pd.DataFrame) -> float:
     """The learning rate with the lowest finite loss at the base seed."""
-    rows = table[(table["model_seed"] == BASE_SEED) & table["final_val_loss"].notna()]
+    losses = pd.to_numeric(table["final_val_loss"], errors="coerce")
+    rows = table[(table["model_seed"] == BASE_SEED) & np.isfinite(losses)]
     if rows.empty:
         raise ValueError("Every learning rate diverged.")
     return float(rows.loc[rows["final_val_loss"].idxmin(), "learning_rate"])

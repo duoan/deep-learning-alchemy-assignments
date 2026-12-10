@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 import time
 from collections.abc import Sequence
 from dataclasses import replace
@@ -40,26 +39,38 @@ def fast_config(
     return replace(config, **overrides)
 
 
-def _train_one(config: TrainConfig, out: Path) -> dict[str, Any]:
-    import train as native
-    from experiments.a2_hparam_scaling.p4_mup import read_metric_file
+def _final_loss(metrics: Path) -> float | None:
+    """The last validation loss of a run the trainer marked finished, else None."""
+    loss, finished = None, False
+    lines = metrics.read_text().splitlines() if metrics.exists() else []
+    for line in lines:
+        record = json.loads(line) if line.strip() else {}
+        values = record.get("metrics") or {}
+        if "val_loss" in values:
+            # The tracker writes nonfinite floats as the strings "NaN"/"Infinity".
+            loss = float(values["val_loss"])
+        if values.get("timing/finished") == 1:
+            finished = True
+    return loss if finished else None
 
-    name = config.run_name
-    metrics = out / f"{name}.jsonl"
+
+def _train_one(config: TrainConfig, key: str, out: Path) -> dict[str, Any]:
+    import train as native
+
+    metrics = out / f"{key}.jsonl"
     # The tracker appends, so a partial file from an interrupted run goes first.
     metrics.unlink(missing_ok=True)
     started = time.perf_counter()
     native.train(config, metrics_output=metrics)
     seconds = time.perf_counter() - started
-    curve = read_metric_file(metrics) if metrics.exists() else []
-    last = math.ceil(config.num_train_sequences / config.batch_size) - 1
-    if not curve or curve[-1]["step"] != last:
-        raise RuntimeError(f"{name} stopped before update {last}")
+    loss = _final_loss(metrics)
+    if loss is None:
+        raise RuntimeError(f"{config.run_name} stopped before it finished")
     return dict(
-        run_name=name,
+        run_name=config.run_name,
         learning_rate=config.learning_rate,
         model_seed=config.model_seed,
-        final_val_loss=curve[-1]["val_loss"],
+        final_val_loss=loss,
         seconds=round(seconds, 1),
     )
 
@@ -68,10 +79,15 @@ def run_local(configs: Sequence[TrainConfig], out: Path = RESULTS) -> pd.DataFra
     """Train each config unless already finished; return and save the table."""
     out = Path(out)
     rows = []
+    from train import training_checkpoint_name
+
     for config in configs:
-        summary = out / "runs" / f"{config.run_name}.json"
+        # Keyed by the full config, so overrides that keep the run name still
+        # train instead of returning another run's result.
+        key = training_checkpoint_name(config)
+        summary = out / "runs" / f"{key}.json"
         if not summary.is_file():
-            row = _train_one(config, out)
+            row = _train_one(config, key, out)
             summary.parent.mkdir(parents=True, exist_ok=True)
             summary.write_text(json.dumps(row) + "\n")
         rows.append(json.loads(summary.read_text()))

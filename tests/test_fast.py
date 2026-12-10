@@ -5,6 +5,7 @@ import math
 import statistics
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -15,9 +16,34 @@ import torch
 from data import TokenDatasetConfig
 from experiments.fast.calibrate import SEEDS, best_learning_rate, noise
 from experiments.fast.recipe import fast_config, run_local
+from metrics.backends.trackio import TrackioTracker
 from model_config import LMConfig
 
 TINY = LMConfig("tiny", 32, 8, 16, 32, 1, 2, 2, head_dim=8)
+
+
+class fake_train:  # noqa: N801 - used like the function it replaces
+    """A stand-in for train.train that writes metrics through the real tracker."""
+
+    def __init__(self, losses, *, finished=True):
+        self.losses = losses
+        self.finished = finished
+        self.calls = []
+
+    def __call__(self, config, *, metrics_output):
+        self.calls.append(config)
+        tracker = TrackioTracker(
+            project="dl-alchemy-test",
+            name=str(config.run_name),
+            metadata={},
+            run_id="test",
+            output=metrics_output,
+        )
+        for step, loss in self.losses:
+            tracker.log({"val_loss": loss}, step=step, event="eval")
+        if self.finished:
+            tracker.finish({}, step=self.losses[-1][0], interrupted=False)
+        tracker.flush()
 
 
 class PresetTests(unittest.TestCase):
@@ -74,7 +100,12 @@ class RunLocalTests(unittest.TestCase):
                 json.dumps(dict(dtype="uint16", num_sequences=40, seq_len=8))
             )
         self.out = root / "fast"
-        self.config = fast_config(
+        self.root = root
+        self.config = fast_config(**self.overrides())
+
+    def overrides(self):
+        root = self.root
+        return dict(
             model_config=TINY,
             train_dataset=TokenDatasetConfig(
                 "train", "test", 8, path=str(root / "train")
@@ -106,17 +137,46 @@ class RunLocalTests(unittest.TestCase):
         self.assertAlmostEqual(saved["final_val_loss"].iloc[0], loss, places=12)
 
     def test_unfinished_run_is_trained_again(self):
-        def stop_early(config, *, metrics_output):
-            record = dict(kind="metric", step=1, metrics=dict(val_loss=3.0))
-            metrics_output.parent.mkdir(parents=True, exist_ok=True)
-            metrics_output.write_text(json.dumps(record) + "\n")
-
+        stop_early = fake_train([(1, 3.0)], finished=False)
         with (
             patch("train.train", side_effect=stop_early),
             self.assertRaisesRegex(RuntimeError, str(self.config.run_name)),
         ):
             self.run_cpu([self.config])
-        self.assertFalse((self.out / "runs" / f"{self.config.run_name}.json").exists())
+        self.assertFalse(list((self.out / "runs").glob("*.json")))
+        finish = fake_train([(1, 3.0)])
+        with patch("train.train", side_effect=finish):
+            self.run_cpu([self.config])
+        self.assertEqual(len(finish.calls), 1)
+
+    def test_a_run_ending_early_by_design_counts_as_finished(self):
+        # stop_at_step and extra epochs move the last update; the trainer's
+        # own finished flag decides, not a formula.
+        short = replace(self.config, stop_at_step=2)
+        with patch("train.train", side_effect=fake_train([(1, 3.2)])):
+            table = self.run_cpu([short])
+        self.assertEqual(table["final_val_loss"].iloc[0], 3.2)
+
+    def test_configs_differing_outside_the_name_both_train(self):
+        other = replace(self.config, weight_decay=0.0)
+        self.assertEqual(other.run_name, self.config.run_name)
+        run = fake_train([(3, 3.0)])
+        with patch("train.train", side_effect=run):
+            self.run_cpu([self.config, other])
+        self.assertEqual(len(run.calls), 2)
+
+    def test_a_diverged_run_is_nan_and_never_the_best(self):
+        runs = [
+            (fast_config(1e-3, **self.overrides()), 3.5),
+            (fast_config(4e-3, **self.overrides()), 3.4),
+            (fast_config(3.2e-2, **self.overrides()), float("nan")),
+        ]
+        for config, loss in runs:
+            with patch("train.train", side_effect=fake_train([(3, loss)])):
+                self.run_cpu([config])
+        table = self.run_cpu([config for config, _ in runs])
+        self.assertTrue(math.isnan(table["final_val_loss"].iloc[2]))
+        self.assertEqual(best_learning_rate(table), 4e-3)
 
 
 if __name__ == "__main__":
