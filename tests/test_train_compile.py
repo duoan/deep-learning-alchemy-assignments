@@ -100,6 +100,18 @@ class CompiledMicroBatchTrainingTests(unittest.TestCase):
         self.assertIn("Loaded compile cache", second)
         self.assertEqual(len(list(self.cache.glob("*.bin"))), 1)
 
+    def test_later_runs_in_one_process_reuse_the_saved_compile(self):
+        # 60 sequences in batches of 8 end with a partial batch, which
+        # recompiles with a dynamic batch size.
+        # One micro-batch compiles with the default reduce-overhead mode.
+        self.config = replace(self.config, num_train_sequences=60, num_micro_batches=1)
+        _, first = self.run_training("first")
+        self.assertIn("Saved compile cache", first)
+        for suffix in ("second", "third"):
+            _, log = self.run_training(suffix)
+            self.assertIn("Loaded compile cache", log)
+            self.assertNotIn("Saved compile cache", log)
+
 
 if __name__ == "__main__":
     unittest.main()

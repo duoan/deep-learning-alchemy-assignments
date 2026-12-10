@@ -46,9 +46,16 @@ class CompileCache:
             except Exception as error:  # A bad file must not stop training.
                 print(f"Ignoring compile cache {self.path}: {error}")
             else:
-                if info is not None:
-                    self.known = _keys(info)
+                # Loading reports only artifacts this process had not seen, so
+                # an earlier run in the same process hides part of the file;
+                # what that run recorded it has already saved.
+                self.known = (set() if info is None else _keys(info)) | self._held()
                 print(f"Loaded compile cache {self.path}")
+
+    @staticmethod
+    def _held() -> set[str]:
+        saved = torch.compiler.save_cache_artifacts()
+        return set() if saved is None else _keys(saved[1])
 
     def save(self) -> bool:
         """Write every artifact this process holds; skip if none is new."""
