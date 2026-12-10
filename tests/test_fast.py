@@ -14,8 +14,8 @@ import pandas as pd
 import torch
 
 from data import TokenDatasetConfig
-from experiments.fast.calibrate import SEEDS, best_learning_rate, noise
-from experiments.fast.recipe import fast_config, run_local
+from experiments.fast.calibrate import SEEDS, best_learning_rate, noise, summary
+from experiments.fast.recipe import RESULTS, fast_config, run_local
 from metrics.backends.trackio import TrackioTracker
 from model_config import LMConfig
 
@@ -77,6 +77,50 @@ class CalibrationTests(unittest.TestCase):
             )
         )
         self.assertAlmostEqual(noise(table, 4e-3), statistics.stdev(losses))
+
+    def test_noise_rejects_a_diverged_seed(self):
+        table = pd.DataFrame(
+            dict(
+                learning_rate=[4e-3] * 3,
+                model_seed=[42, 1, 2],
+                final_val_loss=[3.40, float("nan"), 3.42],
+            )
+        )
+        with self.assertRaisesRegex(ValueError, "diverged"):
+            noise(table, 4e-3)
+
+    def test_summary_counts_each_run_once_and_uses_the_median_time(self):
+        sweep = pd.DataFrame(
+            dict(
+                run_name=["a", "b", "c"],
+                learning_rate=[1e-3, 4e-3, 8e-3],
+                model_seed=[42, 42, 42],
+                final_val_loss=[3.5, 3.4, 3.6],
+                seconds=[140.0, 96.0, 96.0],
+            )
+        )
+        seeds = pd.DataFrame(
+            dict(
+                run_name=["b", "d", "e", "f"],
+                learning_rate=[4e-3] * 4,
+                model_seed=[42, 1, 2, 3],
+                final_val_loss=[3.4, 3.41, 3.42, 3.43],
+                seconds=[96.0, 97.0, 97.0, 97.0],
+            )
+        )
+        result = summary(sweep, seeds)
+        self.assertEqual(result["best_learning_rate"], 4e-3)
+        self.assertEqual(result["runs"], 6)
+        self.assertEqual(result["median_seconds"], 97.0)
+
+    def test_results_do_not_depend_on_the_working_directory(self):
+        self.assertTrue(RESULTS.is_absolute())
+        self.assertEqual(RESULTS.parts[-2:], ("results", "fast"))
+
+    def test_close_learning_rates_get_distinct_names(self):
+        self.assertNotEqual(
+            fast_config(1e-3).run_name, fast_config(1.0000001e-3).run_name
+        )
 
     def test_seed_runs_have_distinct_names(self):
         names = {fast_config(4e-3, seed).run_name for seed in (42, *SEEDS)}
@@ -164,6 +208,23 @@ class RunLocalTests(unittest.TestCase):
         with patch("train.train", side_effect=run):
             self.run_cpu([self.config, other])
         self.assertEqual(len(run.calls), 2)
+
+    def test_a_backend_without_a_metrics_file_is_rejected_before_training(self):
+        silent = replace(self.config, metrics_backend="none")
+        with (
+            patch("train.train", side_effect=AssertionError("trained")),
+            self.assertRaisesRegex(ValueError, "trackio"),
+        ):
+            self.run_cpu([silent])
+
+    def test_an_interrupted_summary_write_leaves_no_summary(self):
+        with (
+            patch("train.train", side_effect=fake_train([(3, 3.0)])),
+            patch("pathlib.Path.replace", side_effect=OSError("killed")),
+            self.assertRaises(OSError),
+        ):
+            self.run_cpu([self.config])
+        self.assertFalse(list((self.out / "runs").glob("*.json")))
 
     def test_a_diverged_run_is_nan_and_never_the_best(self):
         runs = [

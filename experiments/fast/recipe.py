@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from collections.abc import Sequence
 from dataclasses import replace
@@ -12,8 +13,9 @@ from typing import Any
 import pandas as pd
 
 from train import TrainConfig
+from utils import REPO_ROOT
 
-RESULTS = Path("results/fast")
+RESULTS = REPO_ROOT / "results" / "fast"
 COLUMNS = pd.Index(
     ["run_name", "learning_rate", "model_seed", "final_val_loss", "seconds"]
 )
@@ -32,7 +34,8 @@ def fast_config(
         num_evals=20,
         save_model=False,
         latest_checkpoint_frequency=None,
-        run_name=f"fast-d4-lr{learning_rate:g}-s{model_seed}",
+        # repr keeps every digit, so close learning rates get distinct names.
+        run_name=f"fast-d4-lr{learning_rate!r}-s{model_seed}",
         wandb_tags=("fast",),
         model_dir=str(RESULTS / "ckpts"),
     )
@@ -77,10 +80,16 @@ def _train_one(config: TrainConfig, key: str, out: Path) -> dict[str, Any]:
 
 def run_local(configs: Sequence[TrainConfig], out: Path = RESULTS) -> pd.DataFrame:
     """Train each config unless already finished; return and save the table."""
-    out = Path(out)
-    rows = []
     from train import training_checkpoint_name
 
+    for config in configs:
+        if config.resolved_metrics_backend != "trackio":
+            raise ValueError(
+                f"{config.run_name}: run_local reads the trackio metrics file; "
+                f"metrics backend {config.resolved_metrics_backend!r} writes none."
+            )
+    out = Path(out)
+    rows = []
     for config in configs:
         # Keyed by the full config, so overrides that keep the run name still
         # train instead of returning another run's result.
@@ -88,8 +97,12 @@ def run_local(configs: Sequence[TrainConfig], out: Path = RESULTS) -> pd.DataFra
         summary = out / "runs" / f"{key}.json"
         if not summary.is_file():
             row = _train_one(config, key, out)
+            # Write then rename, so a kill mid-write never leaves a summary
+            # that marks an unreadable run as finished.
             summary.parent.mkdir(parents=True, exist_ok=True)
-            summary.write_text(json.dumps(row) + "\n")
+            partial = summary.with_name(f"{summary.name}.{os.getpid()}.tmp")
+            partial.write_text(json.dumps(row) + "\n")
+            partial.replace(summary)
         rows.append(json.loads(summary.read_text()))
         print("fast:", rows[-1], flush=True)
     table = pd.DataFrame(rows, columns=COLUMNS)

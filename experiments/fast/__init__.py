@@ -13,4 +13,5 @@ calibrate``, 2026-12-09), final validation loss at model seed 42:
 At LR 4e-3, seeds 42, 1, 2 and 3 give 3.574, 3.582, 3.598 and 3.592: the seed
 standard deviation is 0.011, so treat differences below about 0.02 (2 sigma)
 as noise. A run takes about 96 s once its compile is cached (140 s cold).
+Results go to results/fast/ under the repository root.
 """
